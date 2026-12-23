@@ -15,19 +15,20 @@ const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const xyz = ([x, y, z]) => ({ x, y, z }), arr = v => [v.x, v.y, v.z];
 
 /* ---------- görünüşler (okuyucu tarafı) ---------- */
-export function project(kernel, shape) {
-  const b = kernel.getBoundingBox(shape, { precise: false }), fine = Math.hypot(b.xmax - b.xmin, b.ymax - b.ymin, b.zmax - b.zmin) * 2e-4;
-  const holes = findHoles(kernel, shape), views = {};
-  for (const [name, { to, right }] of Object.entries(VIEWS)) {
-    const p = kernel.projectEdges(shape, xyz([0, 0, 0]), xyz(to), xyz(right)), up = cross(to, right);
-    const lines = (...keys) => keys.flatMap(k => p[k] ? polylines(kernel.wireframe(p[k], { source: 'curve', deflection: fine })) : []);
-    const visible = tidy(lines('visibleSharp', 'visibleOutline'), [], fine);
-    const smooth = tidy(lines('visibleSmooth'), visible, fine);
-    const hidden = name === 'iso' ? [] : tidy(lines('hiddenSharp', 'hiddenOutline'), visible, fine);
-    for (const h of Object.values(p)) if (h) kernel.release(h);
-    views[name] = { visible, smooth, hidden, axes: name === 'iso' ? [] : axes(holes, to, right, up), box: extent([visible, smooth, hidden].flat()) };
-  }
-  return views;
+// Parçanın bütün görünüşlerde ortak bilgisi. size: kesin dış ölçü.
+export function measure(kernel, shape) {
+  const b = kernel.getBoundingBox(shape, { precise: true }), size = [b.xmax - b.xmin, b.ymax - b.ymin, b.zmax - b.zmin];
+  return { size, holes: findHoles(kernel, shape) };
+}
+export function project(kernel, shape, name, { size, holes }) {
+  const { to, right } = VIEWS[name], up = cross(to, right), fine = Math.hypot(...size) * 2e-4;
+  const p = kernel.projectEdges(shape, xyz([0, 0, 0]), xyz(to), xyz(right));
+  const lines = (...keys) => keys.flatMap(k => p[k] ? polylines(kernel.wireframe(p[k], { source: 'curve', deflection: fine })) : []);
+  const visible = tidy(lines('visibleSharp', 'visibleOutline'), [], fine);
+  const smooth = tidy(lines('visibleSmooth'), visible, fine);
+  const hidden = name === 'iso' ? [] : tidy(lines('hiddenSharp', 'hiddenOutline'), visible, fine);
+  for (const h of Object.values(p)) if (h) kernel.release(h);
+  return { visible, smooth, hidden, axes: name === 'iso' ? [] : axes(holes, to, right, up), box: extent([visible, smooth, hidden].flat()) };
 }
 function polylines({ points, edgeGroups }) {
   const out = [];
@@ -96,13 +97,20 @@ function findHoles(kernel, shape) {
   }
   return [...found.values()].filter(h => h.sweep > 2 * Math.PI - 0.2);
 }
+// Seçilen görünüşlerin hiçbirinde karşıdan görünmeyen, bu yüzden çapı yazılamayan deliklerin sayısı.
+export function unmarked(holes, show) {
+  const seen = show.filter(n => n !== 'iso').map(n => VIEWS[n].to), left = new Set();
+  for (const { foot, d } of holes) if (!seen.some(to => Math.abs(dot(d, to)) > 1 - 1e-6)) left.add([...foot, ...d.map(v => v * 100)].map(v => Math.round(v * 10)).join());
+  return left.size;
+}
 function axes(holes, to, right, up) {
   const flat = p => [dot(p, right), dot(p, up)], out = new Map();
   for (const { foot, d, r, from, to: end } of holes) {
     const facing = Math.abs(dot(d, to)), at = t => flat(foot.map((v, k) => v + d[k] * t));
     if (facing > 1 - 1e-6) {
-      const c = at(0), key = c.map(v => v.toFixed(2)).join();
-      if (!(out.get(key)?.r > r)) out.set(key, { c, r });
+      const c = at(0), key = c.map(v => v.toFixed(2)).join(), h = out.get(key) || { c, r: 0, radii: [] };
+      if (!h.radii.some(v => Math.abs(v - r) < 1e-4)) h.radii.push(r);
+      out.set(key, Object.assign(h, { r: Math.max(h.r, r) }));
     } else if (facing < 1e-6) {
       const [a, b] = [at(from), at(end)].sort((p, q) => p[0] - q[0] || p[1] - q[1]);
       out.set([a, b].flat().map(v => v.toFixed(2)).join(), { a, b });
@@ -113,8 +121,8 @@ function axes(holes, to, right, up) {
 
 /* ---------- sayfa ---------- */
 const PAPERS = { A4: [297, 210], A3: [420, 297] };
-const SCALES = [[20, 1], [10, 1], [5, 1], [2, 1], [1, 1], [1, 2], [1, 5], [1, 10], [1, 20], [1, 50], [1, 100], [1, 200]];
-const ISO_SCALES = [...SCALES, [1, 3], [1, 4]].sort((a, b) => b[0] / b[1] - a[0] / a[1]); // yalnız izometrik için ara ölçekler
+export const SCALES = [[20, 1], [10, 1], [5, 1], [2, 1], [1, 1], [1, 2], [1, 5], [1, 10], [1, 20], [1, 50], [1, 100], [1, 200]];
+const ISO_SCALES = [[1, 2], [1, 3], [1, 4], [1, 5], [1, 10], [1, 20], [1, 50], [1, 100], [1, 200]]; // izometrik 1:2, sığmazsa daha küçük
 const width = (text, size) => [...text].reduce((n, c) => n + (FONT.glyphs[c] || FONT.glyphs['?'])[1], 0) * size / 1000;
 function clip(text, size, room) {
   if (width(text, size) <= room) return text;
@@ -122,34 +130,88 @@ function clip(text, size, room) {
   return text + '…';
 }
 
+const num = v => v.toLocaleString('tr-TR', { maximumFractionDigits: 3, useGrouping: false });
+export const ALL = ['front', 'top', 'left', 'iso'];
+const NAMES = { front: 'Ön görünüş', top: 'Üst görünüş', left: 'Soldan görünüş' };
+
+// Hangi genel boyut hangi görünüşe yazılır: across yatay (üstte), down düşey (solda).
+function overall(show, [x, y, z]) {
+  const has = n => show.includes(n), out = { front: {}, top: {}, left: {} };
+  if (has('front')) Object.assign(out.front, { across: x, down: z });
+  if (has('top')) Object.assign(out.top, has('front') ? { down: y } : { across: x, down: y });
+  if (has('left')) Object.assign(out.left, { ...(has('top') ? {} : { across: y }), ...(has('front') ? {} : { down: z }) });
+  return out;
+}
+// Aynı çaptaki delikler tek yazıda toplanır: 4× Ø8, kademeliyse Ø5,5 / Ø10
+function holeNotes(axes) {
+  const groups = new Map();
+  for (const a of axes) if (a.c) {
+    const text = [...a.radii].sort((p, q) => p - q).map(r => 'Ø' + num(r * 2)).join(' / ');
+    groups.set(text, [...(groups.get(text) || []), a]);
+  }
+  return [...groups].map(([text, at]) => ({ text: at.length > 1 ? `${at.length}× ${text}` : text, at: at.reduce((p, q) => q.c[0] > p.c[0] + 1e-6 || Math.abs(q.c[0] - p.c[0]) < 1e-6 && q.c[1] > p.c[1] ? q : p) }));
+}
+const hits = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+
 // info: { name, file, size: [x, y, z], date }. Birim mm, başlangıç sol alt köşe.
-export function layout(views, info, paper = 'A4') {
+// scale: [2, 1] gibi ya da null (otomatik). Sığmazsa 'sığmadı' hatası verir.
+export function layout(views, info, { paper = 'A4', scale = null, show = ALL, dims = true } = {}) {
   const [W, H] = PAPERS[paper], frame = { x0: 20, y0: 10, x1: W - 10, y1: H - 10 }, big = paper === 'A3';
-  const block = { w: 170, h: 31 }, gap = big ? 20 : 12, pad = big ? 14 : 8, label = big ? 9 : 7;
+  const block = { w: 170, h: 31 }, gap = big ? 14 : 8, pad = big ? 10 : 6, label = big ? 9 : 7, ts = big ? 3.5 : 3;
+  const flat = ALL.slice(0, 3).filter(n => show.includes(n)), iso = show.includes('iso') && views.iso;
   const size = v => [v.box[2] - v.box[0], v.box[3] - v.box[1]];
-  const [fw, fh] = size(views.front), [, th] = size(views.top), [lw] = size(views.left), [iw, ih] = size(views.iso);
-  const roomW = frame.x1 - frame.x0 - 2 * pad, roomH = frame.y1 - frame.y0 - 2 * pad;
-  const blockTop = frame.y0 + block.h;
-  // En büyük standart ölçeği, önce ortalı ve ferah, sığmazsa sola ve yukarı yaslı dener.
-  const spots = [[0.45, 0.5, 0.5], [0.45, 0.15, 0.15], [0, 0.5, 0.2], [0, 0, 0]];
-  const place = ([up, down], [spread, across, above]) => {
-    const k = up / down, freeW = roomW - (fw + lw) * k, freeH = roomH - (fh + th) * k - 2 * label;
-    if (freeW < gap || freeH < gap) return null;
-    const gx = gap + (freeW - gap) * spread, gy = gap + (freeH - gap) * spread;
-    const x = frame.x0 + pad + (freeW - gx) * across, yFront = frame.y1 - pad - (freeH - gy) * above - fh * k, yTop = yFront - label - gy - th * k;
-    if (x + fw * k > frame.x1 - block.w - 3 && yTop - label < blockTop + 2) return null; // üst görünüş antete binmesin
-    // İzometrik: sağ altta, antetin üstünde kalan yere sığan en büyük ölçek
-    const cell = { x0: x + fw * k + gap * 0.6, x1: frame.x1 - pad * 0.5, y0: blockTop + label + 3, y1: yFront - label - 4 };
-    const isoScale = ISO_SCALES.find(([u, d]) => u / d <= k && iw * u / d <= cell.x1 - cell.x0 && ih * u / d <= cell.y1 - cell.y0);
-    if (!isoScale || isoScale[0] / isoScale[1] < k / 5.1) return null;
-    return { k, scale: `${up}:${down}`, x, yFront, yTop, xLeft: x + fw * k + gx, cell, isoScale };
+  const total = dims ? overall(show, info.size) : { front: {}, top: {}, left: {} };
+  const notes = Object.fromEntries(flat.map(n => [n, dims ? holeNotes(views[n].axes) : []]));
+  const blockBox = [frame.x1 - block.w, frame.y0, frame.x1, frame.y0 + block.h];
+  const spacing = ts + 1.8, away = big ? 10 : 8;
+
+  // Izgara: ön ve üst aynı sütunda, ön ve sol aynı satırda.
+  const cols = [flat.filter(n => n !== 'left'), flat.filter(n => n === 'left')].filter(c => c.length);
+  const rows = [flat.filter(n => n !== 'top'), flat.filter(n => n === 'top')].filter(r => r.length);
+  const span = (list, k, axis) => list.reduce((m, n) => {
+    const length = size(views[n])[axis] * k, extra = Math.max(0, (notes[n].length * spacing - size(views[n])[1] * k) / 2);
+    const before = axis ? label + 2 + extra : total[n].down ? away + ts + 1 : 3; // alt ya da sol pay
+    const after = axis ? Math.max(extra, total[n].across ? away + ts + 1 : 3) : notes[n].length ? 9 + Math.max(...notes[n].map(h => width(h.text, ts))) : 3;
+    return { before: Math.max(m.before, before), length: Math.max(m.length, length), after: Math.max(m.after, after) };
+  }, { before: 0, length: 0, after: 0 });
+  const sum = list => list.reduce((n, s) => n + s.before + s.length + s.after, 0) + gap * Math.max(0, list.length - 1);
+
+  const place = ([up, down], [spread, across, above], strict) => {
+    const k = up / down, C = cols.map(c => span(c, k, 0)), R = rows.map(r => span(r, k, 1)), at = {}, boxes = [];
+    const freeW = frame.x1 - frame.x0 - 2 * pad - sum(C), freeH = frame.y1 - frame.y0 - 2 * pad - sum(R);
+    if (freeW < 0 || freeH < 0) return null;
+    const gx = cols.length > 1 ? freeW * spread : 0, gy = rows.length > 1 ? freeH * spread : 0;
+    let x = frame.x0 + pad + (freeW - gx) * across;
+    const xs = C.map(c => { const v = x + c.before; x = v + c.length + c.after + gap + gx; return v; });
+    let y = frame.y1 - pad - (freeH - gy) * above;
+    const ys = R.map(r => { const v = y - r.after - r.length; y = v - r.before - gap - gy; return v; });
+    for (const n of flat) {
+      const c = cols.findIndex(l => l.includes(n)), r = rows.findIndex(l => l.includes(n));
+      at[n] = [xs[c], ys[r]];
+      boxes.push([xs[c] - C[c].before, ys[r] - R[r].before, xs[c] + C[c].length + C[c].after, ys[r] + R[r].length + R[r].after]);
+    }
+    if (boxes.some(b => hits(b, blockBox))) return null; // antete binmesin
+    const plan = { k, scale: `${up}:${down}`, at };
+    if (!iso) return plan;
+    // İzometrik: boş kalan yerlerden 1:2'nin, olmazsa sığan en büyük ölçeğin bulunduğu yere konur.
+    const [iw, ih] = size(iso), inner = [frame.x0 + 4, frame.y0 + 4, frame.x1 - 4, frame.y1 - 4], top = blockBox[3] + 3, colEnd = boxes.length ? Math.min(...boxes.map(b => b[2])) + 3 : inner[0];
+    const end = boxes.length ? Math.max(...boxes.map(b => b[2])) + 3 : inner[0], low = boxes.length ? Math.min(...boxes.map(b => b[1])) - 3 : inner[3], rowEnd = boxes.length ? Math.max(...boxes.map(b => b[1])) - 3 : inner[3];
+    const cells = [[colEnd, top, inner[2], rowEnd], [end, top, inner[2], inner[3]], [inner[0], top, inner[2], low], [inner[0], inner[1], blockBox[0] - 3, low]].filter(c => c[2] > c[0] && c[3] > c[1] && !boxes.some(b => hits(b, c)));
+    for (const s of ISO_SCALES) {
+      const q = s[0] / s[1], cell = cells.find(c => iw * q <= c[2] - c[0] && ih * q + label <= c[3] - c[1]);
+      if (cell) return strict && q < 0.5 && q < k / 5.1 ? null : { ...plan, cell, isoScale: s };
+    }
+    return null;
   };
-  const plan = SCALES.flatMap(s => spots.map(at => [s, at])).reduce((found, [s, at]) => found || place(s, at), null);
+  const spots = [[0.45, 0.5, 0.5], [0.45, 0.15, 0.15], [0, 0.5, 0.2], [0, 0, 0]];
+  const best = (s, strict) => spots.map(p => place(s, p, strict)).filter(Boolean).reduce((a, b) => !a || (b.isoScale && b.isoScale[0] / b.isoScale[1] > a.isoScale[0] / a.isoScale[1]) ? b : a, null);
+  const plan = scale ? best(scale, false) : SCALES.reduce((found, s) => found || best(s, true), null);
   if (!plan) throw new Error('sığmadı');
 
-  const items = [], line = (pts, w, dash) => items.push({ pts, w, dash }), text = (s, x, y, size, anchor = 0) => items.push({ text: s, x: x - width(s, size) * anchor, y, size });
+  const items = [], line = (pts, w, dash) => items.push({ pts, w, dash }), text = (s, x, y, size, anchor = 0, turn = false) => items.push({ text: s, x: x - (turn ? 0 : width(s, size) * anchor), y: y - (turn ? width(s, size) * anchor : 0), size, turn });
   const pen = big ? { edge: 0.5, thin: 0.25, fine: 0.18 } : { edge: 0.35, thin: 0.2, fine: 0.13 };
-  const HIDDEN = big ? [3, 1.5] : [2, 1], AXIS = big ? [8, 1.5, 1, 1.5] : [5, 1, 0.7, 1];
+  const HIDDEN = big ? [3, 1.5] : [2, 1], AXIS = big ? [8, 1.5, 1, 1.5] : [5, 1, 0.7, 1], tip = big ? 3 : 2.4;
+  const arrow = ([x, y], [dx, dy]) => items.push({ fill: [[x, y], [x - dx * tip - dy * tip / 6, y - dy * tip + dx * tip / 6], [x - dx * tip + dy * tip / 6, y - dy * tip - dx * tip / 6]] }); // uç (x, y), yön (dx, dy)
   const put = (v, x, y, k, name) => {
     const at = ([a, b]) => [x + (a - v.box[0]) * k, y + (b - v.box[1]) * k];
     for (const a of v.axes) {
@@ -167,14 +229,48 @@ export function layout(views, info, paper = 'A4') {
     for (const l of v.hidden) line(l.map(at), pen.thin, HIDDEN);
     for (const l of v.smooth) line(l.map(at), pen.fine);
     for (const l of v.visible) line(l.map(at), pen.edge);
-    text(name, x + (v.box[2] - v.box[0]) * k / 2, y - label + (big ? 1.5 : 1.2), big ? 3.5 : 3, 0.5);
+    text(name, x + (v.box[2] - v.box[0]) * k / 2, y - label + (big ? 1.5 : 1.2), ts, 0.5);
+    return at;
   };
-  const { k } = plan, ik = plan.isoScale[0] / plan.isoScale[1], c = plan.cell, isoName = plan.isoScale.join(':');
-  put(views.front, plan.x, plan.yFront, k, 'Ön görünüş');
-  put(views.top, plan.x, plan.yTop, k, 'Üst görünüş');
-  put(views.left, plan.xLeft, plan.yFront, k, 'Soldan görünüş');
-  put(views.iso, (c.x0 + c.x1 - iw * ik) / 2, (c.y0 + c.y1 - ih * ik) / 2, ik, isoName === plan.scale ? 'İzometrik' : `İzometrik (${isoName})`);
-
+  const { k } = plan;
+  // Genel boyut: a ve b ölçülen uçlar, at ölçü çizgisinin yeri
+  const across = (a, b, y, at, value) => {
+    for (const x of [a, b]) line([[x, y + 1], [x, at + 1.5]], pen.fine);
+    const s = num(value), w = width(s, ts), mid = (a + b) / 2;
+    if (b - a > 2 * tip + 2) { line([[a, at], [b, at]], pen.fine); arrow([a, at], [-1, 0]); arrow([b, at], [1, 0]); }
+    else { line([[a - tip * 2, at], [b + tip * 2, at]], pen.fine); arrow([a, at], [1, 0]); arrow([b, at], [-1, 0]); }
+    text(s, w < b - a - 1 ? mid : mid, at + 0.9, ts, 0.5);
+  };
+  const downward = (a, b, x, at, value) => {
+    for (const y of [a, b]) line([[x - 1, y], [at - 1.5, y]], pen.fine);
+    if (b - a > 2 * tip + 2) { line([[at, a], [at, b]], pen.fine); arrow([at, a], [0, -1]); arrow([at, b], [0, 1]); }
+    else { line([[at, a - tip * 2], [at, b + tip * 2]], pen.fine); arrow([at, a], [0, 1]); arrow([at, b], [0, -1]); }
+    text(num(value), at - 0.9, (a + b) / 2, ts, 0.5, true);
+  };
+  for (const n of flat) {
+    const v = views[n], [x, y] = plan.at[n], [w, h] = size(v).map(l => l * k), at = put(v, x, y, k, NAMES[n]);
+    if (total[n].across) across(x, x + w, y + h, y + h + away, total[n].across);
+    if (total[n].down) downward(y, y + h, x, x - away, total[n].down);
+    // delik yazıları: sağda alt alta, çizgiler kesişmeyecek sırayla
+    const list = notes[n].map(o => ({ ...o, c: at(o.at.c), r: o.at.r * k })).sort((a, b) => b.c[1] - a.c[1]), tx = x + w + 8, ex = tx - 1;
+    const ty = [];
+    list.forEach((o, i) => { ty[i] = Math.min(o.c[1], i ? ty[i - 1] - spacing : Infinity); });
+    const slip = list.length ? Math.max(Math.min(0, y + h - ty[0]), Math.min(y - ty.at(-1), y + h + Math.max(0, (list.length * spacing - h) / 2) - ty[0])) : 0;
+    if (slip > 0 || ty[0] > y + h) ty.forEach((_, i) => { ty[i] += slip; });
+    const side = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+    const clash = (a, i, b, j) => { const p = [ex - 2.5, ty[i]], q = [ex - 2.5, ty[j]]; return side(a.c, p, b.c) * side(a.c, p, q) < 0 && side(b.c, q, a.c) * side(b.c, q, p) < 0; };
+    for (let pass = 0; pass < 12; pass++) for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) if (clash(list[i], i, list[j], j)) [list[i], list[j]] = [list[j], list[i]];
+    list.forEach((o, i) => {
+      const e = [ex - 2.5, ty[i]], n = Math.hypot(e[0] - o.c[0], e[1] - o.c[1]) || 1, d = [(o.c[0] - e[0]) / n, (o.c[1] - e[1]) / n], p = [o.c[0] - d[0] * o.r, o.c[1] - d[1] * o.r];
+      line([p, e, [ex, ty[i]]], pen.fine);
+      arrow(p, d);
+      text(o.text, tx, ty[i] - ts * 0.35, ts);
+    });
+  }
+  if (iso) {
+    const c = plan.cell, q = plan.isoScale[0] / plan.isoScale[1], [iw, ih] = size(iso).map(l => l * q);
+    put(iso, (c[0] + c[2] - iw) / 2, (c[1] + c[3] - ih + label) / 2, q, plan.isoScale.join(':') === plan.scale ? 'İzometrik' : `İzometrik (${plan.isoScale.join(':')})`);
+  }
   // çerçeve ve antet
   const rect = (x0, y0, x1, y1, w) => line([[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]], w);
   rect(frame.x0, frame.y0, frame.x1, frame.y1, 0.5);
@@ -186,14 +282,13 @@ export function layout(views, info, paper = 'A4') {
     text(title, bx + x + 1.5, by + y + h - 3.2, 2.1);
     text(clip(value, size, w - 3), bx + x + 1.5, by + y + 2, size);
   };
-  const n = v => v.toLocaleString('tr-TR', { maximumFractionDigits: 1 });
-  cell(0, 19, 110, 12, 'Parça adı', info.name, 5);
+    cell(0, 19, 110, 12, 'Parça adı', info.name, 5);
   cell(110, 19, 30, 12, 'Ölçek', plan.scale, 5);
   cell(140, 19, 30, 12, 'Kâğıt', paper, 5);
   cell(0, 10, 110, 9, 'Dosya', info.file);
   cell(110, 10, 30, 9, 'Tarih', info.date);
   cell(140, 10, 30, 9, 'Birim', 'mm');
-  cell(0, 0, 60, 10, 'Dış ölçü (X × Y × Z)', info.size.map(n).join(' × '));
+  cell(0, 0, 60, 10, 'Dış ölçü (X × Y × Z)', info.size.map(num).join(' × '));
   cell(60, 0, 80, 10, 'Not', 'Otomatik taslak. Üretimden önce kontrol et.', 3);
   // birinci açı işareti: kesik koni ve soldan görünüşü
   rect(bx + 140, by, bx + 170, by + 10, 0.25);
@@ -201,7 +296,23 @@ export function layout(views, info, paper = 'A4') {
   line([[sx, sy - 1.6], [sx + 6, sy - 3], [sx + 6, sy + 3], [sx, sy + 1.6], [sx, sy - 1.6]], 0.3);
   for (const r of [1.6, 3]) line(Array.from({ length: 49 }, (_, i) => [sx + 13 + r * Math.cos(i * Math.PI / 24), sy + r * Math.sin(i * Math.PI / 24)]), 0.3);
   line([[sx - 1.5, sy], [sx + 7.5, sy]], 0.13, [2, 0.6, 0.5, 0.6]); line([[sx + 8.8, sy], [sx + 17.2, sy]], 0.13, [2, 0.6, 0.5, 0.6]); line([[sx + 13, sy - 4.2], [sx + 13, sy + 4.2]], 0.13, [2, 0.6, 0.5, 0.6]);
-  return { width: W, height: H, items, scale: plan.scale, title: info.name };
+  return { width: W, height: H, items, scale: plan.scale, isoScale: iso ? plan.isoScale.join(':') : '', title: info.name };
+}
+
+/* ---------- önizleme ---------- */
+export const fontFace = () => new FontFace('StepResim', Uint8Array.from(atob(FONT.data), c => c.charCodeAt(0)));
+export function svg({ width: W, height: H, items }) {
+  const f = v => Math.round(v * 100) / 100, path = pts => pts.map(([x, y], n) => `${n ? 'L' : 'M'}${f(x)} ${f(H - y)}`).join('');
+  const safe = s => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`), out = [], strokes = new Map();
+  const flush = () => { for (const [k, d] of strokes) out.push(`<path d="${d.join('')}" ${k}/>`); strokes.clear(); };
+  for (const i of items) {
+    if (i.pts) { const k = `stroke-width="${i.w}"${i.dash ? ` stroke-dasharray="${i.dash.join(' ')}"` : ''}`; strokes.set(k, [...(strokes.get(k) || []), path(i.pts)]); continue; }
+    if (i.clear) { flush(); const [x, y, w, h] = i.clear; out.push(`<rect x="${x}" y="${H - y - h}" width="${w}" height="${h}" fill="#fff" stroke="none"/>`); }
+    if (i.fill) out.push(`<path d="${path(i.fill)}Z" fill="#000" stroke="none"/>`);
+    if (i.text !== undefined) out.push(`<text ${i.turn ? `transform="translate(${f(i.x)} ${f(H - i.y)}) rotate(-90)"` : `x="${f(i.x)}" y="${f(H - i.y)}"`} font-size="${i.size}">${safe(i.text)}</text>`);
+  }
+  flush();
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" fill="none" stroke="#000" stroke-linecap="round" stroke-linejoin="round" font-family="StepResim,Arial,sans-serif"><rect width="${W}" height="${H}" fill="#fff" stroke="none"/><g>${out.join('')}</g></svg>`.replaceAll('<text ', '<text fill="#000" stroke="none" ');
 }
 
 /* ---------- PDF ---------- */
@@ -216,9 +327,10 @@ export async function pdf(page) {
     if (i.clear) { ops.push(`1 g ${i.clear.map(f).join(' ')} re f 0 g`); continue; }
     if (i.text !== undefined) {
       const hex = [...i.text].map(c => { const g = FONT.glyphs[c] || FONT.glyphs['?']; used.set(g[0], [c, g[1]]); return g[0].toString(16).padStart(4, '0'); }).join('');
-      ops.push(`BT /F ${f(i.size)} Tf ${f(i.x)} ${f(i.y)} Td <${hex}> Tj ET`);
+      ops.push(`BT /F ${f(i.size)} Tf ${i.turn ? '0 1 -1 0' : '1 0 0 1'} ${f(i.x)} ${f(i.y)} Tm <${hex}> Tj ET`);
       continue;
     }
+    if (i.fill) { ops.push(i.fill.map(([x, y], n) => `${f(x)} ${f(y)} ${n ? 'l' : 'm'}`).join(' ') + ' f'); continue; }
     const s = `${f(i.w)} w [${(i.dash || []).map(f).join(' ')}] 0 d ${i.dash ? 0 : 1} J`;
     if (s !== state) ops.push(state = s);
     ops.push(i.pts.map(([x, y], n) => `${f(x)} ${f(y)} ${n ? 'l' : 'm'}`).join(' ') + ' S');

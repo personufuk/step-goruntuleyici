@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Section } from './kesit.js?v=1';
+import { openDrawing } from './cizim.js?v=1';
 
 const $ = id => document.getElementById(id);
 const canvas = $('view');
@@ -431,6 +432,38 @@ function tapPart(clientX, clientY) {
   $('list').querySelector('[data-on]')?.scrollIntoView({ block: 'nearest' });
 }
 
+/* ---------- teknik resim ---------- */
+let copying = null; // okuyucudan beklenen parça kopyası
+const drawable = m => m.userData.picks.solid || m.geometry.index.count > 0; // yalnız çizgiden oluşan parçanın resmi olmaz
+function draftPart() { const all = tree.picked >= 0 ? under(tree.picked).filter(drawable) : []; return all.length === 1 ? all[0] : null; }
+function partName(mesh) {
+  const own = docs.find(d => d.move === mesh.userData.move);
+  if (under(own.node).filter(drawable).length === 1) return own.name.replace(/\.(stp|step)$/i, '');
+  for (let i = mesh.userData.node; i >= 0 && i !== own.node; i = tree.nodes[i].parent) if (tree.nodes[i].name) return tree.nodes[i].name;
+  return 'Adsız parça';
+}
+function showDraft() {
+  const mesh = draftPart();
+  $('draftText').textContent = mesh ? partName(mesh) : tree.picked >= 0 ? 'Bu parçanın yüzeyi yok, resmi çizilemez. Başka bir parçaya dokun.' : 'Resmini istediğin parçaya dokun.';
+  $('draftGo').disabled = !mesh;
+}
+function drawPart(mesh) {
+  const own = docs.find(d => d.move === mesh.userData.move);
+  const brep = new Promise((resolve, reject) => { copying = { resolve, reject }; });
+  worker.postMessage({ brep: mesh.userData.picks.id });
+  openDrawing({ name: partName(mesh), file: own.name, brep });
+}
+$('drawing').onclick = () => {
+  const all = shown().filter(drawable);
+  if (all.length === 1) { sheet(); return drawPart(all[0]); }
+  const picked = draftPart() ? tree.picked : -1;
+  setMode('draft');
+  if (picked >= 0) pickPart(picked);
+  showDraft();
+};
+$('draftGo').onclick = () => { const mesh = draftPart(); setMode(''); drawPart(mesh); };
+$('draftOff').onclick = () => setMode('');
+
 /* ---------- kesit ---------- */
 function cutModel() {
   if (!renderer) return;
@@ -664,6 +697,7 @@ function lift(e) {
   if (!fingers.size && e.type === 'pointerup' && moved < 8) {
     if (mode === 'measure' || mode === 'align') tapPick(e.clientX, e.clientY);
     else if (mode === 'parts') tapPart(e.clientX, e.clientY);
+    else if (mode === 'draft') { tapPart(e.clientX, e.clientY); showDraft(); }
     else if (e.timeStamp - lastTap < 320) { fit(); lastTap = 0; } else lastTap = e.timeStamp;
   }
 }
@@ -689,7 +723,7 @@ let lastId = 0, run = 0, batchStart = 0, adding = false;
 function startWorker() {
   worker?.terminate();
   engineReady = false; engineRatio = 0; usedMB = 0; working = 0;
-  worker = new Worker(new URL('./worker.js?v=9', import.meta.url), { type: 'module' });
+  worker = new Worker(new URL('./worker.js?v=10', import.meta.url), { type: 'module' });
   worker.onmessage = ({ data }) => onWorker(data);
   worker.onerror = e => onWorker({ type: 'error', code: 'motor', detail: e.message || '' });
 }
@@ -709,6 +743,7 @@ function onWorker(m) {
     return settle();
   }
   if (m.type === 'measured') return onMeasured(m);
+  if (m.type === 'brep') { m.brep ? copying?.resolve(m.brep) : copying?.reject(m.detail); copying = null; return; }
   if (m.type === 'done' || m.type === 'error') working = 0;
   if (m.type === 'error') console.warn(m.detail);
   if (!job || m.file !== job.id) return; // vazgeçilen dosya
@@ -938,9 +973,9 @@ function sheet(id) {
     $(button).setAttribute('aria-expanded', open);
     if (open) id = 'open';
   }
-  for (const [panel, button] of [['measure', 'measureBtn'], ['parts', 'partsBtn'], ['section', 'viewBtn'], ['align', 'partsBtn']]) {
+  for (const [panel, button] of [['measure', 'measureBtn'], ['parts', 'partsBtn'], ['section', 'viewBtn'], ['draft', 'viewBtn'], ['align', 'partsBtn']]) {
     $(panel).hidden = mode !== panel || id === 'open';
-    if (panel !== 'align' || mode === panel) $(button).setAttribute('aria-pressed', mode === panel);
+    if (panel !== 'align' && panel !== 'draft' || mode === panel) $(button).setAttribute('aria-pressed', mode === panel);
   }
 }
 function setMode(next) {

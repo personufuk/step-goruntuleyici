@@ -6,6 +6,7 @@ const WASM = new URL('./vendor/occt/occt-wasm.wasm', import.meta.url);
 const WASM_BYTES = 21533730;
 let kernel;
 const shapes = new Map(); // parça no -> { face, edge, vertex }
+const protoShapes = new Map(); // parça no -> şekil
 const docs = new Map(); // dosya no -> açık STEP belgesi
 
 async function wasmBytes() {
@@ -101,7 +102,7 @@ const DEFAULT = [0.66, 0.69, 0.72];
 function load(buffer, file, fresh) {
   const t0 = performance.now();
   if (fresh) {
-    shapes.clear(); docs.clear(); split.clear();
+    shapes.clear(); protoShapes.clear(); docs.clear(); split.clear();
     kernel.releaseAll();
   }
   const doc = kernel.importXCAFFromSTEP(decode(buffer));
@@ -176,6 +177,7 @@ function load(buffer, file, fresh) {
 function pickData(id, shape, mesh, wire) {
   const face = kernel.getSubShapes(shape, 'face'), edge = kernel.getSubShapes(shape, 'edge'), vertex = kernel.getSubShapes(shape, 'vertex');
   shapes.set(id, { face, edge, vertex });
+  protoShapes.set(id, shape);
   const faceRanges = new Int32Array(mesh.faceGroupsIndexed.length * 3);
   mesh.faceGroupsIndexed.forEach((f, g) => faceRanges.set([mesh.faceGroups[g * 3], mesh.faceGroups[g * 3 + 1], f], g * 3));
 
@@ -212,6 +214,7 @@ function forget(file) { // kapatılan dosyanın belleğini bırakır
   for (const [id, s] of shapes) if (id.startsWith(file + ':')) {
     for (const list of [s.face, s.edge, s.vertex]) for (const h of list) kernel.release(h);
     shapes.delete(id);
+    protoShapes.delete(id);
   }
   docs.get(file)?.close();
   docs.delete(file);
@@ -232,6 +235,11 @@ function measure({ ask, items }) {
 onmessage = async ({ data }) => {
   try { await ready; } catch { return; }
   if (data.ask) return measure(data);
+  if (data.brep) { // teknik resim için parçanın kopyası
+    try { const brep = new Uint8Array(kernel.toBREPBinary(protoShapes.get(data.brep))); postMessage({ type: 'brep', brep }, [brep.buffer]); }
+    catch (e) { postMessage({ type: 'brep', detail: String(e?.message || e) }); }
+    return;
+  }
   if (data.forget) return forget(data.forget);
   try { load(data.buffer, data.file, data.fresh); }
   catch (e) { postMessage({ type: 'error', code: 'dosya', file: data.file, detail: String(e?.message || e) }); }
