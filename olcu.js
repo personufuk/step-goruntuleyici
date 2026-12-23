@@ -13,12 +13,21 @@ const deg = r => r * 180 / Math.PI;
 const acute = (a, b) => Math.atan2(len(cross(a, b)), Math.abs(dot(a, b)));
 const foot = (p, o, d) => add(o, d, dot(sub(p, o), d)); // p'nin (o, d) doğrusundaki izdüşümü
 
+// Kenar üstünde p'ye en yakın nokta. Kenarın ucuna dokununca dik izdüşüm bulunmayabilir; o zaman yakın uçtur.
+function onEdge(k, edge, p) {
+  try { return arr(k.projectPointOnEdge(edge, vec(p)).point); }
+  catch {
+    const { first, last } = k.curveParameters(edge), [a, b] = [first, last].map(t => arr(k.curvePointAtParam(edge, t)));
+    return len(sub(p, a)) <= len(sub(p, b)) ? a : b;
+  }
+}
+
 // Bir seçimi tanır: nokta, doğru, daire, düzlem, silindir...
 export function describe(k, shape, kind, hit) {
   if (kind === 'vertex') return { shape, kind, type: 'point', p: arr(k.vertexPosition(shape)) };
   if (kind === 'edge') {
     const c = k.curveData(shape), length = k.curveLength(shape);
-    if (c.kind === 'line') return { shape, kind, type: 'line', p: arr(k.projectPointOnEdge(shape, vec(hit)).point), d: unit(arr(c.direction)), length };
+    if (c.kind === 'line') return { shape, kind, type: 'line', p: onEdge(k, shape, hit), d: unit(arr(c.direction)), length };
     if (c.kind === 'circle') return { shape, kind, type: 'circle', p: arr(c.center), d: unit(arr(c.axis)), r: c.radius, sweep: c.last - c.first, length };
     const fit = fitCircle(k, shape, length);
     if (fit) return { shape, kind, type: 'circle', approx: true, ...fit, length };
@@ -133,7 +142,7 @@ export function pair(k, a, b, hits) {
 
 // En yakın iki noktayı bulur; bulunan çizgi kesin mesafeyle uyuşmuyorsa hiç göstermez.
 function closest(k, a, b, hits, min) {
-  const onto = (e, p) => e.type === 'point' ? e.p : arr(e.kind === 'edge' ? k.projectPointOnEdge(e.shape, vec(p)).point : k.projectPointOnFace(e.shape, vec(p)));
+  const onto = (e, p) => e.type === 'point' ? e.p : e.kind === 'edge' ? onEdge(k, e.shape, p) : arr(k.projectPointOnFace(e.shape, vec(p)));
   try {
     let p = onto(a, hits[0]), q = onto(b, p);
     for (let i = 0; i < 40; i++) {
