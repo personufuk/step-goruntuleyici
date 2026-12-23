@@ -83,13 +83,23 @@ dt{color:var(--soft)}dd{margin:0;text-align:right;font-variant-numeric:tabular-n
 #list .fold[aria-expanded=false] svg{transform:none}
 #list .drop{flex:none;width:44px;display:grid;place-content:center;color:var(--soft)}
 #list .file .nm{font-weight:650}
-#hiddenNote{position:absolute;top:calc(64px + env(safe-area-inset-top,0px));left:max(16px,env(safe-area-inset-left,0px));min-height:44px;background:var(--bar);border:1px solid var(--line);border-radius:22px;padding:0 16px;font-size:14px}
-#hiddenNote b{color:var(--accent)}
-#edges{grid-column:1/-1;border-top:1px solid var(--line)!important;border-radius:0!important}
+#hiddenNote{left:max(16px,env(safe-area-inset-left,0px))}
+#cutNote{right:max(16px,env(safe-area-inset-right,0px))}
+.note{position:absolute;top:calc(64px + env(safe-area-inset-top,0px));min-height:44px;background:var(--bar);border:1px solid var(--line);border-radius:22px;padding:0 16px;font-size:14px}
+.note b{color:var(--accent)}
+#edges,#cut{grid-column:1/-1;border-top:1px solid var(--line)!important;border-radius:0!important}
 #clear{flex:none;min-height:44px;margin:-6px -8px 0 0;padding:0 10px;color:var(--accent);font-weight:600}
-#kinds{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-top:10px}
-#kinds button{min-height:44px;border:1px solid var(--line);border-radius:10px;font-size:14px}
-#kinds button[aria-pressed=true]{background:var(--ink);color:var(--bar);border-color:var(--ink)}
+.kinds{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-top:10px}
+.kinds button{min-height:44px;border:1px solid var(--line);border-radius:10px;font-size:14px}
+.kinds button[aria-pressed=true]{background:var(--ink);color:var(--bar);border-color:var(--ink)}
+#section{padding:8px 14px 10px}
+#section .row{display:flex;align-items:center;justify-content:space-between}
+#section .row button{min-height:44px;padding:0 8px;color:var(--accent);font-weight:600;font-size:15px}
+#section .row span{margin-right:-8px}
+#section .kinds{margin-top:2px}
+#section label{display:flex;justify-content:space-between;margin-top:10px;font-size:15px;color:var(--soft)}
+#section output{color:var(--ink);font-variant-numeric:tabular-nums}
+#cutAt{width:100%;height:44px;margin:0;accent-color:var(--accent);touch-action:none}
 #drop{position:absolute;inset:12px;border:3px dashed var(--accent);border-radius:18px;pointer-events:none}
 </style>
 </head>
@@ -123,7 +133,7 @@ dt{color:var(--soft)}dd{margin:0;text-align:right;font-variant-numeric:tabular-n
     <button id="clear" type="button">Temizle</button>
   </div>
   <dl id="rows"></dl>
-  <div id="kinds" role="group" aria-label="Neyi seçeceksin">
+  <div id="kinds" class="kinds" role="group" aria-label="Neyi seçeceksin">
     <button type="button" data-kind="" aria-pressed="true">Otomatik</button>
     <button type="button" data-kind="vertex" aria-pressed="false">Nokta</button>
     <button type="button" data-kind="edge" aria-pressed="false">Kenar</button>
@@ -135,12 +145,22 @@ dt{color:var(--soft)}dd{margin:0;text-align:right;font-variant-numeric:tabular-n
   <button id="arrange" type="button" hidden><b></b><span></span></button>
   <ul id="list"></ul>
 </section>
-<button id="hiddenNote" type="button" hidden><span id="hiddenCount"></span> · <b>Hepsini göster</b></button>
+<button id="hiddenNote" class="note" type="button" hidden><span id="hiddenCount"></span> · <b>Hepsini göster</b></button>
 <section id="opener" class="sheet" aria-label="Dosya aç" hidden>
   <button id="openAdd" type="button"><b>Yanına ekle</b><span>Açık olan kalır, yeni dosya onunla birlikte görünür</span></button>
   <button id="openNew" type="button"><b>Yerine aç</b><span>Açık olan kapanır, yalnız yeni dosya görünür</span></button>
 </section>
-<section id="views" class="sheet" aria-label="Görünüşler" hidden><button id="edges" type="button" aria-pressed="true">Kenar çizgilerini gizle</button></section>
+<section id="section" class="sheet" aria-label="Kesit" hidden>
+  <div class="row"><b>Kesit</b><span><button id="cutHide" type="button">Paneli gizle</button><button id="cutOff" type="button">Kesiti kapat</button></span></div>
+  <div class="kinds" id="cutAxis" role="group" aria-label="Kesme yönü">
+    <button type="button" data-axis="x">X</button><button type="button" data-axis="y">Y</button><button type="button" data-axis="z">Z</button>
+    <button type="button" id="cutFlip">Ters çevir</button>
+  </div>
+  <label for="cutAt"><span>Konum</span><output id="cutText" for="cutAt"></output></label>
+  <input id="cutAt" type="range" min="0" max="1" step="any">
+</section>
+<button id="cutNote" class="note" type="button" hidden>Kesit açık · <b>Ayarla</b></button>
+<section id="views" class="sheet" aria-label="Görünüşler" hidden><button id="cut" type="button">Kesit al</button><button id="edges" type="button" aria-pressed="true">Kenar çizgilerini gizle</button></section>
 <section id="info" class="sheet" aria-label="Model bilgisi" hidden><dl id="facts"></dl></section>
 
 <nav id="tools" aria-label="Araçlar" hidden>
@@ -156,6 +176,6 @@ dt{color:var(--soft)}dd{margin:0;text-align:right;font-variant-numeric:tabular-n
 <input id="file" type="file" multiple hidden aria-label="STEP dosyası seç">
 
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="./app.js?v=10"></script>
+<script type="module" src="./app.js?v=11"></script>
 </body>
 </html>

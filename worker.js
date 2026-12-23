@@ -89,6 +89,12 @@ function bodies(shape) {
   return split.get(shape);
 }
 
+// Kapalı gövde mi? Açık yüzeylerin kesiti dolu gösterilmez.
+function closed(shape) {
+  const solids = kernel.getSubShapes(shape, 'solid');
+  return solids.length > 0 && solids.reduce((n, s) => n + kernel.subShapeCount(s, 'face'), 0) === kernel.subShapeCount(shape, 'face');
+}
+
 const NO_MESH = { positions: new Float32Array(), normals: new Float32Array(), indices: new Uint32Array(), faceGroups: [], faceGroupsIndexed: [], vertexCount: 0, triangleCount: 0 };
 const DEFAULT = [0.66, 0.69, 0.72];
 
@@ -154,7 +160,7 @@ function load(buffer, file, fresh) {
       const base = p.color || DEFAULT;
       const colors = faceColors(doc, p.label, p.shape, mesh, base);
       const msg = {
-        type: 'part', file, id, ...picks, done, total: protos.size, color: base, colors,
+        type: 'part', file, id, ...picks, solid: solid && closed(p.shape), done, total: protos.size, color: base, colors,
         positions: mesh.positions, normals: mesh.normals, indices: mesh.indices,
         edgePoints: wire.points, edgeIndices: new Uint32Array(lines),
         instances: users.get(id).map(({ matrix, color, node }) => ({ matrix, color, node })),

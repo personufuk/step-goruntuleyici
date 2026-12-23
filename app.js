@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Section } from './kesit.js?v=1';
 
 const $ = id => document.getElementById(id);
 const canvas = $('view');
@@ -8,7 +9,7 @@ const sec = ms => fmt(ms / 1000, 1) + ' sn';
 /* ---------- sahne ---------- */
 let renderer;
 try {
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'low-power' });
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, stencil: true, powerPreference: 'low-power' });
 } catch {
   fail('3B görüntü açılamadı', 'Bu tarayıcı WebGL desteklemiyor ya da kapalı. Safari veya Chrome’un güncel sürümünü dene.');
 }
@@ -22,6 +23,8 @@ scene.add(camera, new THREE.HemisphereLight(0xffffff, 0x8a8f96, 1.5));
 let mode = '', fitted = false; // fitted: kullanıcı görünümü elle değiştirmedi
 let model = new THREE.Group();
 scene.add(model);
+const section = new Section();
+scene.add(section.group);
 const edgeMaterial = new THREE.LineBasicMaterial({ color: 0x17191b, transparent: true, opacity: 0.75 });
 
 const box = new THREE.Box3();
@@ -62,6 +65,7 @@ canvas.addEventListener('webglcontextrestored', draw);
 function measure() {
   const all = new THREE.Box3();
   for (const o of model.children) if (o.isMesh && o.visible && !o.userData.box.isEmpty()) all.union(o.userData.box);
+  cutModel();
   if (all.isEmpty()) return; // her şey gizliyken son görünüm korunur
   box.copy(all);
   box.getCenter(mid);
@@ -109,12 +113,20 @@ function toScreen(v) {
   v.project(camera);
   return [(v.x + 1) / 2 * canvas.clientWidth, (1 - v.y) / 2 * canvas.clientHeight];
 }
+// Işının ilk çarptığı yer. Kesilen yarı yok sayılır; ışın dolu kesit yüzeyinden girdiyse cap: true döner.
+function firstHit(x, y, meshes = shown()) {
+  ray.setFromCamera(new THREE.Vector2(x / canvas.clientWidth * 2 - 1, 1 - y / canvas.clientHeight * 2), camera);
+  const hit = ray.intersectObjects(meshes, false).find(h => !section.hides(h.point));
+  if (!hit || !section.on || !hit.object.userData.picks.solid || section.plane.normal.dot(ray.ray.direction) <= 0) return hit;
+  const inside = tmp.copy(hit.face.normal).transformDirection(hit.object.matrixWorld).dot(ray.ray.direction) > 0; // gövdenin içinden çıkıyor
+  const point = inside && ray.ray.intersectPlane(section.plane, new THREE.Vector3());
+  return point ? { cap: true, object: hit.object, point, distance: point.distanceTo(ray.ray.origin) } : hit;
+}
 // Parmağın altındaki nokta, kenar ya da yüzeyi bulur; arkada kalanları seçmez.
 function pick(x, y) {
   place();
   const w = canvas.clientWidth, h = canvas.clientHeight;
   const meshes = shown();
-  const shoot = (px, py) => { ray.setFromCamera(new THREE.Vector2(px / w * 2 - 1, 1 - py / h * 2), camera); return ray.intersectObjects(meshes, false)[0]; };
   const near = [];
   const reach = { vertex: tool.kind === 'vertex' ? 34 : 15, edge: tool.kind === 'edge' ? 30 : 13 };
   if (tool.kind !== 'face') for (const mesh of meshes) {
@@ -125,37 +137,40 @@ function pick(x, y) {
     const sy = (a, i) => (1 - (e[1] * a[i] + e[5] * a[i + 1] + e[9] * a[i + 2] + e[13])) / 2 * h;
     if (tool.kind !== 'edge') for (let i = 0; i < vertexIds.length; i++) {
       const d = Math.hypot(sx(vertices, i * 3) - x, sy(vertices, i * 3) - y);
-      if (d < reach.vertex) near.push({ mesh, kind: 'vertex', index: vertexIds[i], d, at: new THREE.Vector3().fromArray(vertices, i * 3).applyMatrix4(mesh.matrixWorld) });
+      if (d >= reach.vertex) continue;
+      const at = new THREE.Vector3().fromArray(vertices, i * 3).applyMatrix4(mesh.matrixWorld);
+      if (!section.hides(at)) near.push({ mesh, kind: 'vertex', index: vertexIds[i], d, at });
     }
     if (tool.kind !== 'vertex') for (let g = 0; g < edgeRanges.length; g += 3) {
       let best = reach.edge, bi = -1, bt = 0;
+      const along = (i, t) => new THREE.Vector3().fromArray(edgePoints, i * 3).lerp(tmp.fromArray(edgePoints, i * 3 + 3), t).applyMatrix4(mesh.matrixWorld);
       const from = edgeRanges[g], to = from + edgeRanges[g + 1] - 1;
       let ax = sx(edgePoints, from * 3), ay = sy(edgePoints, from * 3);
       for (let i = from; i < to; i++) {
         const bx = sx(edgePoints, i * 3 + 3), by = sy(edgePoints, i * 3 + 3), dx = bx - ax, dy = by - ay;
         const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
         const d = Math.hypot(ax + dx * t - x, ay + dy * t - y);
-        if (d < best) { best = d; bi = i; bt = t; }
+        if (d < best && !(section.on && section.hides(along(i, t)))) { best = d; bi = i; bt = t; }
         ax = bx; ay = by;
       }
-      if (bi >= 0) near.push({ mesh, kind: 'edge', index: edgeRanges[g + 2], range: g, d: best, at: new THREE.Vector3().fromArray(edgePoints, bi * 3).lerp(tmp.fromArray(edgePoints, bi * 3 + 3), bt).applyMatrix4(mesh.matrixWorld) });
+      if (bi >= 0) near.push({ mesh, kind: 'edge', index: edgeRanges[g + 2], range: g, d: best, at: along(bi, bt) });
     }
   }
   near.sort((a, b) => (a.kind === 'edge') - (b.kind === 'edge') || a.d - b.d);
   for (const c of near.slice(0, 24)) {
-    const [px, py] = toScreen(c.at.clone()), wall = shoot(px, py);
+    const [px, py] = toScreen(c.at.clone()), wall = firstHit(px, py, meshes);
     if (!wall || wall.distance > ray.ray.direction.dot(tmp.copy(c.at).sub(ray.ray.origin)) - radius * 2e-3 - pixel() * 1.5) return c;
   }
   if (tool.kind === 'vertex' || tool.kind === 'edge') return null;
-  const hit = shoot(x, y);
-  if (!hit) return null;
+  const hit = firstHit(x, y, meshes);
+  if (!hit || hit.cap) return hit && { cap: true };
   const f = hit.object.userData.picks.faceRanges, at = hit.faceIndex * 3;
   for (let g = 0; g < f.length; g += 3) if (at >= f[g] && at < f[g] + f[g + 1]) return { mesh: hit.object, kind: 'face', index: f[g + 2], range: g, at: hit.point.clone() };
   return null;
 }
 function tapPick(clientX, clientY) {
   const r = canvas.getBoundingClientRect(), p = pick(clientX - r.left, clientY - r.top);
-  if (!p) { showMeasure(tool.kind === 'vertex' ? 'Burada köşe noktası yok. Biraz yakınlaştırıp yeniden dene.' : tool.kind === 'edge' ? 'Burada kenar yok. Biraz yakınlaştırıp yeniden dene.' : 'Modelin üstüne dokun.'); return; }
+  if (!p || p.cap) { showMeasure(p ? 'Burası kesit yüzeyi. Ölçü için parçanın kendi kenarına, köşesine ya da yüzeyine dokun.' : tool.kind === 'vertex' ? 'Burada köşe noktası yok. Biraz yakınlaştırıp yeniden dene.' : tool.kind === 'edge' ? 'Burada kenar yok. Biraz yakınlaştırıp yeniden dene.' : 'Modelin üstüne dokun.'); return; }
   const same = tool.picks.findIndex(q => q.mesh === p.mesh && q.kind === p.kind && q.index === p.index);
   if (same >= 0) dropPick(same);
   else {
@@ -364,8 +379,7 @@ function pickPart(i) { // seçilen parçayı modelde parlatır
 function tapPart(clientX, clientY) {
   place();
   const r = canvas.getBoundingClientRect();
-  ray.setFromCamera(new THREE.Vector2((clientX - r.left) / r.width * 2 - 1, 1 - (clientY - r.top) / r.height * 2), camera);
-  const hit = ray.intersectObjects(shown(), false)[0];
+  const hit = firstHit(clientX - r.left, clientY - r.top);
   let i = hit ? hit.object.userData.node : -1;
   if (i >= 0) {
     if (tree.nodes[i].parent >= 0 && leafOf(tree.nodes[i].parent)) i = tree.nodes[i].parent;
@@ -374,6 +388,37 @@ function tapPart(clientX, clientY) {
   pickPart(i === tree.picked ? -1 : i);
   listParts();
   $('list').querySelector('[data-on]')?.scrollIntoView({ block: 'nearest' });
+}
+
+/* ---------- kesit ---------- */
+function cutModel() {
+  if (!renderer) return;
+  section.update(model.children.filter(o => o.isMesh));
+  renderer.clippingPlanes = section.on ? [section.plane] : [];
+  showCut();
+  draw();
+}
+function showCut() {
+  $('cutNote').hidden = !section.on || mode === 'section';
+  if (!section.on) return;
+  const long = section.max - section.min;
+  for (const b of $('cutAxis').querySelectorAll('[data-axis]')) b.setAttribute('aria-pressed', b.dataset.axis === section.axis);
+  $('cutAt').value = long ? (section.at - section.min) / long : 0;
+  $('cutText').textContent = `${fmt(section.at - section.min, 1)} / ${fmt(long, 1)} mm`;
+}
+const eye = () => new THREE.Vector3(0, 0, 1).applyQuaternion(cam.q);
+$('cut').onclick = () => { if (!section.on) section.start(eye()); setMode('section'); cutModel(); };
+$('cutNote').onclick = () => setMode('section');
+$('cutHide').onclick = () => setMode('');
+$('cutOff').onclick = () => { section.stop(); setMode(''); cutModel(); };
+$('cutFlip').onclick = () => { section.side *= -1; cutModel(); };
+$('cutAxis').onclick = e => { const { axis } = e.target.dataset; if (axis) { section.setAxis(axis, eye()); cutModel(); } };
+$('cutAt').oninput = e => { section.at = section.min + e.target.value * (section.max - section.min); cutSoon(); };
+let cutting = false;
+function cutSoon() { // çubuk sürüklenirken her karede en çok bir kez keser
+  if (cutting) return;
+  cutting = true;
+  requestAnimationFrame(() => { cutting = false; cutModel(); });
 }
 
 /* ---------- yan yana dizme ---------- */
@@ -443,8 +488,7 @@ function pickPivot(x, y) { // parmağın altındaki yüzey etrafında dön
   if (!model.children.length || !renderer) return;
   place();
   const r = canvas.getBoundingClientRect();
-  ray.setFromCamera(new THREE.Vector2((x - r.left) / r.width * 2 - 1, 1 - (y - r.top) / r.height * 2), camera);
-  const hit = ray.intersectObjects(shown(), false)[0];
+  const hit = firstHit(x - r.left, y - r.top);
   if (hit) pivot.copy(hit.point);
 }
 canvas.addEventListener('pointerdown', e => {
@@ -507,7 +551,7 @@ let lastId = 0, run = 0, batchStart = 0, adding = false;
 function startWorker() {
   worker?.terminate();
   engineReady = false; engineRatio = 0; usedMB = 0; working = 0;
-  worker = new Worker(new URL('./worker.js?v=8', import.meta.url), { type: 'module' });
+  worker = new Worker(new URL('./worker.js?v=9', import.meta.url), { type: 'module' });
   worker.onmessage = ({ data }) => onWorker(data);
   worker.onerror = e => onWorker({ type: 'error', code: 'motor', detail: e.message || '' });
 }
@@ -681,6 +725,7 @@ function describeDocs(ms) {
   }));
 }
 function clear() {
+  section.stop();
   arranged = false;
   setMode('');
   clearTree();
@@ -753,7 +798,7 @@ function sheet(id) {
     $(button).setAttribute('aria-expanded', open);
     if (open) id = 'open';
   }
-  for (const [panel, button] of [['measure', 'measureBtn'], ['parts', 'partsBtn']]) {
+  for (const [panel, button] of [['measure', 'measureBtn'], ['parts', 'partsBtn'], ['section', 'viewBtn']]) {
     $(panel).hidden = mode !== panel || id === 'open';
     $(button).setAttribute('aria-pressed', mode === panel);
   }
@@ -765,6 +810,7 @@ function setMode(next) {
   sheet();
   if (mode === 'measure') showMeasure();
   listParts();
+  showCut();
   if (fitted) fit(); // panel modelin üstünü kapatmasın
   draw();
 }
