@@ -1,6 +1,8 @@
 // Ağırlık ve hacim: hacim okuyucudan kesin geometriyle gelir, malzeme parçaya atanır.
+import { t, LOCALE } from './dil.js?v=1';
+
 const $ = id => document.getElementById(id);
-const fmt = (n, d) => n.toLocaleString('tr-TR', { maximumFractionDigits: d });
+const fmt = (n, d) => n.toLocaleString(LOCALE, { maximumFractionDigits: d });
 // Anma yoğunlukları, g/cm³
 export const MATERIALS = [['Çelik', 7.85], ['Paslanmaz', 7.9], ['Alüminyum', 2.7], ['Bronz', 8.8], ['Pirinç', 8.5], ['Dökme demir', 7.2], ['Delrin', 1.42], ['Polyamid', 1.14]];
 const mass = g => g < 1000 ? `${fmt(g, g < 10 ? 2 : 1)} g` : `${fmt(g / 1000, 3)} kg`;
@@ -11,7 +13,8 @@ export function materialButtons(choose) {
   return MATERIALS.map(([name, density]) => {
     const b = document.createElement('button');
     b.type = 'button';
-    b.textContent = name;
+    b.textContent = t(name);
+    b.dataset.name = name;
     b.onclick = () => choose(density, name, b.getAttribute('aria-pressed') === 'true');
     return b;
   });
@@ -67,27 +70,27 @@ export class Weight {
     const given = good.filter(m => m.userData.material), sum = (list, f) => list.reduce((n, m) => n + f(m, this.known.get(m.userData.picks.id)), 0);
     const grams = sum(given, (m, k) => k.volume / 1000 * m.userData.material.density);
     $('weightName').textContent = name;
-    $('weightLead').textContent = given.length ? about + mass(grams) : good.length ? 'Malzeme seç' : '–';
+    $('weightLead').textContent = given.length ? about + mass(grams) : good.length ? t('Malzeme seç') : '–';
     const rows = [];
-    if (good.length) rows.push(['Hacim', about + volume(sum(good, (m, k) => k.volume))], ['Yüzey alanı', about + surface(sum(good, (m, k) => k.area))]);
+    if (good.length) rows.push([t('Hacim'), about + volume(sum(good, (m, k) => k.volume))], [t('Yüzey alanı'), about + surface(sum(good, (m, k) => k.area))]);
     const same = one && given.length ? this.app.all().filter(m => m.userData.picks.id === one.userData.picks.id).length : 0;
-    if (same > 1) rows.push([`Aynı parçadan ${same} adet`, about + mass(grams * same)]);
+    if (same > 1) rows.push([t('Aynı parçadan {n} adet', { n: same }), about + mass(grams * same)]);
     $('weightRows').replaceChildren(...rows.flatMap(([k, v]) => {
       const a = document.createElement('dt'), b = document.createElement('dd');
       a.textContent = k; b.textContent = v;
       return [a, b];
     }));
     const notes = [], skipped = open + broken;
-    if (waiting) notes.push(ids.size > 1 ? `Kesin değer hesaplanıyor: ${ids.size - waiting} / ${ids.size}.` : 'Kesin değer hesaplanıyor.');
-    if (given.length && given.length < good.length) notes.push(`${good.length - given.length} parçanın malzemesi seçilmedi, ağırlığa katılmadı.`);
-    if (skipped) notes.push(meshes.length === 1 ? 'Bu parça kapalı bir gövde değil, hacmi hesaplanamaz.' : `${skipped} parça kapalı bir gövde değil, hesaba katılmadı.`);
-    if (!one && this.app.all().length > 1) notes.push('Tek parça için modelde ona dokun.');
+    if (waiting) notes.push(ids.size > 1 ? t('Kesin değer hesaplanıyor: {biten} / {toplam}.', { biten: ids.size - waiting, toplam: ids.size }) : t('Kesin değer hesaplanıyor.'));
+    if (given.length && given.length < good.length) notes.push(t('{n} parçanın malzemesi seçilmedi, ağırlığa katılmadı.', { n: good.length - given.length }));
+    if (skipped) notes.push(meshes.length === 1 ? t('Bu parça kapalı bir gövde değil, hacmi hesaplanamaz.') : t('{n} parça kapalı bir gövde değil, hesaba katılmadı.', { n: skipped }));
+    if (!one && this.app.all().length > 1) notes.push(t('Tek parça için modelde ona dokun.'));
     $('weightNote').textContent = notes.join(' ');
     const kinds = new Set(solid.map(m => m.userData.material ? `${m.userData.material.density}|${m.userData.material.name}` : ''));
     const [only] = kinds, single = kinds.size === 1 && only ? solid[0].userData.material : null;
-    [...$('materials').children].forEach(b => { b.setAttribute('aria-pressed', single?.name === b.textContent); b.disabled = !solid.length; });
+    [...$('materials').children].forEach(b => { b.setAttribute('aria-pressed', single?.name === b.dataset.name); b.disabled = !solid.length; });
     $('density').value = single ? fmt(single.density, 3) : '';
-    $('density').placeholder = kinds.size > 1 ? 'Karışık' : '';
+    $('density').placeholder = kinds.size > 1 ? t('Karışık') : '';
     $('density').disabled = !solid.length;
     $('weightAll').hidden = !one && !this.app.picked();
   }

@@ -1,6 +1,7 @@
 // Teknik resim ekranı: önizleme, kâğıt, ölçek ve görünüş seçimi, PDF paylaşma.
 import { share, safeName } from './paylas.js?v=1';
-import { ALL, SCALES, unmarked, layout, svg, pdf, fontFace } from './resim.js?v=2';
+import { ALL, SCALES, unmarked, layout, svg, pdf, fontFace } from './resim.js?v=3';
+import { t, today } from './dil.js?v=1';
 
 const $ = id => document.getElementById(id);
 const STEPS = { front: 'Ön görünüş', top: 'Üst görünüş', left: 'Soldan görünüş', iso: 'İzometrik' };
@@ -31,19 +32,19 @@ export async function openDrawing({ name, file, brep }) {
   let nth = 1;
   const tick = () => {
     const s = Math.round((performance.now() - start) / 1000);
-    state('Resim hazırlanıyor', `${STEPS[ALL[nth - 1]]} (${nth} / ${ALL.length}), ${s} sn${s >= 15 ? '. Karmaşık parçalarda bir dakikayı geçebilir.' : ''}`, true);
+    state(t('Resim hazırlanıyor'), t('{gorunus} ({i} / {n}), {s} sn', { gorunus: t(STEPS[ALL[nth - 1]]), i: nth, n: ALL.length, s }) + (s >= 15 ? '. ' + t('Karmaşık parçalarda bir dakikayı geçebilir.') : ''), true);
   };
   tick();
   timer = setInterval(tick, 500);
   const failed = detail => {
     console.warn('teknik resim', detail);
     stop();
-    state('Resim hazırlanamadı', 'Parça bu telefon için fazla karmaşık olabilir ya da geometrisi bozuk.');
+    state(t('Resim hazırlanamadı'), t('Parça bu telefon için fazla karmaşık olabilir ya da geometrisi bozuk.'));
   };
   let data;
   try { data = await brep; } catch (e) { if (mine === turn) failed(e); return; }
   if (mine !== turn) return;
-  worker = new Worker(new URL('./resim-worker.js?v=2', import.meta.url), { type: 'module' });
+  worker = new Worker(new URL('./resim-worker.js?v=3', import.meta.url), { type: 'module' });
   worker.onerror = e => failed(e.message);
   worker.onmessage = ({ data: m }) => {
     if (m.type === 'step') { nth = m.nth; tick(); }
@@ -65,20 +66,20 @@ async function render() {
   output = null;
   controls();
   if (!part?.views) return;
-  const mine = part, date = new Date().toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  const mine = part, date = today();
   let page;
   try { page = layout(part.views, { name: part.name, file: part.file, size: part.size, date }, choice); }
   catch (e) {
     $('drawPage').replaceChildren();
     $('drawNote').textContent = '';
-    if (e.message !== 'sığmadı') { console.warn(e); return state('Resim çizilemedi', 'Başka bir görünüş ya da kâğıt seçip yeniden dene.'); }
-    return state('Bu seçim kâğıda sığmıyor', `${choice.scale ? 'Ölçeği Otomatik yap' : 'Görünüş sayısını azalt'}${choice.paper === 'A4' ? ' ya da A3 seç' : ''}.`);
+    if (e.message !== 'sığmadı') { console.warn(e); return state(t('Resim çizilemedi'), t('Başka bir görünüş ya da kâğıt seçip yeniden dene.')); }
+    return state(t('Bu seçim kâğıda sığmıyor'), choice.paper === 'A4' ? t(choice.scale ? 'Ölçeği Otomatik yap ya da A3 seç.' : 'Görünüş sayısını azalt ya da A3 seç.') : t(choice.scale ? 'Ölçeği Otomatik yap.' : 'Görünüş sayısını azalt.'));
   }
   state('');
   $('drawPage').innerHTML = svg(page);
-  $('drawNote').textContent = `Ölçek ${page.scale}` + (page.isoScale && page.isoScale !== '1:2' ? `. İzometrik 1:2 sığmadı, ${page.isoScale} çizildi.` : page.isoScale ? ', izometrik 1:2' : '');
+  $('drawNote').textContent = t(!page.isoScale ? 'Ölçek {olcek}' : page.isoScale === '1:2' ? 'Ölçek {olcek}, izometrik 1:2' : 'Ölçek {olcek}. İzometrik 1:2 sığmadı, {iso} çizildi.', { olcek: page.scale, iso: page.isoScale });
   const missing = choice.dims ? unmarked(part.holes, choice.show) : 0;
-  if (missing) $('drawNote').textContent += `. ${missing} deliğin çapı yazılmadı: seçili görünüşlere eğik ya da dik duruyor.`;
+  if (missing) $('drawNote').textContent += '. ' + t('{n} deliğin çapı yazılmadı: seçili görünüşlere eğik ya da dik duruyor.', { n: missing });
   // PDF önceden hazırlanır: paylaşma, dokunuşun hemen ardından açılmalı.
   const blob = await pdf(page), key = [choice.paper, choice.scale, choice.show, choice.dims].join('|');
   if (part !== mine || key !== render.key) return;

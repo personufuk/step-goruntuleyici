@@ -1,11 +1,12 @@
 // Parça listesi: aynı parçaları toplar, hammadde ölçüsünü hesaplar, PDF tablo yazar.
 import { share, safeName } from './paylas.js?v=1';
-import { materialButtons } from './agirlik.js?v=2';
-import { pdf, width, clip } from './resim.js?v=2';
+import { materialButtons } from './agirlik.js?v=3';
+import { pdf, width, clip } from './resim.js?v=3';
+import { t, today, LOCALE } from './dil.js?v=1';
 
 const $ = id => document.getElementById(id);
-const fmt = (n, d = 2) => n.toLocaleString('tr-TR', { maximumFractionDigits: d });
-const fixed = (n, d) => n.toLocaleString('tr-TR', { minimumFractionDigits: d, maximumFractionDigits: d });
+const fmt = (n, d = 2) => n.toLocaleString(LOCALE, { maximumFractionDigits: d });
+const fixed = (n, d) => n.toLocaleString(LOCALE, { minimumFractionDigits: d, maximumFractionDigits: d });
 const kg = g => fixed(g / 1000, 3);
 const AXES = [0, 1, 2], TILT = 'Eğik modellenmiş: dış ölçü parçanın gerçek ölçüsünden büyük olabilir.';
 const number = text => { const v = parseFloat(String(text).replace(',', '.')); return v >= 0 && v < 1000 ? v : null; };
@@ -149,15 +150,15 @@ export class PartList {
     $('bomRows').replaceChildren(...this.rows.map((r, i) => {
       const b = el('button', '', ''), head = el('span', 'top', '');
       b.type = 'button'; b.dataset.i = i;
-      head.append(el('b', '', r.name), el('span', '', `${r.count} adet`));
-      b.append(head, el('span', 'soft', `${dims(r)} mm${r.tilted ? ' *' : ''}`), el('span', r.material ? 'soft' : 'soft none', `${materialName(r.material) || 'Malzeme seç'}${r.grams !== null ? ` · ${r.ready ? '' : '≈ '}${kg(r.grams)} kg` : r.material && r.volume === null ? ' · hacim yok' : ''}`));
-      if (this.raw.on) b.append(el('span', 'soft', `Hammadde: ${stock(r)} mm${r.stockGrams !== null ? ` · ${kg(r.stockGrams)} kg` : ''}${r.special ? ' · özel pay' : ''}`));
+      head.append(el('b', '', r.name), el('span', '', t('{n} adet', { n: r.count })));
+      b.append(head, el('span', 'soft', `${dims(r)} mm${r.tilted ? ' *' : ''}`), el('span', r.material ? 'soft' : 'soft none', `${materialName(r.material) || t('Malzeme seç')}${r.grams !== null ? ` · ${r.ready ? '' : '≈ '}${kg(r.grams)} kg` : r.material && r.volume === null ? ` · ${t('hacim yok')}` : ''}`));
+      if (this.raw.on) b.append(el('span', 'soft', [t('Hammadde: {olcu} mm', { olcu: stock(r) }), r.stockGrams !== null && `${kg(r.stockGrams)} kg`, r.special && t('özel pay')].filter(Boolean).join(' · ')));
       return b;
     }));
-    if (!this.rows.length) $('bomRows').append(el('p', 'empty', 'Malzemesi girilmiş parça yok. “Tüm liste”de bir parçaya dokunup malzemesini seç.'));
+    if (!this.rows.length) $('bomRows').append(el('p', 'empty', t('Malzemesi girilmiş parça yok. “Tüm liste”de bir parçaya dokunup malzemesini seç.')));
     $('bomRows').scrollTop = y;
-    const notes = [left ? `Kesin ölçüler hesaplanıyor: ${ids.size - left} / ${ids.size}.` : `${this.rows.length} çeşit, ${fmt(count, 0)} adet${this.total.weighed ? `, ${kg(this.total.grams)} kg` : ''}${this.raw.on && this.total.stocked ? `, hammadde ${kg(this.total.stock)} kg` : ''}.`];
-    if (this.rows.some(r => r.tilted)) notes.push('* ' + TILT);
+    const notes = [left ? t('Kesin ölçüler hesaplanıyor: {biten} / {toplam}.', { biten: ids.size - left, toplam: ids.size }) : [t('{cesit} çeşit, {adet} adet', { cesit: this.rows.length, adet: count }), this.total.weighed && `${kg(this.total.grams)} kg`, this.raw.on && this.total.stocked && t('hammadde {kg} kg', { kg: kg(this.total.stock) })].filter(Boolean).join(', ') + '.'];
+    if (this.rows.some(r => r.tilted)) notes.push('* ' + t(TILT));
     $('bomNote').textContent = notes.join(' ');
     this.edit(all);
     this.build(left || !this.rows.length ? null : title());
@@ -168,13 +169,13 @@ export class PartList {
     $('bomMain').inert = !!r;
     if (!r) return;
     $('bomName').textContent = r.name;
-    [...$('bomMaterials').children].forEach(b => b.setAttribute('aria-pressed', r.material?.name === b.textContent));
+    [...$('bomMaterials').children].forEach(b => b.setAttribute('aria-pressed', r.material?.name === b.dataset.name));
     $('bomDensity').value = r.material?.density ? fmt(r.material.density, 3) : '';
-    $('bomDensity').placeholder = r.material?.mixed ? 'Karışık' : '';
+    $('bomDensity').placeholder = r.material?.mixed ? t('Karışık') : '';
     $('bomStock').hidden = !this.raw.on;
     for (const b of $('bomType').children) b.setAttribute('aria-pressed', b.dataset.type === r.type);
     for (const l of $('bomOwn').children) { const i = l.querySelector('input'); l.hidden = i.dataset.kind !== r.type; if (!l.hidden) i.value = fmt(r.pads[i.dataset.at]); }
-    $('bomResult').textContent = `${dims(r)} mm parça için en az ${stock(r)} mm`;
+    $('bomResult').textContent = t('{parca} mm parça için en az {ham} mm', { parca: dims(r), ham: stock(r) });
     $('bomReset').hidden = !r.special;
   }
   async build(title) {
@@ -182,16 +183,15 @@ export class PartList {
     this.file = null;
     $('bomShare').disabled = true;
     if (!title) return;
-    const date = new Date().toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric' });
-    const blob = await pdf(pages(this.rows, this.total, { title, date, raw: this.raw.on, only: this.only }));
+    const blob = await pdf(pages(this.rows, this.total, { title, date: today(), raw: this.raw.on, only: this.only }));
     if (mine !== this.turn) return;
-    this.file = new File([blob], `${safeName(title.split(', ')[0].replace(/\.(stp|step)$/i, ''))}-parca-listesi.pdf`, { type: 'application/pdf' });
+    this.file = new File([blob], `${safeName(title.split(', ')[0].replace(/\.(stp|step)$/i, ''))}-${t('parca-listesi#dosya')}.pdf`, { type: 'application/pdf' });
     $('bomShare').disabled = false;
   }
 }
 const dims = r => r.type === 'round' ? `Ø${fmt(r.bar[0])} × ${fmt(r.bar[1])}` : r.size.map(v => fmt(v)).join(' × ');
 const stock = r => r.type === 'round' ? `Ø${fmt(r.stock[0])} × ${fmt(r.stock[1])}` : r.stock.map(v => fmt(v)).join(' × ');
-const materialName = m => !m ? '' : m.name || `${fmt(m.density, 3)} g/cm³`;
+const materialName = m => !m ? '' : m.name ? t(m.name) : `${fmt(m.density, 3)} g/cm³`;
 
 /* ---------- PDF ---------- */
 function wrap(text, size, room) { // en çok iki satır
@@ -214,11 +214,11 @@ export function pages(rows, total, { title, date, raw, only }) {
   ];
   cols[1][1] = x1 - x0 - cols.reduce((n, c) => n + c[1], 0);
   const notes = [];
-  if (raw) notes.push('Hammadde ölçüleri minimumdur. Piyasada bu ölçü yoksa bir üst ölçü kullanılır. Hammadde ağırlığı minimum ölçüye göredir.');
-  if (rows.some(r => r.tilted)) notes.push('* ' + TILT);
-  if (rows.some(r => r.volume === null)) notes.push('Hacmi boş olan parçalar kapalı gövde değildir, hacim ve ağırlıkları hesaplanamaz.');
-  if (total.weighed && total.weighed < rows.length) notes.push(`Toplam ağırlık, ağırlığı bilinen ${total.weighed} çeşit parçayı kapsar (listede ${rows.length} çeşit var).`);
-  notes.push('Otomatik hesaptır. Sipariş ve üretimden önce kontrol et.');
+  if (raw) notes.push(t('Hammadde ölçüleri minimumdur. Piyasada bu ölçü yoksa bir üst ölçü kullanılır. Hammadde ağırlığı minimum ölçüye göredir.'));
+  if (rows.some(r => r.tilted)) notes.push('* ' + t(TILT));
+  if (rows.some(r => r.volume === null)) notes.push(t('Hacmi boş olan parçalar kapalı gövde değildir, hacim ve ağırlıkları hesaplanamaz.'));
+  if (total.weighed && total.weighed < rows.length) notes.push(t('Toplam ağırlık, ağırlığı bilinen {bilinen} çeşit parçayı kapsar (listede {toplam} çeşit var).', { bilinen: total.weighed, toplam: rows.length }));
+  notes.push(t('Otomatik hesaptır. Sipariş ve üretimden önce kontrol et.'));
 
   const out = [];
   let items, y;
@@ -227,14 +227,14 @@ export function pages(rows, total, { title, date, raw, only }) {
   const rule = (top, bottom) => { let x = x0; for (const c of cols) { line([[x, top], [x, bottom]]); x += c[1]; } line([[x1, top], [x1, bottom]]); };
   const start = () => {
     items = [];
-    out.push({ width: W, height: H, items, title: `Parça listesi, ${title}` });
-    text('Parça listesi', x0, H - 15, 5.5);
-    text(clip(title + (only ? ' · yalnızca malzemesi girilen parçalar' : ''), 3, 200), x0, H - 20.5, 3);
+    out.push({ width: W, height: H, items, title: `${t('Parça listesi')}, ${title}` });
+    text(t('Parça listesi'), x0, H - 15, 5.5);
+    text(clip(title + (only ? ` · ${t('yalnızca malzemesi girilen parçalar')}` : ''), 3, 200), x0, H - 20.5, 3);
     text(date, x1 - width(date, 3), H - 20.5, 3);
     y = H - 24;
     line([[x0, y], [x1, y]], 0.35);
     let x = x0;
-    for (const c of cols) { c[0].split('\n').forEach((s, i) => cell(clip(s, i && !c[3] ? 2.1 : hs, c[1] - pad * 2), c, x, y - 3.6 - i * 3.3, i && !c[3] ? 2.1 : hs)); x += c[1]; }
+    for (const c of cols) { t(c[0]).split('\n').forEach((s, i) => cell(clip(s, i && !c[3] ? 2.1 : hs, c[1] - pad * 2), c, x, y - 3.6 - i * 3.3, i && !c[3] ? 2.1 : hs)); x += c[1]; }
     rule(y, y - 9);
     y -= 9;
     line([[x0, y], [x1, y]], 0.35);
@@ -260,12 +260,12 @@ export function pages(rows, total, { title, date, raw, only }) {
   if (y - 8 - notes.length * 4 < foot) start();
   // genel toplam
   let x = x0;
-  const sums = { 1: 'Toplam', 2: String(total.count), 6: total.weighed ? kg(total.grams) : '' };
+  const sums = { 1: t('Toplam'), 2: String(total.count), 6: total.weighed ? kg(total.grams) : '' };
   cols.forEach((c, n) => { if (sums[n]) cell(sums[n], c, x, y - 4.4, 3); x += c[1]; });
-  if (raw && total.stocked) { const s = `Toplam hammadde ${kg(total.stock)} kg`; text(s, x1 - pad - width(s, 3), y - 4.4, 3); }
+  if (raw && total.stocked) { const s = t('Toplam hammadde {kg} kg', { kg: kg(total.stock) }); text(s, x1 - pad - width(s, 3), y - 4.4, 3); }
   y -= 6.6;
   line([[x0, y], [x1, y]], 0.35);
   notes.forEach((s, i) => text(s, x0, y - 4.6 - i * 4, 2.6));
-  out.forEach((p, i) => { const s = `Sayfa ${i + 1} / ${out.length}`; p.items.push({ text: s, x: x1 - width(s, 2.6), y: 9, size: 2.6 }); });
+  out.forEach((p, i) => { const s = t('Sayfa {i} / {n}', { i: i + 1, n: out.length }); p.items.push({ text: s, x: x1 - width(s, 2.6), y: 9, size: 2.6 }); });
   return out;
 }

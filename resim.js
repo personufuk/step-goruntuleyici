@@ -1,6 +1,7 @@
 // Teknik resim: görünüşleri çıkarır, sayfaya yerleştirir, PDF yazar.
 // Görünüş düzeni ISO birinci açı (E): üst görünüş önün altında, soldan görünüş önün sağında.
 import FONT from './resim-yazi.js?v=1';
+import { t, LOCALE } from './dil.js?v=1';
 
 const R2 = Math.SQRT1_2, R3 = 1 / Math.sqrt(3);
 // to: parçadan bakana doğru yön, right: ekranda sağ
@@ -130,7 +131,7 @@ export function clip(text, size, room) {
   return text + '…';
 }
 
-const num = v => v.toLocaleString('tr-TR', { maximumFractionDigits: 3, useGrouping: false });
+const num = v => v.toLocaleString(LOCALE, { maximumFractionDigits: 3, useGrouping: false });
 export const ALL = ['front', 'top', 'left', 'iso'];
 const NAMES = { front: 'Ön görünüş', top: 'Üst görünüş', left: 'Soldan görünüş' };
 
@@ -248,7 +249,7 @@ export function layout(views, info, { paper = 'A4', scale = null, show = ALL, di
     text(num(value), at - 0.9, (a + b) / 2, ts, 0.5, true);
   };
   for (const n of flat) {
-    const v = views[n], [x, y] = plan.at[n], [w, h] = size(v).map(l => l * k), at = put(v, x, y, k, NAMES[n]);
+    const v = views[n], [x, y] = plan.at[n], [w, h] = size(v).map(l => l * k), at = put(v, x, y, k, t(NAMES[n]));
     if (total[n].across) across(x, x + w, y + h, y + h + away, total[n].across);
     if (total[n].down) downward(y, y + h, x, x - away, total[n].down);
     // delik yazıları: sağda alt alta, çizgiler kesişmeyecek sırayla
@@ -269,7 +270,7 @@ export function layout(views, info, { paper = 'A4', scale = null, show = ALL, di
   }
   if (iso) {
     const c = plan.cell, q = plan.isoScale[0] / plan.isoScale[1], [iw, ih] = size(iso).map(l => l * q);
-    put(iso, (c[0] + c[2] - iw) / 2, (c[1] + c[3] - ih + label) / 2, q, plan.isoScale.join(':') === plan.scale ? 'İzometrik' : `İzometrik (${plan.isoScale.join(':')})`);
+    put(iso, (c[0] + c[2] - iw) / 2, (c[1] + c[3] - ih + label) / 2, q, plan.isoScale.join(':') === plan.scale ? t('İzometrik') : t('İzometrik ({olcek})', { olcek: plan.isoScale.join(':') }));
   }
   // çerçeve ve antet
   const rect = (x0, y0, x1, y1, w) => line([[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]], w);
@@ -279,7 +280,7 @@ export function layout(views, info, { paper = 'A4', scale = null, show = ALL, di
   rect(bx, by, frame.x1, by + block.h, 0.5);
   const cell = (x, y, w, h, title, value, size = 3.5) => {
     rect(bx + x, by + y, bx + x + w, by + y + h, 0.25);
-    text(title, bx + x + 1.5, by + y + h - 3.2, 2.1);
+    text(t(title), bx + x + 1.5, by + y + h - 3.2, 2.1);
     text(clip(value, size, w - 3), bx + x + 1.5, by + y + 2, size);
   };
     cell(0, 19, 110, 12, 'Parça adı', info.name, 5);
@@ -289,7 +290,7 @@ export function layout(views, info, { paper = 'A4', scale = null, show = ALL, di
   cell(110, 10, 30, 9, 'Tarih', info.date);
   cell(140, 10, 30, 9, 'Birim', 'mm');
   cell(0, 0, 60, 10, 'Dış ölçü (X × Y × Z)', info.size.map(num).join(' × '));
-  cell(60, 0, 80, 10, 'Not', 'Otomatik taslak. Üretimden önce kontrol et.', 3);
+  cell(60, 0, 80, 10, 'Not', t('Otomatik taslak. Üretimden önce kontrol et.'), 3);
   // birinci açı işareti: kesik koni ve soldan görünüşü
   rect(bx + 140, by, bx + 170, by + 10, 0.25);
   const sx = bx + 147, sy = by + 5;

@@ -1,5 +1,6 @@
 // Not ve işaretleme: modelin üstüne ok, yazı ve ölçü. Notlar modele bağlıdır, model dönünce birlikte döner.
 import * as THREE from 'three';
+import { t } from './dil.js?v=1';
 
 const $ = id => document.getElementById(id);
 const RED = '#d0021b', FONT = '600 15px system-ui,-apple-system,sans-serif';
@@ -30,13 +31,13 @@ export class Notes {
   show(message = '') {
     for (const b of $('noteTools').children) b.setAttribute('aria-pressed', b.dataset.tool === this.tool);
     const dim = this.tool === 'dim' ? this.app.dim() : null;
-    $('noteHint').textContent = message || (this.chosen ? 'Seçili notu sürükleyerek taşıyabilirsin.' : dim?.hint || HINTS[this.tool]);
+    $('noteHint').textContent = message || (this.chosen ? t('Seçili notu sürükleyerek taşıyabilirsin.') : dim?.hint || t(HINTS[this.tool]));
     $('noteDim').hidden = !dim?.text;
-    $('noteDim').textContent = dim?.text ? `${dim.text} ekle` : '';
+    $('noteDim').textContent = dim?.text ? t('{olcu} ekle', { olcu: dim.text }) : '';
     $('noteUndo').disabled = $('noteShare').disabled = !this.items.length;
     $('noteDrop').hidden = !this.chosen;
     $('noteForm').hidden = !this.writing;
-    $('notes').textContent = this.items.length ? `Notlar (${this.items.length})` : 'Not ekle';
+    $('notes').textContent = this.items.length ? t('Notlar ({n})', { n: this.items.length }) : t('Not ekle');
     this.app.draw();
   }
   // Nokta, bağlı olduğu dosyanın kendi konumunda saklanır; dosya taşınınca not da taşınır.

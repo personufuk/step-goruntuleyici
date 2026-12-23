@@ -1,22 +1,24 @@
 import * as THREE from 'three';
 import { Section } from './kesit.js?v=1';
-import { openDrawing } from './cizim.js?v=3';
-import { Weight } from './agirlik.js?v=2';
-import { PartList } from './liste.js?v=1';
-import { Notes } from './notlar.js?v=1';
+import { openDrawing } from './cizim.js?v=4';
+import { Weight } from './agirlik.js?v=3';
+import { PartList } from './liste.js?v=2';
+import { Notes } from './notlar.js?v=2';
 import { share, safeName } from './paylas.js?v=1';
+import { t, today, translatePage, LOCALE } from './dil.js?v=1';
 
 const $ = id => document.getElementById(id);
+translatePage();
 const canvas = $('view');
-const fmt = (n, d = 1) => n.toLocaleString('tr-TR', { maximumFractionDigits: d });
-const sec = ms => fmt(ms / 1000, 1) + ' sn';
+const fmt = (n, d = 1) => n.toLocaleString(LOCALE, { maximumFractionDigits: d });
+const sec = ms => t('{n} sn', { n: fmt(ms / 1000, 1) });
 
 /* ---------- sahne ---------- */
 let renderer;
 try {
   renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, stencil: true, powerPreference: 'low-power' });
 } catch {
-  fail('3B görüntü açılamadı', 'Bu tarayıcı WebGL desteklemiyor ya da kapalı. Safari veya Chrome’un güncel sürümünü dene.');
+  fail(t('3B görüntü açılamadı'), t('Bu tarayıcı WebGL desteklemiyor ya da kapalı. Safari veya Chrome’un güncel sürümünü dene.'));
 }
 const scene = new THREE.Scene();
 const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 10);
@@ -104,7 +106,7 @@ function fit() {
 $('views').prepend(...VIEWS.map(([label, dir]) => {
   const b = document.createElement('button');
   b.type = 'button';
-  b.textContent = label;
+  b.textContent = t(label);
   b.onclick = () => { sheet(); look(dir); };
   return b;
 }));
@@ -186,7 +188,7 @@ function tapPick(clientX, clientY) {
   tool.kind = kind;
   if (!p && mode !== 'note' && emptyAt(clientX, clientY)) return leave();
   if (mode === 'align') return tapAlign(p);
-  if (!p || p.cap) { showMeasure(p ? 'Burası kesit yüzeyi. Ölçü için parçanın kendi kenarına, köşesine ya da yüzeyine dokun.' : tool.kind === 'vertex' ? 'Burada köşe noktası yok. Biraz yakınlaştırıp yeniden dene.' : tool.kind === 'edge' ? 'Burada kenar yok. Biraz yakınlaştırıp yeniden dene.' : 'Modelin üstüne dokun.'); return; }
+  if (!p || p.cap) { showMeasure(p ? t('Burası kesit yüzeyi. Ölçü için parçanın kendi kenarına, köşesine ya da yüzeyine dokun.') : tool.kind === 'vertex' ? t('Burada köşe noktası yok. Biraz yakınlaştırıp yeniden dene.') : tool.kind === 'edge' ? t('Burada kenar yok. Biraz yakınlaştırıp yeniden dene.') : t('Modelin üstüne dokun.')); return; }
   const same = tool.picks.findIndex(q => q.mesh === p.mesh && q.kind === p.kind && q.index === p.index);
   if (same >= 0) dropPick(same);
   else {
@@ -198,10 +200,10 @@ function tapPick(clientX, clientY) {
   ask();
 }
 function tapAlign(p) {
-  align.note = !p ? 'Modelin üstüne dokun.' : p.cap ? 'Burası kesit yüzeyi. Parçanın kendi deliğine ya da yüzeyine dokun.' : '';
+  align.note = !p ? t('Modelin üstüne dokun.') : p.cap ? t('Burası kesit yüzeyi. Parçanın kendi deliğine ya da yüzeyine dokun.') : '';
   if (p && !p.cap) {
     if (tool.picks.length === 2) clearPicks();
-    if (tool.picks[0]?.mesh.userData.move === p.mesh.userData.move) { clearPicks(); align.note = 'Yerinde kalacak dosyadaki seçim değişti. Şimdi diğer dosyada aynı yere dokun.'; }
+    if (tool.picks[0]?.mesh.userData.move === p.mesh.userData.move) { clearPicks(); align.note = t('Yerinde kalacak dosyadaki seçim değişti. Şimdi diğer dosyada aynı yere dokun.'); }
     if (p.kind === 'face') p.glow = glow(p);
     tool.picks.push(p);
     recolor();
@@ -244,7 +246,7 @@ function onMeasured(m) {
   if (m.ask !== tool.ask) return;
   if (mode === 'align') { if (tool.picks.length === 2) alignPicked(m); return; }
   tool.result = m;
-  showMeasure(m.failed ? 'Bu seçim ölçülemedi. Başka bir yer seç.' : '');
+  showMeasure(m.failed ? t('Bu seçim ölçülemedi. Başka bir yer seç.') : '');
 }
 function say(r) {
   const v = r.unit === 'mm²' ? fmt(r.value, 1) : fmt(Math.abs(r.value) < 5e-4 ? 0 : r.value, 3);
@@ -255,12 +257,12 @@ function showMeasure(note = '') {
   const m = tool.result, n = tool.picks.length;
   const one = m && !m.failed && m.singles[0], rows = !one ? [] : m.pair ? m.pair.rows : one.rows;
   const xyz = one && !m.pair && one.title === 'Nokta';
-  $('leadName').textContent = !rows.length ? '' : m.pair ? rows[0].label : `${one.title}${xyz ? '' : ' · ' + rows[0].label}${one.approx ? ' (yaklaşık)' : ''}`;
+  $('leadName').textContent = !rows.length ? '' : m.pair ? t(rows[0].label) : (s => one.approx ? t('{ad} (yaklaşık)', { ad: s }) : s)(t(one.title) + (xyz ? '' : ' · ' + t(rows[0].label)));
   $('lead').textContent = !rows.length ? '' : xyz ? rows.map(r => fmt(r.value, 3)).join(' ; ') : say(rows[0]);
-  $('hint').textContent = note || (n === 0 ? 'Bir nokta, kenar, delik ya da yüzeye dokun.' : n === 1 && m ? 'Mesafe veya açı için ikinci yere dokun.' : n && !m ? 'Ölçülüyor…' : m?.pair && layout !== 'home' && tool.picks[0].mesh.userData.move !== tool.picks[1].mesh.userData.move ? (tool.seen ? 'Bu ölçü dosyaların hizalanmış konumuna göredir.' : 'Dosyalar yan yana dizili. Bu ölçü orijinal konumlarına göredir.') : '');
+  $('hint').textContent = note || (n === 0 ? t('Bir nokta, kenar, delik ya da yüzeye dokun.') : n === 1 && m ? t('Mesafe veya açı için ikinci yere dokun.') : n && !m ? t('Ölçülüyor…') : m?.pair && layout !== 'home' && tool.picks[0].mesh.userData.move !== tool.picks[1].mesh.userData.move ? (tool.seen ? t('Bu ölçü dosyaların hizalanmış konumuna göredir.') : t('Dosyalar yan yana dizili. Bu ölçü orijinal konumlarına göredir.')) : '');
   $('rows').replaceChildren(...(xyz ? [] : rows.slice(1)).flatMap(r => {
     const a = document.createElement('dt'), b = document.createElement('dd');
-    a.textContent = r.label; b.textContent = say(r);
+    a.textContent = t(r.label); b.textContent = say(r);
     return [a, b];
   }));
   $('clear').hidden = !n;
@@ -314,7 +316,7 @@ const shown = () => model.children.filter(o => o.isMesh && o.visible);
 function clearTree() { Object.assign(tree, { nodes: [], kids: [], meshes: [], folded: new Set(), picked: -1 }); }
 function growTree(name, nodes) { // her dosya kendi satırının altına eklenir
   const root = tree.nodes.length, first = root + 1;
-  for (const n of [{ parent: -1, name }, ...nodes.map(n => ({ name: n.name, part: n.part, parent: n.parent < 0 ? root : n.parent + first }))]) {
+  for (const n of [{ parent: -1, name }, ...nodes.map(n => ({ name: n.body ? t('Gövde {n}', { n: n.body }) : n.name, part: n.part, parent: n.parent < 0 ? root : n.parent + first }))]) {
     const i = tree.nodes.push(n) - 1;
     tree.kids.push([]);
     tree.meshes.push([]);
@@ -347,20 +349,20 @@ function visibilityChanged() {
 const ICON = { on: '<path d="M2 12s4-6.5 10-6.5S22 12 22 12s-4 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>', off: '<path d="M3 3l18 18M10 5.7A9.6 9.6 0 0 1 12 5.500c6 0 10 6.500 10 6.500a17 17 0 0 1-3.300 3.900M6.200 7.300A17 17 0 0 0 2 12s4 6.500 10 6.500a9.500 9.500 0 0 0 4-.900"/>', fold: '<path d="m9 5 7 7-7 7"/>', drop: '<path d="M6 6l12 12M18 6 6 18"/>' };
 function listParts() {
   const all = model.children.filter(o => o.isMesh), hidden = all.filter(m => !m.visible).length;
-  $('partsTitle').textContent = `${fmt(all.length)} parça${hidden ? `, ${fmt(hidden)} gizli` : ''}`;
+  $('partsTitle').textContent = hidden ? t('{n} parça, {gizli} gizli', { n: all.length, gizli: hidden }) : t('{n} parça', { n: all.length });
   $('showAll').disabled = !hidden;
-  $('hiddenCount').textContent = hidden === all.length ? (hidden === 1 ? 'Parça gizli' : 'Tüm parçalar gizli') : `${fmt(hidden)} parça gizli`;
+  $('hiddenCount').textContent = hidden === all.length ? (hidden === 1 ? t('Parça gizli') : t('Tüm parçalar gizli')) : t('{n} parça gizli', { n: hidden });
   $('hiddenNote').hidden = !hidden || mode === 'parts';
   if (mode !== 'parts') return;
   $('arrange').hidden = docs.length < 2;
-  $('arrangeText').textContent = `Açık ${fmt(docs.length)} farklı STEP dosyası ${LAYOUT[layout]}`;
+  $('arrangeText').textContent = t('Açık {n} farklı STEP dosyası {yer}', { n: docs.length, yer: t(LAYOUT[layout]) });
   for (const b of $('layouts').children) b.setAttribute('aria-pressed', b.dataset.layout === layout);
   const rows = [];
   let unnamed = 0;
   const add = (i, depth, doc) => {
     const meshes = under(i);
     if (!meshes.length) return;
-    const leaf = leafOf(i) || !tree.kids[i].length, name = tree.nodes[i].name || `Adsız parça ${++unnamed}`;
+    const leaf = leafOf(i) || !tree.kids[i].length, name = tree.nodes[i].name || t('Adsız parça {n}', { n: ++unnamed });
     const on = meshes.some(m => m.visible), li = document.createElement('li');
     li.style.setProperty('--d', Math.min(depth, 6));
     li.dataset.i = i;
@@ -374,19 +376,19 @@ function listParts() {
       li.append(b);
       return b;
     };
-    if (!leaf) button('fold', `${name}: alt parçalar`, ICON.fold).setAttribute('aria-expanded', !tree.folded.has(i));
-    button('eye', `${name}: ${on ? 'gizle' : 'göster'}`, on ? ICON.on : ICON.off);
+    if (!leaf) button('fold', t('{ad}: alt parçalar', { ad: name }), ICON.fold).setAttribute('aria-expanded', !tree.folded.has(i));
+    button('eye', t(on ? '{ad}: gizle' : '{ad}: göster', { ad: name }), on ? ICON.on : ICON.off);
     const seen = [...new Set(meshes.filter(m => m.userData.picks.solid || m.geometry.index.count).map(m => hex(m.userData.paint || m.userData.base.rgb)))].slice(0, 4);
     if (seen.length) {
       const i = document.createElement('i');
       i.style.background = seen.length === 1 ? seen[0] : `conic-gradient(${seen.map((c, n) => `${c} ${n / seen.length * 100}% ${(n + 1) / seen.length * 100}%`)})`;
       if (meshes.every(m => m.userData.alpha < 1)) i.style.opacity = 0.4;
-      button('dot', `${name}: renk ve saydamlık`, '', '').append(i);
+      button('dot', t('{ad}: renk ve saydamlık', { ad: name }), '', '').append(i);
     }
     button('nm', '', '', name);
     if (doc) li.className = 'file';
-    if (all.length > 1 && meshes.length < all.length) button('only', `Yalnız ${name}`, '', 'Yalnız');
-    if (doc) button('drop', `${name}: kapat`, ICON.drop);
+    if (all.length > 1 && meshes.length < all.length) button('only', t('Yalnız {ad}', { ad: name }), '', t('Yalnız'));
+    if (doc) button('drop', t('{ad}: kapat', { ad: name }), ICON.drop);
     rows.push(li);
     if (!leaf && !tree.folded.has(i)) tree.kids[i].forEach(k => add(k, depth + 1));
   };
@@ -457,7 +459,7 @@ const weight = new Weight({
   target() {
     const meshes = tree.picked >= 0 ? under(tree.picked) : shown(), one = tree.picked >= 0 && meshes.length === 1 ? meshes[0] : null;
     const total = allParts().length;
-    return { meshes, one, name: one || total === 1 && meshes[0] ? partName(meshes[0]) : tree.picked >= 0 ? `${tree.nodes[tree.picked].name || 'Seçili grup'}, ${meshes.length} parça` : meshes.length === total ? `Tüm model, ${total} parça` : `Görünen ${meshes.length} parça` };
+    return { meshes, one, name: one || total === 1 && meshes[0] ? partName(meshes[0]) : tree.picked >= 0 ? t('{ad}, {n} parça', { ad: tree.nodes[tree.picked].name || t('Seçili grup'), n: meshes.length }) : meshes.length === total ? t('Tüm model, {n} parça', { n: total }) : t('Görünen {n} parça', { n: meshes.length }) };
   },
 });
 $('weightBtn').onclick = () => { const picked = tree.picked; setMode('weight'); if (picked >= 0) pickPart(picked); weight.show(); };
@@ -499,12 +501,12 @@ const notes = new Notes({
   dim() { // ölçü aracında o an seçili olanın notu
     const m = tool.result, [a, b] = tool.picks;
     if (!a) return null;
-    if (!m) return { hint: 'Ölçülüyor…' };
-    if (m.failed) return { hint: 'Bu seçim ölçülemedi. Başka bir yer seç.' };
-    if (!m.pair && m.singles[0].title === 'Nokta') return { hint: 'Mesafe için ikinci yere dokun.' };
+    if (!m) return { hint: t('Ölçülüyor…') };
+    if (m.failed) return { hint: t('Bu seçim ölçülemedi. Başka bir yer seç.') };
+    if (!m.pair && m.singles[0].title === 'Nokta') return { hint: t('Mesafe için ikinci yere dokun.') };
     const move = p => p.mesh.userData.move;
     const line = m.pair?.line?.map((c, i) => { const p = tool.picks[m.pair.swapped ? 1 - i : i], v = new THREE.Vector3(...c); return { v: tool.seen ? v : v.applyMatrix4(move(p)), move: move(p) }; });
-    return { text: say((m.pair || m.singles[0]).rows[0]), line, point: a.at, move: move(a), hint: b ? 'Yanlış yeri seçtiysen başka bir yere dokun.' : 'Bunu ekle ya da mesafe için ikinci yere dokun.' };
+    return { text: say((m.pair || m.singles[0]).rows[0]), line, point: a.at, move: move(a), hint: b ? t('Yanlış yeri seçtiysen başka bir yere dokun.') : t('Bunu ekle ya da mesafe için ikinci yere dokun.') };
   },
 });
 $('notes').onclick = () => setMode('note');
@@ -526,7 +528,7 @@ $('noteShare').onclick = () => {
   ink.fillStyle = '#fff'; ink.fillRect(0, 0, w, head);
   ink.fillStyle = '#17191b'; ink.textBaseline = 'middle';
   ink.font = '600 14px system-ui,-apple-system,sans-serif';
-  const date = new Date().toLocaleDateString('tr-TR'), title = docs.map(d => d.name).join(', '), room = w - 32 - ink.measureText(date).width - 12;
+  const date = today(), title = docs.map(d => d.name).join(', '), room = w - 32 - ink.measureText(date).width - 12;
   let shownTitle = title;
   while (shownTitle.length > 4 && ink.measureText(shownTitle).width > room) shownTitle = shownTitle.slice(0, -2).trimEnd() + '…';
   ink.fillText(shownTitle, 16, head / 2);
@@ -534,7 +536,7 @@ $('noteShare').onclick = () => {
   ink.fillText(date, w - 16 - ink.measureText(date).width, head / 2);
   // Paylaşma, dokunuşun hemen ardından açılmalı; resim bu yüzden beklemeden hazırlanır.
   const bytes = Uint8Array.from(atob(out.toDataURL('image/png').split(',')[1]), c => c.charCodeAt(0));
-  share(new File([bytes], `${safeName(docs[0].name.replace(/\.(stp|step)$/i, ''))}-not.png`, { type: 'image/png' }));
+  share(new File([bytes], `${safeName(docs[0].name.replace(/\.(stp|step)$/i, ''))}-${t('not#dosya')}.png`, { type: 'image/png' }));
 };
 
 /* ---------- teknik resim ---------- */
@@ -545,11 +547,11 @@ function partName(mesh) {
   const own = docs.find(d => d.move === mesh.userData.move);
   if (under(own.node).filter(drawable).length === 1) return own.name.replace(/\.(stp|step)$/i, '');
   for (let i = mesh.userData.node; i >= 0 && i !== own.node; i = tree.nodes[i].parent) if (tree.nodes[i].name) return tree.nodes[i].name;
-  return 'Adsız parça';
+  return t('Adsız parça');
 }
 function showDraft() {
   const mesh = draftPart();
-  $('draftText').textContent = mesh ? partName(mesh) : tree.picked >= 0 ? 'Bu parçanın yüzeyi yok, resmi çizilemez. Başka bir parçaya dokun.' : 'Resmini istediğin parçaya dokun.';
+  $('draftText').textContent = mesh ? partName(mesh) : tree.picked >= 0 ? t('Bu parçanın yüzeyi yok, resmi çizilemez. Başka bir parçaya dokun.') : t('Resmini istediğin parçaya dokun.');
   $('draftGo').disabled = !mesh;
 }
 function drawPart(mesh) {
@@ -658,14 +660,14 @@ $('layouts').onclick = e => {
 // İlk seçilen dosya yerinde kalır, ikinci seçilen onun üstüne oturur.
 const align = { first: null, undo: [], note: '' };
 function showAlign() {
-  $('alignText').textContent = align.note || (tool.picks.length ? 'Şimdi diğer dosyada aynı yere dokun. O dosya ilkinin üstüne oturur.' : 'Önce yerinde kalacak dosyada bir delik, yüzey ya da köşeye dokun.');
+  $('alignText').textContent = align.note || (tool.picks.length ? t('Şimdi diğer dosyada aynı yere dokun. O dosya ilkinin üstüne oturur.') : t('Önce yerinde kalacak dosyada bir delik, yüzey ya da köşeye dokun.'));
   $('alignBack').disabled = !align.undo.length;
 }
 function alignPicked(m) { // m: iki seçimin orijinal konumdaki yeri ve yönü
   const [a, b] = tool.picks, [A, B] = m.failed ? [{}, {}] : m.anchors;
   if (!A.kind || A.kind !== B.kind) {
     dropPick(1);
-    align.note = 'Bu ikisi birbirine oturmuyor. Diğer dosyada aynı türden bir yer seç: delikse delik, düz yüzeyse düz yüzey.';
+    align.note = t('Bu ikisi birbirine oturmuyor. Diğer dosyada aynı türden bir yer seç: delikse delik, düz yüzeyse düz yüzey.');
     return showAlign();
   }
   const world = (q, f) => {
@@ -673,22 +675,22 @@ function alignPicked(m) { // m: iki seçimin orijinal konumdaki yeri ve yönü
     if (d && q.normal && f.kind === 'yüzey' && d.dot(q.normal) < 0) d.negate(); // yüzeyin dışa bakan yönü
     return { p, d };
   };
-  const s = world(a, A), t = world(b, B), turn = new THREE.Quaternion(), move = b.mesh.userData.move;
-  if (s.d && t.d) {
-    if (A.kind === 'eksen' && s.d.dot(t.d) < 0) t.d.negate();
-    if (s.d.distanceTo(t.d) > 1e-6) turn.setFromUnitVectors(t.d, s.d);
+  const s = world(a, A), o = world(b, B), turn = new THREE.Quaternion(), move = b.mesh.userData.move;
+  if (s.d && o.d) {
+    if (A.kind === 'eksen' && s.d.dot(o.d) < 0) o.d.negate();
+    if (s.d.distanceTo(o.d) > 1e-6) turn.setFromUnitVectors(o.d, s.d);
   }
-  const step = s.p.clone().sub(t.p);
-  if (A.kind === 'yüzey') step.copy(s.d).multiplyScalar(s.p.clone().sub(t.p).dot(s.d)); // yüzey yalnız kendi yönünde kayar
+  const step = s.p.clone().sub(o.p);
+  if (A.kind === 'yüzey') step.copy(s.d).multiplyScalar(s.p.clone().sub(o.p).dot(s.d)); // yüzey yalnız kendi yönünde kayar
   align.undo.push({ layout, moves: docs.map(d => [d, d.move.clone()]) });
-  move.premultiply(new THREE.Matrix4().makeTranslation(t.p.clone().negate()))
+  move.premultiply(new THREE.Matrix4().makeTranslation(o.p.clone().negate()))
     .premultiply(new THREE.Matrix4().makeRotationFromQuaternion(turn))
-    .premultiply(new THREE.Matrix4().makeTranslation(t.p.clone().add(step)));
+    .premultiply(new THREE.Matrix4().makeTranslation(o.p.clone().add(step)));
   layout = 'point';
   applyMoves();
   measure();
   fit();
-  align.note = 'Hizalandı. Bitti’ye dokun ya da başka bir yerden yeniden hizala.';
+  align.note = t('Hizalandı. Bitti’ye dokun ya da başka bir yerden yeniden hizala.');
   showAlign();
 }
 $('alignBack').onclick = () => {
@@ -727,7 +729,7 @@ function showPaint() {
 }
 $('swatches').append(...PAINTS.map(([name, color]) => {
   const b = document.createElement('button'), i = document.createElement('i');
-  b.type = 'button'; b.dataset.color = color; b.setAttribute('aria-label', name);
+  b.type = 'button'; b.dataset.color = color; b.setAttribute('aria-label', t(name));
   i.style.background = color;
   b.append(i);
   b.onclick = () => repaint({ paint: [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16) / 255) });
@@ -841,12 +843,12 @@ let lastId = 0, run = 0, batchStart = 0, adding = false;
 function startWorker() {
   worker?.terminate();
   engineReady = false; engineRatio = 0; usedMB = 0; working = 0;
-  worker = new Worker(new URL('./worker.js?v=12', import.meta.url), { type: 'module' });
+  worker = new Worker(new URL('./worker.js?v=13', import.meta.url), { type: 'module' });
   worker.onmessage = ({ data }) => onWorker(data);
   worker.onerror = e => onWorker({ type: 'error', code: 'motor', detail: e.message || '' });
 }
 function onWorker(m) {
-  if (m.type === 'engine') { engineRatio = m.ratio; if (job && !engineReady) stage('Okuyucu hazırlanıyor', `İlk açılışta indirilir: %${Math.round(m.ratio * 100)}`, m.ratio * 0.4); return; }
+  if (m.type === 'engine') { engineRatio = m.ratio; if (job && !engineReady) stage(t('Okuyucu hazırlanıyor'), t('İlk açılışta indirilir: %{n}', { n: Math.round(m.ratio * 100) }), m.ratio * 0.4); return; }
   if (m.type === 'ready') { engineReady = true; offlineReady(); if (job) { job.start = performance.now(); reading(); } return; }
   if (m.type === 'error' && m.code === 'motor') {
     console.warn(m.detail);
@@ -855,7 +857,7 @@ function onWorker(m) {
     working = 0;
     const waiting = job;
     if (!waiting) return;
-    problems.push('Okuyucu başlatılamadı. İnternet bağlantını kontrol edip yeniden dene. iPhone’da iOS 17.2 veya üstü gerekir.');
+    problems.push(t('Okuyucu başlatılamadı. İnternet bağlantını kontrol edip yeniden dene. iPhone’da iOS 17.2 veya üstü gerekir.'));
     queue = [];
     dropJob();
     return settle();
@@ -867,19 +869,19 @@ function onWorker(m) {
   if (m.type === 'error') console.warn(m.detail);
   if (!job || m.file !== job.id) return; // vazgeçilen dosya
   if (m.type === 'error') {
-    problems.push(`“${job.name}” açılamadı. Dosya bozuk, eksik ya da bu telefon için fazla büyük olabilir.`);
+    problems.push(t('“{ad}” açılamadı. Dosya bozuk, eksik ya da bu telefon için fazla büyük olabilir.', { ad: job.name }));
     dropJob();
     if (!docs.length) startWorker(); // hata sonrası belleği boşalt
     return next();
   }
-  if (m.type === 'read') { Object.assign(job, { parts: m.parts, unique: m.unique, node: growTree(job.name, m.nodes) }); stage('Parçalar çiziliyor', `${m.parts} parça`, 0.7); return; }
-  if (m.type === 'part') { addPart(m); stage('Parçalar çiziliyor', `${m.done} / ${m.total}`, 0.7 + 0.3 * m.done / m.total); return; }
+  if (m.type === 'read') { Object.assign(job, { parts: m.parts, unique: m.unique, node: growTree(job.name, m.nodes) }); stage(t('Parçalar çiziliyor'), t('{n} parça', { n: m.parts }), 0.7); return; }
+  if (m.type === 'part') { addPart(m); stage(t('Parçalar çiziliyor'), `${m.done} / ${m.total}`, 0.7 + 0.3 * m.done / m.total); return; }
   if (m.type === 'done') finish(m);
 }
 function stage(title, detail, ratio) {
   $('busy').hidden = false;
   $('stage').textContent = title;
-  $('detail').textContent = job && job.of > 1 ? `${job.nth}. dosya (toplam ${job.of}): ${detail}` : detail;
+  $('detail').textContent = job && job.of > 1 ? t('{sira}. dosya (toplam {n}): {is}', { sira: job.nth, n: job.of, is: detail }) : detail;
   $('fill').style.transform = `scaleX(${ratio})`;
 }
 // Okuma tek parça bir iştir ve ara bilgi vermez; geçen süre, takılmadığını gösterir.
@@ -889,7 +891,7 @@ function reading() {
   const tick = () => {
     if (job !== mine || mine.parts) return clearInterval(reading.timer);
     const s = (performance.now() - mine.start) / 1000;
-    stage('Dosya okunuyor', `${fmt(mine.bytes / 1e6)} MB, ${fmt(s, 0)} sn`, 0.4 + 0.3 * (1 - Math.exp(-s / (1 + mine.bytes / 2e6))));
+    stage(t('Dosya okunuyor'), t('{mb} MB, {s} sn', { mb: fmt(mine.bytes / 1e6), s: fmt(s, 0) }), 0.4 + 0.3 * (1 - Math.exp(-s / (1 + mine.bytes / 2e6))));
   };
   tick();
   reading.timer = setInterval(tick, 500);
@@ -904,10 +906,10 @@ async function openFiles(files, add = false) {
   for (const f of files) {
     try {
       const head = new TextDecoder('latin1').decode(await f.slice(0, 2048).arrayBuffer());
-      if (head.includes('ISO-10303-21')) good.push(f); else bad.push(`“${f.name}” bir STEP dosyası değil. Uzantısı .stp veya .step olan bir dosya seç.`);
-    } catch { bad.push(`“${f.name}” okunamadı. Dosya iCloud veya Drive’daysa önce telefona indir, sonra yeniden dene.`); }
+      if (head.includes('ISO-10303-21')) good.push(f); else bad.push(t('“{ad}” bir STEP dosyası değil. Uzantısı .stp veya .step olan bir dosya seç.', { ad: f.name }));
+    } catch { bad.push(t('“{ad}” okunamadı. Dosya iCloud veya Drive’daysa önce telefona indir, sonra yeniden dene.', { ad: f.name })); }
   }
-  if (!good.length) return fail('Dosya açılamadı', bad.join(' '));
+  if (!good.length) return fail(t('Dosya açılamadı'), bad.join(' '));
   if (job && add) return; // okuma sürerken ekleme seçeneği zaten çıkmaz
   add = add && docs.length > 0;
   if (!add) {
@@ -925,7 +927,7 @@ async function openFiles(files, add = false) {
   ready(false);
   $('start').hidden = true;
   $('tools').hidden = $('name').hidden = false;
-  if (!add) { $('fname').textContent = good.length > 1 ? `${good.length} dosya` : good[0].name; $('fsub').textContent = ''; }
+  if (!add) { $('fname').textContent = good.length > 1 ? t('{n} dosya', { n: good.length }) : good[0].name; $('fsub').textContent = ''; }
   next();
 }
 async function next() {
@@ -934,11 +936,11 @@ async function next() {
   const { file, nth, of } = item;
   const me = job = { id: ++lastId, name: file.name, bytes: file.size, start: performance.now(), triangles: 0, nth, of, move: new THREE.Matrix4() };
   if (engineReady) reading();
-  else stage('Okuyucu hazırlanıyor', `İlk açılışta indirilir: %${Math.round(engineRatio * 100)}`, engineRatio * 0.4);
+  else stage(t('Okuyucu hazırlanıyor'), t('İlk açılışta indirilir: %{n}', { n: Math.round(engineRatio * 100) }), engineRatio * 0.4);
   let buffer;
   try { buffer = await file.arrayBuffer(); } catch {}
   if (mine !== run || job !== me) return;
-  if (!buffer) { problems.push(`“${file.name}” okunamadı.`); job = null; return next(); }
+  if (!buffer) { problems.push(t('“{ad}” okunamadı.', { ad: file.name })); job = null; return next(); }
   if (!worker) startWorker();
   usedMB += buffer.byteLength / 1e6;
   working = me.id;
@@ -948,8 +950,8 @@ function finish(m) {
   const j = job;
   job = null;
   if (under(j.node).length) docs.push(Object.assign(j, m));
-  else problems.push(`“${j.name}” içinde gösterilecek parça yok.`);
-  if (m.failed) problems.push(`“${j.name}” içindeki ${m.failed} parça çizilemedi, diğerleri açık.`);
+  else problems.push(t('“{ad}” içinde gösterilecek parça yok.', { ad: j.name }));
+  if (m.failed) problems.push(t('“{ad}” içindeki {n} parça çizilemedi, diğerleri açık.', { ad: j.name, n: m.failed }));
   next();
 }
 function dropMeshes(node) {
@@ -990,7 +992,7 @@ function settle() {
     ready(true);
     if (docs.length > 1) setMode('parts');
   } else { clear(); home(); }
-  if (problems.length) fail(docs.length ? 'Bazı şeyler açılamadı' : 'Dosya açılamadı', problems.join(' '));
+  if (problems.length) fail(docs.length ? t('Bazı şeyler açılamadı') : t('Dosya açılamadı'), problems.join(' '));
   problems = [];
 }
 let took = 0;
@@ -999,16 +1001,16 @@ function describeDocs(ms) {
   const all = new THREE.Box3(), sum = k => docs.reduce((n, d) => n + d[k], 0);
   for (const o of model.children) if (o.isMesh && !o.userData.box.isEmpty()) all.union(o.userData.home); // dizili olsa da orijinal konumdaki ölçü
   const s = all.getSize(new THREE.Vector3()), size = `${fmt(s.x)} × ${fmt(s.y)} × ${fmt(s.z)} mm`, parts = sum('parts'), unique = sum('unique'), bytes = sum('bytes');
-  $('fname').textContent = docs.length > 1 ? `${docs.length} dosya` : docs[0].name;
+  $('fname').textContent = docs.length > 1 ? t('{n} dosya', { n: docs.length }) : docs[0].name;
   $('fsub').textContent = size;
   const rows = [
-    ...(docs.length > 1 ? [['Dosya', fmt(docs.length)]] : []),
-    ['Dış ölçü (yaklaşık)', size],
-    ['Parça', parts === unique ? fmt(parts) : `${fmt(parts)} adet, ${fmt(unique)} çeşit`],
-    ['Dosya boyutu', bytes < 1e6 ? `${fmt(bytes / 1e3, 0)} KB` : `${fmt(bytes / 1e6)} MB`],
-    [adding ? 'Son açılış süresi' : 'Açılış süresi', sec(took)],
-    ['Okuma / çizim', `${sec(sum('readMs'))} / ${sec(sum('meshMs'))}`],
-    ['Üçgen', fmt(sum('triangles'), 0)],
+    ...(docs.length > 1 ? [[t('Dosya#adet'), fmt(docs.length)]] : []),
+    [t('Dış ölçü (yaklaşık)'), size],
+    [t('Parça'), parts === unique ? fmt(parts) : t('{adet} adet, {cesit} çeşit', { adet: parts, cesit: unique })],
+    [t('Dosya boyutu'), bytes < 1e6 ? `${fmt(bytes / 1e3, 0)} KB` : `${fmt(bytes / 1e6)} MB`],
+    [adding ? t('Son açılış süresi') : t('Açılış süresi'), sec(took)],
+    [t('Okuma / çizim'), `${sec(sum('readMs'))} / ${sec(sum('meshMs'))}`],
+    [t('Üçgen'), fmt(sum('triangles'), 0)],
   ];
   $('facts').replaceChildren(...rows.flatMap(([k, v]) => {
     const a = document.createElement('dt'), b = document.createElement('dd');
@@ -1128,8 +1130,8 @@ $('sample').onclick = async () => {
   try {
     const r = await fetch('./ornek-stp.txt');
     if (!r.ok) throw 0;
-    openFiles([new File([await r.blob()], 'Örnek bağlama aparatı.stp')]);
-  } catch { fail('Örnek açılamadı', 'İnternet bağlantını kontrol edip yeniden dene.'); }
+    openFiles([new File([await r.blob()], t('Örnek bağlama aparatı.stp'))]);
+  } catch { fail(t('Örnek açılamadı'), t('İnternet bağlantını kontrol edip yeniden dene.')); }
 };
 $('cancel').onclick = () => {
   run++;
@@ -1156,7 +1158,7 @@ $('infoBtn').onclick = () => sheet('info');
 $('edges').onclick = e => {
   const on = e.currentTarget.getAttribute('aria-pressed') !== 'true';
   e.currentTarget.setAttribute('aria-pressed', on);
-  e.currentTarget.textContent = on ? 'Kenar çizgilerini gizle' : 'Kenar çizgilerini göster';
+  e.currentTarget.textContent = on ? t('Kenar çizgilerini gizle') : t('Kenar çizgilerini göster');
   for (const o of shown()) o.userData.lines.visible = on;
   draw();
 };

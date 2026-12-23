@@ -130,7 +130,7 @@ function load(buffer, file, fresh) {
     solids.forEach((shape, i) => {
       const id = `${file}:${target}/${i}`;
       if (!protos.has(id)) protos.set(id, { label: target, shape, color: base });
-      instances.push({ proto: id, matrix, color, unit, node: solids.length === 1 ? node : nodes.push({ parent: node, name: `Gövde ${i + 1}` }) - 1 });
+      instances.push({ proto: id, matrix, color, unit, node: solids.length === 1 ? node : nodes.push({ parent: node, body: i + 1 }) - 1 });
     });
   };
   for (const root of doc.getRoots()) walk(root, IDENTITY, null, null, -1);
