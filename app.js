@@ -698,9 +698,9 @@ function addPart(p) {
   }
 }
 /* ---------- arayüz ---------- */
-// mode: açık kalan çalışma paneli (ölçü, parçalar). sheet: geçici panel (görünüş, bilgi).
+// mode: açık kalan çalışma paneli (ölçü, parçalar). sheet: geçici panel (aç, görünüş, bilgi).
 function sheet(id) {
-  for (const [panel, button] of [['views', 'viewBtn'], ['info', 'infoBtn']]) {
+  for (const [panel, button] of [['opener', 'open'], ['views', 'viewBtn'], ['info', 'infoBtn']]) {
     const open = panel === id && $(panel).hidden;
     $(panel).hidden = !open;
     $(button).setAttribute('aria-expanded', open);
@@ -725,7 +725,11 @@ function ready(on) { for (const id of ['partsBtn', 'measureBtn', 'fit', 'viewBtn
 function home() { $('start').hidden = false; $('tools').hidden = $('name').hidden = true; }
 function fail(title, text) { $('failTitle').textContent = title; $('failText').textContent = text; $('fail').hidden = false; }
 $('failClose').onclick = () => { $('fail').hidden = true; };
-$('open').onclick = $('openBig').onclick = () => $('file').click();
+// Açık dosya varsa önce sorulur; okuma sürerken ekleme yapılamadığı için doğrudan dosya seçilir.
+$('open').onclick = () => { if (docs.length && !job) sheet('opener'); else $('file').click(); };
+$('openBig').onclick = () => $('file').click();
+$('openNew').onclick = () => { sheet(); $('file').click(); };
+$('openAdd').onclick = () => { sheet(); $('fileAdd').click(); };
 $('file').onchange = e => { openFiles(e.target.files); e.target.value = ''; };
 $('fileAdd').onchange = e => { openFiles(e.target.files, true); e.target.value = ''; };
 $('addFile').onclick = () => $('fileAdd').click();

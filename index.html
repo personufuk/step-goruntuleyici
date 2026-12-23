@@ -42,6 +42,11 @@ p{margin:0;color:var(--soft);max-width:34ch}
 #views{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:8px}
 #views button{border-radius:10px;font-size:15px}
 #views button:active{background:var(--line)}
+#opener{display:grid;gap:4px;padding:8px}
+#opener button{display:grid;gap:1px;text-align:left;border-radius:10px;padding:9px 12px}
+#opener button:active{background:var(--line)}
+#opener b{color:var(--accent)}
+#opener span{color:var(--soft);font-size:14px}
 dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 16px;margin:0;font-size:15px}
 dt{color:var(--soft)}dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 #busy,#fail{z-index:2}
@@ -131,11 +136,15 @@ dt{color:var(--soft)}dd{margin:0;text-align:right;font-variant-numeric:tabular-n
   <button id="addFile" type="button">STEP dosyası ekle</button>
 </section>
 <button id="hiddenNote" type="button" hidden><span id="hiddenCount"></span> · <b>Hepsini göster</b></button>
+<section id="opener" class="sheet" aria-label="Dosya aç" hidden>
+  <button id="openAdd" type="button"><b>Yanına ekle</b><span>Açık olan kalır, yeni dosya onunla birlikte görünür</span></button>
+  <button id="openNew" type="button"><b>Yerine aç</b><span>Açık olan kapanır, yalnız yeni dosya görünür</span></button>
+</section>
 <section id="views" class="sheet" aria-label="Görünüşler" hidden><button id="edges" type="button" aria-pressed="true">Kenar çizgilerini gizle</button></section>
 <section id="info" class="sheet" aria-label="Model bilgisi" hidden><dl id="facts"></dl></section>
 
 <nav id="tools" aria-label="Araçlar" hidden>
-  <button id="open" type="button"><svg viewBox="0 0 24 24"><path d="M3 19V5h6l2 3h10v11Z"/></svg>Aç</button>
+  <button id="open" type="button" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M3 19V5h6l2 3h10v11Z"/></svg>Aç</button>
   <button id="partsBtn" type="button" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 6h.1M4 12h.1M4 18h.1M9 6h11M9 12h11M9 18h11"/></svg>Parçalar</button>
   <button id="measureBtn" type="button" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="m3 16 13-13 5 5L8 21ZM7 12l2 2M10 9l3 3M13 6l2 2"/></svg>Ölç</button>
   <button id="fit" type="button"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5M9 9h6v6H9Z"/></svg>Sığdır</button>
@@ -147,6 +156,6 @@ dt{color:var(--soft)}dd{margin:0;text-align:right;font-variant-numeric:tabular-n
 <input id="file" type="file" multiple hidden aria-label="STEP dosyası seç">
 
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="./app.js?v=6"></script>
+<script type="module" src="./app.js?v=7"></script>
 </body>
 </html>
