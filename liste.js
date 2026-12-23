@@ -9,63 +9,43 @@ const $ = id => document.getElementById(id);
 const fmt = (n, d = 2) => n.toLocaleString(LOCALE, { maximumFractionDigits: d });
 const fixed = (n, d) => n.toLocaleString(LOCALE, { minimumFractionDigits: d, maximumFractionDigits: d });
 const kg = g => fixed(g / 1000, 3);
-const AXES = [0, 1, 2], TILT = 'Eğik modellenmiş: dış ölçü parçanın gerçek ölçüsünden büyük olabilir.';
+const AXES = [0, 1, 2], LOOSE = 'Yönü kesin bulunamadı, dış ölçü parçayı saran en küçük kutudur.';
 const number = text => { const v = parseFloat(String(text).replace(',', '.')); return v >= 0 && v < 1000 ? v : null; };
 
 /* ---------- geometri ---------- */
-const points = function* (meshes) { for (const m of meshes) { const a = m.geometry.attributes.position.array; for (let i = 0; i < a.length; i += 3) yield [a[i], a[i + 1], a[i + 2]]; } };
+const place = (axes, p) => axes ? axes.map(a => a[0] * p[0] + a[1] * p[1] + a[2] * p[2]) : p; // parçanın kendi eksenlerine geçirir
+const points = function* (meshes, axes) { for (const m of meshes) { const a = m.geometry.attributes.position.array; for (let i = 0; i < a.length; i += 3) yield place(axes, [a[i], a[i + 1], a[i + 2]]); } };
 function roughBox(meshes) {
   const b = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
   for (const p of points(meshes)) for (const i of AXES) { b[i] = Math.min(b[i], p[i]); b[i + 3] = Math.max(b[i + 3], p[i]); }
   return b;
 }
 // d yönündeki eksene en uzak nokta ve eksen boyunca uzunluk
-function around(meshes, p, d) {
+function around(meshes, axes, p, d) {
   let far = 0, from = Infinity, to = -Infinity;
-  for (const q of points(meshes)) {
+  for (const q of points(meshes, axes)) {
     const v = AXES.map(i => q[i] - p[i]), t = v[0] * d[0] + v[1] * d[1] + v[2] * d[2];
     far = Math.max(far, Math.hypot(...AXES.map(i => v[i] - d[i] * t))); from = Math.min(from, t); to = Math.max(to, t);
   }
   return { far, length: to - from };
 }
-// En geniş düz yüzey eksenlere paralel değilse parça eğik modellenmiştir.
-function tilted(meshes) {
-  const bins = new Map();
-  let total = 0;
-  for (const m of meshes) {
-    const p = m.geometry.attributes.position.array, t = m.geometry.index.array;
-    for (let i = 0; i < t.length; i += 3) {
-      const [a, b, c] = [t[i] * 3, t[i + 1] * 3, t[i + 2] * 3], u = AXES.map(k => p[b + k] - p[a + k]), v = AXES.map(k => p[c + k] - p[a + k]);
-      let n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
-      const area = Math.hypot(...n);
-      if (!area) continue;
-      total += area;
-      n = n.map(x => x / area);
-      if ((n.find(x => Math.abs(x) > 0.005) ?? 1) < 0) n = n.map(x => -x);
-      const key = n.map(x => Math.round(x * 100)).join(), h = bins.get(key) || { area: 0, n };
-      h.area += area;
-      bins.set(key, h);
-    }
-  }
-  const top = [...bins.values()].reduce((a, b) => b.area > a.area ? b : a, { area: 0, n: [1, 0, 0] });
-  return top.area > total * 0.12 && Math.max(...top.n.map(Math.abs)) < 0.99998;
-}
-export function measureUnit(meshes, infos) {
-  const exact = infos.every(k => k.box);
-  const box = exact ? infos.map(k => k.box).reduce((a, b) => a.map((v, i) => i < 3 ? Math.min(v, b[i]) : Math.max(v, b[i]))) : roughBox(meshes);
+// turn: parçanın kendi yönü (yon.js). Eğik modellenmiş parça o yönde ölçülür.
+export function measureUnit(meshes, infos, turn) {
+  const exact = infos.every(k => k.box), axes = turn?.turned ? turn.axes : null;
+  const box = axes ? turn.box : exact ? infos.map(k => k.box).reduce((a, b) => a.map((v, i) => i < 3 ? Math.min(v, b[i]) : Math.max(v, b[i]))) : roughBox(meshes);
   const size = AXES.map(i => box[i + 3] - box[i]);
   const bars = infos.flatMap(k => k.round || []).sort((a, b) => b.r - a.r);
-  for (const { p, d, r } of bars) {
-    const { far, length } = around(meshes, p, d);
+  for (const { p, d: way, r } of bars) {
+    const d = place(axes, way), { far, length } = around(meshes, axes, place(axes, p), d);
     if (far > r * 1.001 + 0.01) continue;
-    const i = d.findIndex(v => Math.abs(v) > 1 - 1e-9);
-    return { size, bar: [r * 2, i < 0 ? length : size[i]], guess: 'round', tilted: false };
+    const i = d.findIndex(v => Math.abs(v) > 1 - 1e-7);
+    return { size, bar: [r * 2, i < 0 ? length : size[i]], guess: 'round', loose: false };
   }
   // Elle Mil seçilirse: kesiti kareye en yakın eksen, eşitse en uzun olan.
   const skew = AXES.map(i => { const [a, b] = AXES.filter(k => k !== i).map(k => size[k]); return Math.abs(a - b) / Math.max(a, b, 1e-9); });
   const axis = AXES.reduce((a, b) => skew[b] < skew[a] - 1e-3 || Math.abs(skew[b] - skew[a]) <= 1e-3 && size[b] > size[a] ? b : a);
-  const { far } = around(meshes, AXES.map(i => (box[i] + box[i + 3]) / 2), AXES.map(i => +(i === axis)));
-  return { size, bar: [far * 2, size[axis]], guess: 'block', tilted: tilted(meshes) };
+  const { far } = around(meshes, axes, AXES.map(i => (box[i] + box[i + 3]) / 2), AXES.map(i => +(i === axis)));
+  return { size, bar: [far * 2, size[axis]], guess: 'block', loose: turn?.sure === false };
 }
 
 /* ---------- liste ---------- */
@@ -77,6 +57,8 @@ export class PartList {
     this.raw = { on: false, block: [5, 5, 5], round: [5, 10] }; // toplam paylar, mm
     this.own = new Map(); // parça -> { type, block, round }
     this.sizes = new Map();
+    this.turns = new Map(); // parça -> kendi yönü
+    this.asked = new Set();
     this.editing = null;
     this.turn = 0;
     $('bomClose').onclick = () => this.close();
@@ -93,7 +75,7 @@ export class PartList {
     $('bomShare').onclick = () => { if (this.file) share(this.file); };
     $('bomExcel').onclick = () => { if (this.excel) share(this.excel); };
   }
-  clear() { this.own.clear(); this.sizes.clear(); this.close(); }
+  clear() { this.own.clear(); this.sizes.clear(); this.turns.clear(); this.asked.clear(); this.close(); }
   open() { $('bom').hidden = false; this.editing = null; this.show(); $('bomRows').scrollTop = 0; }
   close() { $('bom').hidden = true; this.editing = this.file = this.excel = null; this.turn++; }
   material(material) {
@@ -103,6 +85,13 @@ export class PartList {
   }
   adjust(change) { for (const u of this.editing) { const o = this.own.get(u.key) || {}; change(o); this.own.set(u.key, o); } this.show(); }
 
+  // Bir parçanın gövdeleri; yönü bilinmiyorsa okuyucudan ister.
+  turnOf(meshes) {
+    const unit = this.app.group(meshes[0]);
+    if (!this.asked.has(unit)) { this.asked.add(unit); this.app.request([{ unit, ids: [...new Set(meshes.map(m => m.userData.picks.id))] }]); }
+    return this.turns.get(unit);
+  }
+  learn(turn) { if (this.asked.has(turn.unit)) this.turns.set(turn.unit, turn); }
   // Verilen gövdeler listede kaç adet parça eder. Çok gövdeli parça bir sayılır.
   quantity(meshes) {
     const units = new Map();
@@ -119,15 +108,17 @@ export class PartList {
       units.set(key, u);
     }
     const rows = new Map();
+    this.units = { all: units.size, waiting: 0 };
     for (const u of units.values()) {
-      const meshes = [...u.bodies.values()], infos = [...u.bodies.keys()].map(id => weight.known.get(id)), ready = infos.every(k => !k.rough);
-      const saved = this.sizes.get(u.key), shape = saved?.ready === ready ? saved.shape : measureUnit(meshes, infos);
+      const meshes = [...u.bodies.values()], infos = [...u.bodies.keys()].map(id => weight.known.get(id)), turn = this.turnOf(meshes), ready = !!turn && infos.every(k => !k.rough);
+      if (!turn) this.units.waiting++;
+      const saved = this.sizes.get(u.key), shape = saved?.ready === ready ? saved.shape : measureUnit(meshes, infos, turn);
       this.sizes.set(u.key, { ready, shape });
       const own = this.own.get(u.key) || {}, type = own.type || shape.guess, solid = meshes.every(m => m.userData.picks.solid) && infos.every(k => k.volume > 0);
       const materials = meshes.map(m => m.userData.material), first = materials[0], same = materials.every(m => m?.density === first?.density && m?.name === first?.name);
       const sum = f => infos.reduce((n, k, i) => n + f(k, i), 0), volume = solid ? sum(k => k.volume) : null, count = Math.max(...u.count.values());
       const row = {
-        name: u.name, count, type, ready, volume, area: sum(k => k.area), size: shape.size, bar: shape.bar, tilted: shape.tilted && type === 'block',
+        name: u.name, count, type, ready, volume, area: sum(k => k.area), size: shape.size, bar: shape.bar, loose: shape.loose && type === 'block',
         material: same ? first || null : { name: 'Karışık', mixed: true },
         grams: solid && materials.every(Boolean) ? sum((k, i) => k.volume / 1000 * materials[i].density) : null,
         pads: own[type] || this.raw[type], special: !!own[type], units: [{ key: u.key, ids: [...u.bodies.keys()] }],
@@ -145,7 +136,7 @@ export class PartList {
     if ($('bom').hidden) return;
     const { parts, weight, title } = this.app;
     weight.prepare(parts());
-    const all = this.collect(), ids = new Set(parts().map(m => m.userData.picks.id)), left = [...ids].filter(id => weight.known.get(id).rough).length;
+    const all = this.collect(), ids = new Set(parts().map(m => m.userData.picks.id)), left = [...ids].filter(id => weight.known.get(id).rough).length + this.units.waiting, steps = ids.size + this.units.all;
     this.rows = this.only ? all.filter(r => r.material) : all;
     const sum = f => this.rows.reduce((n, r) => n + (f(r) || 0) * r.count, 0), count = sum(() => 1);
     this.total = { count, grams: sum(r => r.grams), stock: sum(r => r.stockGrams), weighed: this.rows.filter(r => r.grams !== null).length, stocked: this.rows.filter(r => r.stockGrams !== null).length };
@@ -159,14 +150,14 @@ export class PartList {
       const b = el('button', '', ''), head = el('span', 'top', '');
       b.type = 'button'; b.dataset.i = i;
       head.append(el('b', '', r.name), el('span', '', t('{n} adet', { n: r.count })));
-      b.append(head, el('span', 'soft', `${dims(r)} mm${r.tilted ? ' *' : ''}`), el('span', r.material ? 'soft' : 'soft none', `${materialName(r.material) || t('Malzeme seç')}${r.grams !== null ? ` · ${r.ready ? '' : '≈ '}${kg(r.grams)} kg` : r.material && r.volume === null ? ` · ${t('hacim yok')}` : ''}`));
+      b.append(head, el('span', 'soft', `${dims(r)} mm${r.loose ? ' *' : ''}`), el('span', r.material ? 'soft' : 'soft none', `${materialName(r.material) || t('Malzeme seç')}${r.grams !== null ? ` · ${r.ready ? '' : '≈ '}${kg(r.grams)} kg` : r.material && r.volume === null ? ` · ${t('hacim yok')}` : ''}`));
       if (this.raw.on) b.append(el('span', 'soft', [t('Hammadde: {olcu} mm', { olcu: stock(r) }), r.stockGrams !== null && `${kg(r.stockGrams)} kg`, r.special && t('özel pay')].filter(Boolean).join(' · ')));
       return b;
     }));
     if (!this.rows.length) $('bomRows').append(el('p', 'empty', t('Malzemesi girilmiş parça yok. “Tüm liste”de bir parçaya dokunup malzemesini seç.')));
     $('bomRows').scrollTop = y;
-    const notes = [left ? t('Kesin ölçüler hesaplanıyor: {biten} / {toplam}.', { biten: ids.size - left, toplam: ids.size }) : [t('{cesit} çeşit, {adet} adet', { cesit: this.rows.length, adet: count }), this.total.weighed && `${kg(this.total.grams)} kg`, this.raw.on && this.total.stocked && t('hammadde {kg} kg', { kg: kg(this.total.stock) })].filter(Boolean).join(', ') + '.'];
-    if (this.rows.some(r => r.tilted)) notes.push('* ' + t(TILT));
+    const notes = [left ? t('Kesin ölçüler hesaplanıyor: {biten} / {toplam}.', { biten: steps - left, toplam: steps }) : [t('{cesit} çeşit, {adet} adet', { cesit: this.rows.length, adet: count }), this.total.weighed && `${kg(this.total.grams)} kg`, this.raw.on && this.total.stocked && t('hammadde {kg} kg', { kg: kg(this.total.stock) })].filter(Boolean).join(', ') + '.'];
+    if (this.rows.some(r => r.loose)) notes.push('* ' + t(LOOSE));
     $('bomNote').textContent = notes.join(' ');
     this.edit(all);
     this.build(left || !this.rows.length ? null : title());
@@ -216,7 +207,7 @@ function wrap(text, size, room) { // en çok iki satır
 function columns(raw) {
   return [
     ['No', 9, (r, i) => String(i + 1), 1], ['Parça adı', 0, r => r.name], ['Adet', 11, r => String(r.count), 1], ['Malzeme', 23, r => materialName(r.material)],
-    ['Dış ölçü (mm)\nX × Y × Z ya da Ø × boy', 42, r => dims(r) + (r.tilted ? ' *' : '')],
+    ['Dış ölçü (mm)\nX × Y × Z ya da Ø × boy', 42, r => dims(r) + (r.loose ? ' *' : '')],
     ['Ağırlık\n(kg / adet)', 19, r => r.grams === null ? '' : kg(r.grams), 1], ['Toplam\nağırlık (kg)', 20, r => r.grams === null ? '' : kg(r.grams * r.count), 1],
     ['Yüzey alanı\n(cm² / adet)', 21, r => fixed(r.area / 100, 2), 1], ['Hacim\n(cm³ / adet)', 21, r => r.volume === null ? '' : fixed(r.volume / 1000, 2), 1],
     ...(raw ? [['Min. hammadde\nölçüsü (mm)', 40, r => stock(r)], ['Hammadde\n(kg / adet)', 20, r => r.stockGrams === null ? '' : kg(r.stockGrams), 1]] : []),
@@ -226,9 +217,9 @@ function remarks(rows, total, raw) {
   const notes = [];
   if (raw) notes.push(t('Hammadde ölçüleri minimumdur. Piyasada bu ölçü yoksa bir üst ölçü kullanılır. Hammadde ağırlığı minimum ölçüye göredir.'));
   const names = test => rows.flatMap((r, i) => test(r) ? t('{ad} (No {no})', { ad: r.name, no: i + 1 }) : []).join(', ');
-  const open = names(r => r.volume === null), tilt = names(r => r.tilted);
+  const open = names(r => r.volume === null), loose = names(r => r.loose);
   if (open) notes.push(t('Kapalı gövde olmayan parçalar, hacim ve ağırlıkları hesaplanamaz: {adlar}.', { adlar: open }));
-  if (tilt) notes.push(t('* Eğik modellenmiş parçalar, dış ölçüleri gerçek ölçüden büyük olabilir: {adlar}.', { adlar: tilt }));
+  if (loose) notes.push(t('* Yönü kesin bulunamayan parçalar, dış ölçü parçayı saran en küçük kutudur: {adlar}.', { adlar: loose }));
   if (total.weighed && total.weighed < rows.length) notes.push(t('Toplam ağırlık, ağırlığı bilinen {bilinen} çeşit parçayı kapsar (listede {toplam} çeşit var).', { bilinen: total.weighed, toplam: rows.length }));
   notes.push(t('Otomatik hesaptır. Sipariş ve üretimden önce kontrol et.'));
   return notes;
@@ -268,7 +259,7 @@ export function book(rows, total, { title, date, raw, only }) {
   add('weights', 'Toplam\nağırlık (kg)', 13, put('weights', S.three, product('count', 'weight', 1), times('count', 'weight', 1)));
   if (raw) {
     ['Pay (mm)\nX ya da Ø', 'Pay (mm)\nY ya da boy', 'Pay (mm)\nZ'].forEach((head, n) => add('pad' + n, head, 11, put('pad' + n, S.anyIn, r => n in sides(r) ? r.pads[n] : '')));
-    ['Hammadde (mm)\nX ya da Ø', 'Hammadde (mm)\nY ya da boy', 'Hammadde (mm)\nZ'].forEach((head, n) => add('raw' + n, head, 15, (r, i, y) => n in sides(r) ? put('raw' + n, S.any, (r, k) => k['size' + n] + k['pad' + n], (r, c) => `${c('size' + n)}+${c('pad' + n)}`)(r, i, y) : { v: '', s: S.any }));
+    ['Hammadde (mm)\nX ya da Ø', 'Hammadde (mm)\nY ya da boy', 'Hammadde (mm)\nZ'].forEach((head, n) => add('raw' + n, head, 17, (r, i, y) => n in sides(r) ? put('raw' + n, S.any, (r, k) => k['size' + n] + k['pad' + n], (r, c) => `${c('size' + n)}+${c('pad' + n)}`)(r, i, y) : { v: '', s: S.any }));
     const bar = r => r.type === 'round', [a, b, c] = ['raw0', 'raw1', 'raw2'];
     add('rawVolume', 'Hammadde\nhacmi (cm³)', 13, put('rawVolume', S.two, (r, k) => (bar(r) ? Math.PI / 4 * k[a] ** 2 * k[b] : k[a] * k[b] * k[c]) / 1000, (r, x) => bar(r) ? `PI()/4*${x(a)}^2*${x(b)}/1000` : `${x(a)}*${x(b)}*${x(c)}/1000`));
     add('rawArea', 'Hammadde\nalanı (cm²)', 13, put('rawArea', S.two, (r, k) => (bar(r) ? Math.PI / 2 * k[a] ** 2 + Math.PI * k[a] * k[b] : 2 * (k[a] * k[b] + k[a] * k[c] + k[b] * k[c])) / 100, (r, x) => bar(r) ? `(PI()/2*${x(a)}^2+PI()*${x(a)}*${x(b)})/100` : `2*(${x(a)}*${x(b)}+${x(a)}*${x(c)}+${x(b)}*${x(c)})/100`));
@@ -276,7 +267,7 @@ export function book(rows, total, { title, date, raw, only }) {
     add('rawWeights', 'Toplam\nhammadde (kg)', 14, put('rawWeights', S.three, product('count', 'rawWeight', 1), times('count', 'rawWeight', 1)));
   }
   const body = rows.map((r, i) => cols.map(c => c.cell(r, i, HEAD + 1 + i)));
-  rows.forEach((r, i) => { if (r.tilted) body[i][cols.findIndex((_, n) => column(n) === at.size2)].s = S.starIn; });
+  rows.forEach((r, i) => { if (r.loose) body[i][cols.findIndex((_, n) => column(n) === at.size2)].s = S.starIn; });
   const sum = (key, s) => ({ v: round(known.reduce((n, k) => n + (k[key] || 0), 0)), f: `SUM(${at[key]}${HEAD + 1}:${at[key]}${last})`, s });
   const sums = { name: { v: t('Toplam'), s: S.sumText }, count: sum('count', S.sumWhole), weights: sum('weights', S.sumThree), ...(raw && { rawWeights: sum('rawWeights', S.sumThree) }) };
   const byColumn = Object.fromEntries(Object.entries(sums).map(([k, v]) => [at[k], v])), line = cols.map((_, n) => byColumn[column(n)] || { v: '', s: S.sumText });

@@ -106,7 +106,7 @@ const EN = {
   'X payı': 'X allow.', 'Y payı': 'Y allow.', 'Z payı': 'Z allow.', 'Çap payı': 'Dia. allow.', 'Boy payı': 'Length allow.', 'Genel paya dön': 'Reset allowance',
   '{n} adet': 'Qty {n}', 'hacim yok': 'no volume', 'Hammadde: {olcu} mm': 'Stock: {olcu} mm', 'özel pay': 'custom', 'Malzemesi girilmiş parça yok. “Tüm liste”de bir parçaya dokunup malzemesini seç.': 'No parts with a material. Tap a part in “All parts” and select its material.',
   'Kesin ölçüler hesaplanıyor: {biten} / {toplam}.': 'Calculating exact sizes: {biten} / {toplam}.', '{cesit} çeşit, {adet} adet': '{cesit} unique, {adet} total', 'hammadde {kg} kg': 'stock {kg} kg',
-  '{parca} mm parça için en az {ham} mm': 'Min. {ham} mm for a {parca} mm part', 'Eğik modellenmiş: dış ölçü parçanın gerçek ölçüsünden büyük olabilir.': 'Modeled at an angle: overall size may be larger than the actual part.',
+  '{parca} mm parça için en az {ham} mm': 'Min. {ham} mm for a {parca} mm part', 'Eğik modellenmiş parça düz çizildi.': 'The part is modeled at an angle and is drawn straight.', 'Yönü kesin bulunamadı, dış ölçü parçayı saran en küçük kutudur.': 'Orientation unclear. Overall size is the smallest box around the part.',
   'No': 'No.', 'Adet': 'Qty', 'Dış ölçü (mm)\nX × Y × Z ya da Ø × boy': 'Overall size (mm)\nX × Y × Z or Ø × length', 'Ağırlık\n(kg / adet)': 'Weight\n(kg / pc)', 'Toplam\nağırlık (kg)': 'Total\nweight (kg)', 'Yüzey alanı\n(cm² / adet)': 'Surface area\n(cm² / pc)', 'Hacim\n(cm³ / adet)': 'Volume\n(cm³ / pc)',
   'Min. hammadde\nölçüsü (mm)': 'Min. stock\nsize (mm)', 'Hammadde\n(kg / adet)': 'Stock\n(kg / pc)',
   'Hammadde ölçüleri minimumdur. Piyasada bu ölçü yoksa bir üst ölçü kullanılır. Hammadde ağırlığı minimum ölçüye göredir.': 'Stock sizes are minimums. If a size is not available, use the next larger one. Stock weight is based on the minimum size.',
@@ -119,7 +119,7 @@ const EN = {
   'Hammadde ölçüsü, dış ölçü ile payın toplamıdır. Üstüne doğrudan başka bir ölçü de yazabilirsin.': 'Stock size is overall size plus allowance. You can also type another size over it.',
   'Parçanın hacmi ve yüzey alanı modelden alınır, dış ölçü değişince yeniden hesaplanmaz.': 'Part volume and surface area come from the model and do not recalculate when the overall size changes.',
   '{ad} (No {no})': '{ad} (No. {no})', 'Kapalı gövde olmayan parçalar, hacim ve ağırlıkları hesaplanamaz: {adlar}.': 'Parts that are not closed solids, volume and weight cannot be calculated: {adlar}.',
-  '* Eğik modellenmiş parçalar, dış ölçüleri gerçek ölçüden büyük olabilir: {adlar}.': '* Parts modeled at an angle, overall size may be larger than the actual part: {adlar}.',
+  '* Yönü kesin bulunamayan parçalar, dış ölçü parçayı saran en küçük kutudur: {adlar}.': '* Parts with unclear orientation, overall size is the smallest box around the part: {adlar}.',
   'Toplam': 'Total', 'Toplam hammadde {kg} kg': 'Total stock {kg} kg', 'Sayfa {i} / {n}': 'Page {i} / {n}', 'parca-listesi#dosya': 'parts-list',
 };
 

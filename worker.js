@@ -1,5 +1,6 @@
 // STEP okuma işi burada, ana ekranı dondurmadan yapılır.
 import { OcctKernel } from './vendor/occt/index.js';
+import { orient } from './yon.js?v=1';
 import { describe, single, pair, anchor } from './olcu.js?v=5';
 
 const WASM = new URL('./vendor/occt/occt-wasm.wasm', import.meta.url);
@@ -7,6 +8,7 @@ const WASM_BYTES = 21533730;
 let kernel;
 const shapes = new Map(); // parça no -> { face, edge, vertex }
 const protoShapes = new Map(); // parça no -> şekil
+const faceAreas = new Map(), boxes = new Map(); // parça no -> yüzeylerin yaklaşık alanı, kesin dış kutu
 const docs = new Map(); // dosya no -> açık STEP belgesi
 
 async function wasmBytes() {
@@ -102,7 +104,7 @@ const DEFAULT = [0.66, 0.69, 0.72];
 function load(buffer, file, fresh) {
   const t0 = performance.now();
   if (fresh) {
-    shapes.clear(); protoShapes.clear(); docs.clear(); split.clear();
+    for (const m of [shapes, protoShapes, faceAreas, boxes]) m.clear(); docs.clear(); split.clear();
     kernel.releaseAll();
   }
   const doc = kernel.importXCAFFromSTEP(decode(buffer));
@@ -175,11 +177,24 @@ function load(buffer, file, fresh) {
   postMessage({ type: 'done', file, readMs, meshMs: performance.now() - t1, failed });
 }
 
+// Yüzeylerin alanı üçgenlerden: yön ararken yeter, tek tek kesin hesaptan çok hızlıdır.
+function areasOf({ positions: p, indices: t, faceGroups, faceGroupsIndexed }, count) {
+  const out = new Float64Array(count);
+  faceGroupsIndexed.forEach((face, g) => {
+    for (let i = faceGroups[g * 3], end = i + faceGroups[g * 3 + 1]; i < end; i += 3) {
+      const [a, b, c] = [t[i] * 3, t[i + 1] * 3, t[i + 2] * 3], ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2], vx = p[c] - p[a], vy = p[c + 1] - p[a + 1], vz = p[c + 2] - p[a + 2];
+      out[face] += Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) / 2;
+    }
+  });
+  return out;
+}
+
 // Dokunarak seçim için: hangi üçgen hangi yüzeyin, hangi çizgi hangi kenarın.
 function pickData(id, shape, mesh, wire) {
   const face = kernel.getSubShapes(shape, 'face'), edge = kernel.getSubShapes(shape, 'edge'), vertex = kernel.getSubShapes(shape, 'vertex');
   shapes.set(id, { face, edge, vertex });
   protoShapes.set(id, shape);
+  faceAreas.set(id, areasOf(mesh, face.length));
   const faceRanges = new Int32Array(mesh.faceGroupsIndexed.length * 3);
   mesh.faceGroupsIndexed.forEach((f, g) => faceRanges.set([mesh.faceGroups[g * 3], mesh.faceGroups[g * 3 + 1], f], g * 3));
 
@@ -216,7 +231,7 @@ function forget(file) { // kapatılan dosyanın belleğini bırakır
   for (const [id, s] of shapes) if (id.startsWith(file + ':')) {
     for (const list of [s.face, s.edge, s.vertex]) for (const h of list) kernel.release(h);
     shapes.delete(id);
-    protoShapes.delete(id);
+    for (const m of [protoShapes, faceAreas, boxes]) m.delete(id);
   }
   docs.get(file)?.close();
   docs.delete(file);
@@ -254,18 +269,28 @@ function turned(shape) {
   }
   return [...found.values()].filter(h => h.sweep > Math.PI * 0.95).sort((a, b) => b.r - a.r).slice(0, 4);
 }
-// Hacimler tek tek hesaplanır, araya giren ölçü istekleri beklemez. Son istenen parça öne geçer.
+// Hacimler ve yönler tek tek hesaplanır, araya giren ölçü istekleri beklemez. Son istenen parça öne geçer.
 let waiting = [], counting = false;
 async function volumes(ids) {
   waiting = [...ids, ...waiting.filter(id => !ids.includes(id))];
   if (counting) return;
   counting = true;
   while (waiting.length) {
-    const id = waiting.shift(), s = protoShapes.get(id);
+    const id = waiting.shift();
+    if (id.unit) { // bir ürünün bütün gövdeleri birlikte: { unit, ids }
+      if (!id.ids.every(i => protoShapes.has(i))) continue;
+      const bodies = id.ids.map(i => ({ shape: protoShapes.get(i), box: boxes.get(i), faces: shapes.get(i).face.map((face, n) => ({ face, area: faceAreas.get(i)[n] })) }));
+      let turn = { failed: true };
+      try { turn = orient(kernel, bodies); } catch (e) { console.warn('yön', e); }
+      postMessage({ type: 'oriented', unit: id.unit, ...turn });
+      await new Promise(next => setTimeout(next));
+      continue;
+    }
+    const s = protoShapes.get(id);
     if (!s) continue; // dosya bu arada kapatıldı
     let volume = 0, area = 0, box = null, round = [];
     try { volume = closed(s) ? Math.abs(kernel.getVolume(s)) : 0; area = kernel.getSurfaceArea(s); } catch (e) { console.warn('hacim', e); }
-    try { const b = kernel.getBoundingBox(s, { precise: true }); box = [b.xmin, b.ymin, b.zmin, b.xmax, b.ymax, b.zmax]; round = turned(s); } catch (e) { console.warn('dış ölçü', e); }
+    try { const b = kernel.getBoundingBox(s, { precise: true }); box = [b.xmin, b.ymin, b.zmin, b.xmax, b.ymax, b.zmax]; boxes.set(id, box); round = turned(s); } catch (e) { console.warn('dış ölçü', e); }
     postMessage({ type: 'volume', id, volume, area, box, round });
     await new Promise(next => setTimeout(next));
   }

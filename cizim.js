@@ -5,6 +5,7 @@ import { t, today } from './dil.js?v=1';
 
 const $ = id => document.getElementById(id);
 const STEPS = { front: 'Ön görünüş', top: 'Üst görünüş', left: 'Soldan görünüş', iso: 'İzometrik' };
+const LOOSE = 'Yönü kesin bulunamadı, dış ölçü parçayı saran en küçük kutudur.';
 let worker = null, timer = 0, part = null, output = null, turn = 0;
 const choice = { paper: 'A4', scale: null, show: [...ALL], dims: true };
 
@@ -49,7 +50,7 @@ export async function openDrawing({ name, file, brep }) {
   worker.onmessage = ({ data: m }) => {
     if (m.type === 'step') { nth = m.nth; tick(); }
     if (m.type === 'error') failed(m.detail);
-    if (m.type === 'views') { stop(); Object.assign(part, { views: m.views, size: m.size, holes: m.holes }); render(); }
+    if (m.type === 'views') { stop(); Object.assign(part, { views: m.views, size: m.size, holes: m.holes, turned: m.turned, sure: m.sure }); render(); }
   };
   worker.postMessage({ brep: data, names: ALL }, [data.buffer]);
 }
@@ -79,6 +80,7 @@ async function render() {
   $('drawPage').innerHTML = svg(page);
   $('drawNote').textContent = t(!page.isoScale ? 'Ölçek {olcek}' : page.isoScale === '1:2' ? 'Ölçek {olcek}, izometrik 1:2' : 'Ölçek {olcek}. İzometrik 1:2 sığmadı, {iso} çizildi.', { olcek: page.scale, iso: page.isoScale });
   const missing = choice.dims ? unmarked(part.holes, choice.show) : 0;
+  if (part.turned) $('drawNote').textContent += '. ' + (part.sure ? t('Eğik modellenmiş parça düz çizildi.') : t(LOOSE));
   if (missing) $('drawNote').textContent += '. ' + t('{n} deliğin çapı yazılmadı: seçili görünüşlere eğik ya da dik duruyor.', { n: missing });
   // PDF önceden hazırlanır: paylaşma, dokunuşun hemen ardından açılmalı.
   const blob = await pdf(page), key = [choice.paper, choice.scale, choice.show, choice.dims].join('|');

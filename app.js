@@ -452,10 +452,11 @@ function leave() { setMode(''); }
 
 /* ---------- ağırlık ---------- */
 const allParts = () => model.children.filter(o => o.isMesh);
+const compute = volumes => { if (!worker) startWorker(); worker.postMessage({ volumes }); };
 const weight = new Weight({
   all: allParts,
   picked: () => tree.picked >= 0,
-  request: ids => { if (!worker) startWorker(); worker.postMessage({ volumes: ids }); },
+  request: compute,
   target() {
     const meshes = tree.picked >= 0 ? under(tree.picked) : shown(), one = tree.picked >= 0 && meshes.length === 1 ? meshes[0] : null;
     const total = allParts().length;
@@ -468,7 +469,7 @@ $('weightClose').onclick = leave;
 
 /* ---------- parça listesi ---------- */
 const partList = new PartList({
-  weight,
+  weight, request: compute,
   parts: () => allParts().filter(drawable),
   title: () => docs.map(d => d.name).join(', '),
   // Çok gövdeli bir ürün tek satırdır; dosyada başka ürün yoksa gövdeler ayrı ayrı yazılır.
@@ -870,6 +871,7 @@ function onWorker(m) {
     return settle();
   }
   if (m.type === 'measured') return onMeasured(m);
+  if (m.type === 'oriented') { partList.learn(m); if (docs.length && allParts().length === 1) describeDocs(); return listSoon(); }
   if (m.type === 'volume') { weight.receive(m, mode === 'weight'); return listSoon(); }
   if (m.type === 'brep') { m.brep ? copying?.resolve(m.brep) : copying?.reject(m.detail); copying = null; return; }
   if (m.type === 'done' || m.type === 'error') working = 0;
@@ -1007,7 +1009,8 @@ function describeDocs(ms) {
   if (ms) took = ms;
   const all = new THREE.Box3(), sum = k => docs.reduce((n, d) => n + d[k], 0);
   for (const o of model.children) if (o.isMesh && !o.userData.box.isEmpty()) all.union(o.userData.home); // dizili olsa da orijinal konumdaki ölçü
-  const s = all.getSize(new THREE.Vector3()), size = `${fmt(s.x)} × ${fmt(s.y)} × ${fmt(s.z)}\u00a0mm`, bytes = sum('bytes');
+  const turn = allParts().length === 1 && partList.turnOf(allParts()); // tek parça eğikse kendi yönündeki ölçüsü
+  const s = turn?.turned ? new THREE.Vector3(...[0, 1, 2].map(i => turn.box[i + 3] - turn.box[i])) : all.getSize(new THREE.Vector3()), size = `${fmt(s.x)} × ${fmt(s.y)} × ${fmt(s.z)}\u00a0mm`, bytes = sum('bytes');
   $('fname').textContent = docs.length > 1 ? t('{n} dosya', { n: docs.length }) : docs[0].name;
   $('fsub').textContent = size;
   const rows = [
