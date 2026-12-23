@@ -29,6 +29,7 @@ const EN = {
   '“{ad}” okunamadı. Dosya iCloud veya Drive’daysa önce telefona indir, sonra yeniden dene.': 'Could not read “{ad}”. If it is in iCloud or Drive, download it to your phone first.',
   '“{ad}” okunamadı.': 'Could not read “{ad}”.', '“{ad}” içinde gösterilecek parça yok.': 'No parts to show in “{ad}”.',
   '“{ad}” içindeki {n} parça çizilemedi, diğerleri açık.': ['{n} part in “{ad}” could not be drawn. The rest are open.', '{n} parts in “{ad}” could not be drawn. The rest are open.'],
+  'Telefonun belleği “{ad}” için yetmedi, sayfa yeniden başladı. Açık diğer uygulamaları ve sekmeleri kapatıp yalnız bu dosyayı açmayı dene.': 'Your phone ran out of memory for “{ad}” and the page restarted. Close other apps and tabs, then try opening only this file.',
   'Dosya açılamadı': 'Could not open file', 'Bazı şeyler açılamadı': 'Some items could not be opened',
 
   // bilgi

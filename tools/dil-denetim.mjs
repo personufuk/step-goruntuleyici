@@ -8,7 +8,7 @@ const scripts = fs.readdirSync(root).filter(f => f.endsWith('.js') && !['dil.js'
 const code = Object.fromEntries(scripts.map(f => [f, read(f).replace(/(^|\s)\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '')]));
 const page = read('index.html'), body = page.slice(page.indexOf('<body')).replace(/<script[\s\S]*?<\/script>|<article[\s\S]*?<\/article>/g, '');
 // Ekrana çıkmayan iç adlar ve konsol yazıları; dilden bağımsız yazılar.
-const INTERNAL = new Set(['yüzey', 'sığmadı', 'internetsiz kullanım açılamadı', 'parça işlenemedi', 'ölçülemedi', 'dış ölçü', 'yön', 'TR', 'EN', 'g/cm³', 'A4', 'A3']);
+const INTERNAL = new Set(['yüzey', 'sığmadı', 'internetsiz kullanım açılamadı', 'parça işlenemedi', 'ölçülemedi', 'dış ölçü', 'yön', 'saklanamadı', 'okunamadı', 'TR', 'EN', 'g/cm³', 'A4', 'A3']);
 const problems = new Set(), line = s => s.replace(/\\n/g, '\n');
 const need = (where, key) => { if (!(key in EN) && !INTERNAL.has(key)) problems.add(`${where}: ${JSON.stringify(key)}`); };
 

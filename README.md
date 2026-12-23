@@ -17,6 +17,7 @@ Dosya cihazda işlenir, hiçbir sunucuya yüklenmez.
 - `liste.js`, `excel.js`: parça listesi, PDF ve formüllü Excel
 - `cizim.js`, `resim.js`: teknik resim ve PDF
 - `tools/dil-denetim.mjs`: iki dilde eksik metin denetimi, her değişiklikten sonra çalıştırılır (`node tools/dil-denetim.mjs`)
+- `tasi.js`: bellek yetmeyip sayfa yeniden başlarsa yarım kalan büyük dosyayı bir kez daha açar
 - `sw.js`: internetsiz kullanım
 - `vendor/`: değiştirilmeden kullanılan kütüphaneler
 

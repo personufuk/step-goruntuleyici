@@ -1,14 +1,15 @@
 // Teknik resim hesabı ayrı işte yapılır: uzun sürerse açık dosyalara dokunmadan durdurulabilir.
 import { OcctKernel } from './vendor/occt/index.js';
 import { orient, matrix } from './yon.js?v=1';
-import { measure, project } from './resim.js?v=3';
+import { measure, project } from './resim.js?v=4';
 
 const WASM = new URL('./vendor/occt/occt-wasm.wasm', import.meta.url).href;
 
 onmessage = async ({ data }) => {
   try {
     const saved = await caches.open('step-motor-1').then(c => c.match(WASM)).catch(() => null);
-    const kernel = await OcctKernel.init({ wasm: new Uint8Array(await (saved || await fetch(WASM)).arrayBuffer()) });
+    const wasm = URL.createObjectURL(new Blob([await (saved || await fetch(WASM)).blob()], { type: 'application/wasm' })), kernel = await OcctKernel.init({ wasm });
+    URL.revokeObjectURL(wasm);
     const raw = kernel.fromBREPBinary(data.brep), turn = orient(kernel, [{ shape: raw }]);
     const shape = turn.turned ? kernel.located(raw, matrix(turn.axes)) : raw, info = measure(kernel, shape), views = {};
     for (const [i, name] of data.names.entries()) {

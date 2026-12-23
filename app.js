@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { Section } from './kesit.js?v=1';
-import { openDrawing } from './cizim.js?v=4';
-import { Weight } from './agirlik.js?v=3';
-import { PartList } from './liste.js?v=3';
-import { Notes } from './notlar.js?v=2';
+import { openDrawing } from './cizim.js?v=5';
+import { Weight } from './agirlik.js?v=4';
+import { PartList } from './liste.js?v=4';
+import { Notes } from './notlar.js?v=3';
 import { share, safeName } from './paylas.js?v=1';
-import { t, today, translatePage, setLanguage, language, LOCALE } from './dil.js?v=1';
+import { remember, forget, unfinished } from './tasi.js?v=1';
+import { t, today, translatePage, setLanguage, language, LOCALE } from './dil.js?v=2';
 
 const $ = id => document.getElementById(id);
 const canvas = $('view');
@@ -851,7 +852,7 @@ let lastId = 0, run = 0, batchStart = 0, adding = false;
 function startWorker() {
   worker?.terminate();
   engineReady = false; engineRatio = 0; usedMB = 0; working = 0;
-  worker = new Worker(new URL('./worker.js?v=13', import.meta.url), { type: 'module' });
+  worker = new Worker(new URL('./worker.js?v=14', import.meta.url), { type: 'module' });
   worker.onmessage = ({ data }) => onWorker(data);
   worker.onerror = e => onWorker({ type: 'error', code: 'motor', detail: e.message || '' });
 }
@@ -906,7 +907,8 @@ function reading() {
   reading.timer = setInterval(tick, 500);
 }
 // add: açık dosyaların yanına ekler; değilse onların yerine açar.
-async function openFiles(files, add = false) {
+// again: sayfa bellek yüzünden yeniden başladıktan sonraki deneme.
+async function openFiles(files, add = false, again = false) {
   files = [...files];
   if (!files.length) return;
   sheet();
@@ -936,6 +938,9 @@ async function openFiles(files, add = false) {
   ready(false);
   $('start').hidden = true;
   $('tools').hidden = $('name').hidden = false;
+  const mine = run;
+  await remember(good, { add, again });
+  if (mine !== run) return;
   if (!add) { $('fname').textContent = good.length > 1 ? t('{n} dosya', { n: good.length }) : good[0].name; $('fsub').textContent = ''; }
   next();
 }
@@ -992,6 +997,7 @@ function closeDoc(d) {
 }
 // Kuyruk bitti: görünümü, bilgiyi ve varsa sorunları göster.
 function settle() {
+  forget();
   $('busy').hidden = true;
   if (docs.length) {
     if (layout !== 'home') placeDocs(); // yeni eklenen dosya da sıraya girer
@@ -1201,3 +1207,7 @@ if ('serviceWorker' in navigator) {
 
 relabel();
 startWorker(); // dosya seçilirken okuyucu arka planda hazırlanır
+const left = await unfinished();
+if (left?.files.length) openFiles(left.files, false, true);
+else if (left) fail(t('Dosya açılamadı'), t('Telefonun belleği “{ad}” için yetmedi, sayfa yeniden başladı. Açık diğer uygulamaları ve sekmeleri kapatıp yalnız bu dosyayı açmayı dene.', { ad: left.names.join(', ') }));
+delete document.documentElement.dataset.yarim;

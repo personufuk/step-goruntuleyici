@@ -11,7 +11,8 @@ const protoShapes = new Map(); // parça no -> şekil
 const faceAreas = new Map(), boxes = new Map(); // parça no -> yüzeylerin yaklaşık alanı, kesin dış kutu
 const docs = new Map(); // dosya no -> açık STEP belgesi
 
-async function wasmBytes() {
+// Motor bir adres olarak verilir: baytların kopyası bellekte kalmaz.
+async function engine() {
   let cache = null;
   try { cache = await caches.open('step-motor-1'); } catch {}
   const hit = await cache?.match(WASM.href).catch(() => null);
@@ -30,14 +31,13 @@ async function wasmBytes() {
     postMessage({ type: 'engine', ratio: Math.min(1, got / WASM_BYTES) });
   }
   await saving;
-  const all = new Uint8Array(got);
-  let at = 0;
-  for (const p of parts) { all.set(p, at); at += p.length; }
-  return all;
+  return URL.createObjectURL(new Blob(parts, { type: 'application/wasm' }));
 }
 
 const ready = (async () => {
-  kernel = await OcctKernel.init({ wasm: await wasmBytes() });
+  const wasm = await engine();
+  kernel = await OcctKernel.init({ wasm });
+  URL.revokeObjectURL(wasm);
   postMessage({ type: 'ready' });
 })();
 ready.catch(e => postMessage({ type: 'error', code: 'motor', detail: String(e?.message || e) }));
@@ -104,10 +104,12 @@ const DEFAULT = [0.66, 0.69, 0.72];
 function load(buffer, file, fresh) {
   const t0 = performance.now();
   if (fresh) {
+    for (const d of docs.values()) d.close();
     for (const m of [shapes, protoShapes, faceAreas, boxes]) m.clear(); docs.clear(); split.clear();
     kernel.releaseAll();
   }
-  const doc = kernel.importXCAFFromSTEP(decode(buffer));
+  const bytes = buffer.byteLength, doc = kernel.importXCAFFromSTEP(decode(buffer));
+  structuredClone(buffer, { transfer: [buffer] }); // dosyanın kopyası artık gerekmez
   docs.set(file, doc);
   const readMs = performance.now() - t0;
 
@@ -142,7 +144,7 @@ function load(buffer, file, fresh) {
   for (const i of instances) users.set(i.proto, [...(users.get(i.proto) || []), i]);
 
   const t1 = performance.now();
-  const angular = buffer.byteLength > 12e6 ? 0.55 : 0.4;
+  const angular = bytes > 12e6 ? 0.55 : 0.4;
   let done = 0, failed = 0;
   for (const [id, p] of protos) {
     done++;
