@@ -447,13 +447,13 @@ let worker, engineReady = false, engineRatio = 0, job = null, usedMB = 0;
 function startWorker() {
   worker?.terminate();
   engineReady = false; engineRatio = 0; usedMB = 0;
-  worker = new Worker(new URL('./worker.js?v=3', import.meta.url), { type: 'module' });
+  worker = new Worker(new URL('./worker.js?v=5', import.meta.url), { type: 'module' });
   worker.onmessage = ({ data }) => onWorker(data);
   worker.onerror = e => onWorker({ type: 'error', code: 'motor', detail: e.message || '' });
 }
 function onWorker(m) {
   if (m.type === 'engine') { engineRatio = m.ratio; if (job && !engineReady) stage('Okuyucu hazırlanıyor', `İlk açılışta indirilir: %${Math.round(m.ratio * 100)}`, m.ratio * 0.4); return; }
-  if (m.type === 'ready') { engineReady = true; if (job) { job.start = performance.now(); reading(); } return; }
+  if (m.type === 'ready') { engineReady = true; offlineReady(); if (job) { job.start = performance.now(); reading(); } return; }
   if (m.type === 'error') {
     const had = job;
     job = null;
@@ -663,5 +663,19 @@ $('edges').onclick = e => {
 addEventListener('dragover', e => { e.preventDefault(); $('drop').hidden = false; });
 addEventListener('dragleave', e => { if (!e.relatedTarget) $('drop').hidden = true; });
 addEventListener('drop', e => { e.preventDefault(); $('drop').hidden = true; openFile(e.dataTransfer.files[0]); });
+
+/* ---------- internetsiz kullanım ---------- */
+let pageSaved = false;
+async function offlineReady() { // hem sayfa hem okuyucu cihazdaysa söyle
+  if (!pageSaved || !engineReady) return;
+  try { $('offline').hidden = !(await (await caches.open('step-motor-1')).keys()).length; } catch {}
+}
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').then(() => navigator.serviceWorker.ready).then(() => {
+    pageSaved = true;
+    navigator.storage?.persist?.().catch(() => {});
+    return offlineReady();
+  }).catch(e => console.warn('internetsiz kullanım açılamadı', e));
+}
 
 startWorker(); // dosya seçilirken okuyucu arka planda hazırlanır
