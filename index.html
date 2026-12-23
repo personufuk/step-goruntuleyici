@@ -164,6 +164,38 @@ button:disabled{opacity:.35}
 #noteForm{position:absolute;z-index:3;top:calc(8px + env(safe-area-inset-top,0px));left:12px;right:12px;max-width:420px;margin:auto;display:flex;gap:4px;align-items:center;background:var(--bar);border:1px solid var(--line);border-radius:14px;padding:8px}
 #noteText{flex:1;min-height:48px;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:0 12px}
 #noteForm button{flex:none;padding:0 10px;color:var(--accent);font-weight:600}
+#bomBtn{flex:none;border-top:1px solid var(--line);color:var(--accent);font-weight:600}
+#bom{position:absolute;inset:0;z-index:3;background:var(--bg);padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+#bomMain{height:100%;display:flex;flex-direction:column;max-width:720px;margin:0 auto}
+#bom header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 16px}
+#bom header b{overflow-wrap:anywhere}
+#bom header button{flex:none;color:var(--accent);font-weight:600;padding:0 8px;margin-right:-8px}
+#bomSet{padding:0 16px 10px}
+#bomFilter,#bomType{grid-template-columns:repeat(2,minmax(0,1fr));margin:0}
+#bom .check{display:flex;align-items:center;gap:10px;min-height:48px;font-size:15px}
+#bomRaw{width:22px;height:22px;margin:0;accent-color:var(--accent)}
+.pads{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) 8px repeat(2,minmax(0,1fr));gap:6px}
+.pads label{display:grid;gap:2px;font-size:13px;color:var(--soft)}
+#bom input[type=text]{width:100%;min-height:44px;font:inherit;color:var(--ink);text-align:center;background:var(--bar);border:1px solid var(--line);border-radius:10px;padding:0 6px}
+#bomPads{grid-template-columns:repeat(5,minmax(0,1fr))}
+#bomPads p{grid-column:1/-1;font-size:14px;max-width:none}
+#bomRows{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;border-top:1px solid var(--line)}
+#bomRows button{display:grid;gap:1px;width:100%;text-align:left;padding:9px 16px;border-bottom:1px solid var(--line);font-size:14px}
+#bomRows .top{display:flex;justify-content:space-between;gap:12px;font-size:15px}
+#bomRows .top b{overflow-wrap:anywhere}#bomRows .top span{flex:none}
+#bomRows .soft{color:var(--soft);font-variant-numeric:tabular-nums}#bomRows .none{color:var(--accent)}
+#bomRows .empty{padding:24px 16px;max-width:none}
+#bomFoot{background:var(--bar);border-top:1px solid var(--line);padding:10px 16px 12px;display:grid;gap:10px}
+#bomNote{font-size:14px;max-width:none}
+#bomEdit{position:absolute;left:0;right:0;bottom:0;max-height:92%;overflow-y:auto;background:var(--bar);border-top:1px solid var(--line);border-radius:16px 16px 0 0;box-shadow:0 0 0 100vh rgb(0 0 0/.35);padding:4px 0 calc(16px + env(safe-area-inset-bottom,0px))}
+#bomEdit>div:not(:empty){padding:0 16px;max-width:720px;margin:0 auto}
+#bomMaterials button{font-size:13px;padding:0 2px;line-height:1.15}
+#bomEdit label.wide{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:8px 0 0;font-size:15px;color:var(--soft)}
+#bomEdit label.wide input{width:96px}
+#bomEdit>#bomStock{margin-top:14px}
+#bomOwn{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:10px}
+#bomResult{margin-top:10px;font-size:14px;max-width:none}
+#bomReset{color:var(--accent);font-weight:600}
 #drop{position:absolute;inset:12px;border:3px dashed var(--accent);border-radius:18px;pointer-events:none}
 </style>
 </head>
@@ -214,6 +246,7 @@ button:disabled{opacity:.35}
     </div>
   </div>
   <ul id="list"></ul>
+  <button id="bomBtn" type="button">Parça listesi (PDF)</button>
 </section>
 <section id="paint" class="sheet" aria-label="Renk ve saydamlık" hidden>
   <div class="row"><b id="paintName"></b><button id="paintDone" type="button">Tamam</button></div>
@@ -297,11 +330,36 @@ button:disabled{opacity:.35}
     </div>
   </div>
 </section>
+<section id="bom" role="dialog" aria-label="Parça listesi" hidden>
+  <div id="bomMain">
+    <header><b>Parça listesi</b><button id="bomClose" type="button">Kapat</button></header>
+    <div id="bomSet">
+      <div class="kinds" id="bomFilter" role="group" aria-label="Hangi parçalar"><button type="button" data-only="">Tüm liste</button><button type="button" data-only="1">Yalnız malzemesi girilen</button></div>
+      <label class="check"><input id="bomRaw" type="checkbox">Hammadde ölçülerini ekle</label>
+      <div class="pads" id="bomPads" hidden><p>Toplam pay, mm</p><label>Blok X<input type="text" inputmode="decimal" autocomplete="off" data-kind="block" data-at="0"></label><label>Blok Y<input type="text" inputmode="decimal" autocomplete="off" data-kind="block" data-at="1"></label><label>Blok Z<input type="text" inputmode="decimal" autocomplete="off" data-kind="block" data-at="2"></label><label>Mil çap<input type="text" inputmode="decimal" autocomplete="off" data-kind="round" data-at="0"></label><label>Mil boy<input type="text" inputmode="decimal" autocomplete="off" data-kind="round" data-at="1"></label></div>
+    </div>
+    <div id="bomRows"></div>
+    <div id="bomFoot"><p id="bomNote" role="status"></p><button id="bomShare" class="main" type="button">PDF paylaş</button></div>
+  </div>
+  <div id="bomEdit" role="dialog" aria-label="Parça ayarı" hidden>
+    <header><b id="bomName"></b><button id="bomDone" type="button">Tamam</button></header>
+    <div>
+      <div class="kinds" id="bomMaterials" role="group" aria-label="Malzeme" style="margin:0"></div>
+      <label class="wide">Yoğunluk, g/cm³<input id="bomDensity" type="text" inputmode="decimal" autocomplete="off"></label>
+    </div>
+    <div id="bomStock">
+      <div class="kinds" id="bomType" role="group" aria-label="Hammadde türü"><button type="button" data-type="block">Blok</button><button type="button" data-type="round">Mil</button></div>
+      <div class="pads" id="bomOwn"><label>X payı<input type="text" inputmode="decimal" autocomplete="off" data-kind="block" data-at="0"></label><label>Y payı<input type="text" inputmode="decimal" autocomplete="off" data-kind="block" data-at="1"></label><label>Z payı<input type="text" inputmode="decimal" autocomplete="off" data-kind="block" data-at="2"></label><label>Çap payı<input type="text" inputmode="decimal" autocomplete="off" data-kind="round" data-at="0"></label><label>Boy payı<input type="text" inputmode="decimal" autocomplete="off" data-kind="round" data-at="1"></label></div>
+      <p id="bomResult"></p>
+      <button id="bomReset" type="button">Genel paya dön</button>
+    </div>
+  </div>
+</section>
 <div id="drop" hidden></div>
 <input id="fileAdd" type="file" multiple hidden aria-label="Eklenecek STEP dosyalarını seç">
 <input id="file" type="file" multiple hidden aria-label="STEP dosyası seç">
 
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="./app.js?v=13"></script>
+<script type="module" src="./app.js?v=14"></script>
 </body>
 </html>

@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { Section } from './kesit.js?v=1';
-import { openDrawing } from './cizim.js?v=2';
-import { Weight } from './agirlik.js?v=1';
+import { openDrawing } from './cizim.js?v=3';
+import { Weight } from './agirlik.js?v=2';
+import { PartList } from './liste.js?v=1';
 import { Notes } from './notlar.js?v=1';
 import { share, safeName } from './paylas.js?v=1';
 
@@ -313,7 +314,7 @@ const shown = () => model.children.filter(o => o.isMesh && o.visible);
 function clearTree() { Object.assign(tree, { nodes: [], kids: [], meshes: [], folded: new Set(), picked: -1 }); }
 function growTree(name, nodes) { // her dosya kendi satırının altına eklenir
   const root = tree.nodes.length, first = root + 1;
-  for (const n of [{ parent: -1, name }, ...nodes.map(n => ({ name: n.name, parent: n.parent < 0 ? root : n.parent + first }))]) {
+  for (const n of [{ parent: -1, name }, ...nodes.map(n => ({ name: n.name, part: n.part, parent: n.parent < 0 ? root : n.parent + first }))]) {
     const i = tree.nodes.push(n) - 1;
     tree.kids.push([]);
     tree.meshes.push([]);
@@ -462,6 +463,30 @@ const weight = new Weight({
 $('weightBtn').onclick = () => { const picked = tree.picked; setMode('weight'); if (picked >= 0) pickPart(picked); weight.show(); };
 $('weightAll').onclick = () => { pickPart(-1); weight.show(); };
 $('weightClose').onclick = leave;
+
+/* ---------- parça listesi ---------- */
+const partList = new PartList({
+  weight,
+  parts: () => allParts().filter(drawable),
+  title: () => docs.map(d => d.name).join(', '),
+  // Çok gövdeli bir ürün tek satırdır; dosyada başka ürün yoksa gövdeler ayrı ayrı yazılır.
+  group: mesh => lone(mesh) ? mesh.userData.picks.id : mesh.userData.unit.id,
+  name(mesh) {
+    if (lone(mesh)) return partName(mesh);
+    const { name, part } = tree.nodes[mesh.userData.unit.node];
+    if (!name || part && /^Instance_/i.test(name)) return part || partName(mesh);
+    return name === part ? name : name.replace(/\.\d{1,2}$/, ''); // CATIA'nın eklediği kopya numarası: 014.1, 014.2
+  },
+});
+const loners = new WeakMap(); // dosya -> içinde tek ürün mü var
+function lone(mesh) {
+  const { move } = mesh.userData;
+  if (!loners.has(move)) loners.set(move, new Set(under(docs.find(d => d.move === move).node).filter(drawable).map(m => m.userData.unit.id)).size === 1);
+  return loners.get(move);
+}
+let listing = 0;
+function listSoon() { listing ||= setTimeout(() => { listing = 0; partList.show(); }, 250); } // sonuçlar tek tek gelir, liste seyrek yenilenir
+$('bomBtn').onclick = () => partList.open();
 
 /* ---------- not ve işaretleme ---------- */
 const notes = new Notes({
@@ -816,7 +841,7 @@ let lastId = 0, run = 0, batchStart = 0, adding = false;
 function startWorker() {
   worker?.terminate();
   engineReady = false; engineRatio = 0; usedMB = 0; working = 0;
-  worker = new Worker(new URL('./worker.js?v=11', import.meta.url), { type: 'module' });
+  worker = new Worker(new URL('./worker.js?v=12', import.meta.url), { type: 'module' });
   worker.onmessage = ({ data }) => onWorker(data);
   worker.onerror = e => onWorker({ type: 'error', code: 'motor', detail: e.message || '' });
 }
@@ -836,7 +861,7 @@ function onWorker(m) {
     return settle();
   }
   if (m.type === 'measured') return onMeasured(m);
-  if (m.type === 'volume') return weight.receive(m, mode === 'weight');
+  if (m.type === 'volume') { weight.receive(m, mode === 'weight'); return listSoon(); }
   if (m.type === 'brep') { m.brep ? copying?.resolve(m.brep) : copying?.reject(m.detail); copying = null; return; }
   if (m.type === 'done' || m.type === 'error') working = 0;
   if (m.type === 'error') console.warn(m.detail);
@@ -995,6 +1020,7 @@ function clear() {
   section.stop();
   notes.clear();
   weight.clear();
+  partList.clear();
   layout = 'home';
   setMode('');
   clearTree();
@@ -1050,7 +1076,7 @@ function addPart(p) {
       o.matrix.copy(rowMajor(m));
     }
     const node = job.node + 1 + i.node, home = exactBox(p.positions.length ? p.positions : p.edgePoints, mesh.matrix);
-    mesh.userData = { node, matrix: m, picks: p, lines, move: job.move, home, box: home.clone(), base: { rgb: i.color || p.color, vertex: own }, paint: null, alpha: 1, layer: job.id % 4 };
+    mesh.userData = { node, unit: { id: i.unit.id, node: job.node + 1 + i.unit.node }, matrix: m, picks: p, lines, move: job.move, home, box: home.clone(), base: { rgb: i.color || p.color, vertex: own }, paint: null, alpha: 1, layer: job.id % 4 };
     tree.meshes[node].push(mesh);
     model.add(mesh, lines);
     job.triangles += p.indices.length / 3;

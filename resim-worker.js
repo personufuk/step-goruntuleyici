@@ -1,6 +1,6 @@
 // Teknik resim hesabı ayrı işte yapılır: uzun sürerse açık dosyalara dokunmadan durdurulabilir.
 import { OcctKernel } from './vendor/occt/index.js';
-import { measure, project } from './resim.js?v=1';
+import { measure, project } from './resim.js?v=2';
 
 const WASM = new URL('./vendor/occt/occt-wasm.wasm', import.meta.url).href;
 

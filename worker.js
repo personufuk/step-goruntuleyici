@@ -112,23 +112,25 @@ function load(buffer, file, fresh) {
   // Ağacı gez: aynı parça kaç kez kullanılırsa kullanılsın bir kez işlenir.
   // nodes: ekrandaki parça listesi { parent, name }; instances: çizilecek parçalar.
   const instances = [], protos = new Map(), nodes = [];
-  const clean = n => !n || n.startsWith('=>') || /^(SOLID|ASSEMBLY|COMPOUND|SHELL|COMPSOLID|Open CASCADE.*)$/i.test(n) ? '' : n;
-  const walk = (label, parentMatrix, inherited, fallback, parent) => {
+  const clean = raw => { const n = raw?.replace(/\s+/g, ' ').trim(); return !n || n.startsWith('=>') || /^(SOLID|ASSEMBLY|COMPOUND|SHELL|COMPSOLID|Open CASCADE.*)$/i.test(n) ? '' : n; };
+  // unit: parça listesindeki ürün. Okuyucunun ürünü böldüğü adsız alt şekiller (=>[…]) ürünün kendisine sayılır.
+  const walk = (label, parentMatrix, inherited, fallback, parent, owner) => {
     const own = doc.getLabelInfo(label);
     const ref = own.isComponent ? doc.getReferredLabel(label) : null;
     const target = ref ?? label;
     const info = ref == null ? own : doc.getLabelInfo(target);
     const matrix = own.isComponent ? mul(parentMatrix, doc.getLocation(label)) : parentMatrix;
     const color = inherited || (own.hasColor && ref != null ? rgb(own.color) : null);
-    const node = nodes.push({ parent, name: clean(own.name) || clean(info.name) }) - 1;
+    const node = nodes.push({ parent, name: clean(own.name) || clean(info.name), part: clean(info.name) }) - 1;
+    const unit = owner && own.name?.startsWith('=>') ? owner : { id: `${file}:${target}`, node };
     const kids = doc.getChildren(target);
-    if (kids.length) { for (const k of kids) walk(k, matrix, color, info.hasColor ? rgb(info.color) : fallback, node); return; }
+    if (kids.length) { for (const k of kids) walk(k, matrix, color, info.hasColor ? rgb(info.color) : fallback, node, unit); return; }
     if (info.shapeHandle == null || !kernel.subShapeCount(info.shapeHandle, 'edge') && !kernel.subShapeCount(info.shapeHandle, 'face')) return; // boş parça
     const base = info.hasColor ? rgb(info.color) : fallback, solids = bodies(info.shapeHandle);
     solids.forEach((shape, i) => {
       const id = `${file}:${target}/${i}`;
       if (!protos.has(id)) protos.set(id, { label: target, shape, color: base });
-      instances.push({ proto: id, matrix, color, node: solids.length === 1 ? node : nodes.push({ parent: node, name: `Gövde ${i + 1}` }) - 1 });
+      instances.push({ proto: id, matrix, color, unit, node: solids.length === 1 ? node : nodes.push({ parent: node, name: `Gövde ${i + 1}` }) - 1 });
     });
   };
   for (const root of doc.getRoots()) walk(root, IDENTITY, null, null, -1);
@@ -164,7 +166,7 @@ function load(buffer, file, fresh) {
         type: 'part', file, id, ...picks, solid: solid && closed(p.shape), done, total: protos.size, color: base, colors,
         positions: mesh.positions, normals: mesh.normals, indices: mesh.indices,
         edgePoints: wire.points, edgeIndices: new Uint32Array(lines),
-        instances: users.get(id).map(({ matrix, color, node }) => ({ matrix, color, node })),
+        instances: users.get(id).map(({ matrix, color, node, unit }) => ({ matrix, color, node, unit })),
       };
       const buffers = [msg.positions, msg.normals, msg.indices, msg.edgePoints, msg.edgeIndices, colors, picks.faceRanges, picks.edgeRanges, picks.vertices, picks.vertexIds].filter(Boolean).map(a => a.buffer);
       postMessage(msg, [...new Set(buffers)].filter(b => b.byteLength));
@@ -232,6 +234,26 @@ function measure({ ask, items }) {
   } finally { kernel.releaseSince(mark); }
 }
 
+// Mil olabilecek parçalar için en büyük dış silindirler: { p, d, r }.
+function turned(shape) {
+  const found = new Map(), arr = v => Array.isArray(v) ? v : [v.x, v.y, v.z];
+  for (const f of kernel.getSubShapes(shape, 'face')) {
+    if (kernel.surfaceType(f) === 'cylinder') {
+      const s = kernel.surfaceData(f), uv = kernel.uvBounds(f);
+      if ((kernel.shapeOrientation(f) === 'reversed') !== s.isDirect) { // delik değil, dış yüzey
+        let d = arr(s.axis);
+        const p = arr(s.location), n = Math.hypot(...d), sign = d[d.findIndex(v => Math.abs(v) > 1e-6)] < 0 ? -1 : 1;
+        d = d.map(v => v / n * sign);
+        const along = p.reduce((t, v, i) => t + v * d[i], 0), foot = p.map((v, i) => v - d[i] * along);
+        const key = [...foot, ...d.map(v => v * 100), s.radius].map(v => Math.round(v * 100)).join(), h = found.get(key) || { p: foot, d, r: s.radius, sweep: 0 };
+        h.sweep += uv.uMax - uv.uMin;
+        found.set(key, h);
+      }
+    }
+    kernel.release(f);
+  }
+  return [...found.values()].filter(h => h.sweep > Math.PI * 0.95).sort((a, b) => b.r - a.r).slice(0, 4);
+}
 // Hacimler tek tek hesaplanır, araya giren ölçü istekleri beklemez. Son istenen parça öne geçer.
 let waiting = [], counting = false;
 async function volumes(ids) {
@@ -241,9 +263,10 @@ async function volumes(ids) {
   while (waiting.length) {
     const id = waiting.shift(), s = protoShapes.get(id);
     if (!s) continue; // dosya bu arada kapatıldı
-    let volume = 0, area = 0;
-    try { volume = Math.abs(kernel.getVolume(s)); area = kernel.getSurfaceArea(s); } catch (e) { console.warn('hacim', e); }
-    postMessage({ type: 'volume', id, volume, area });
+    let volume = 0, area = 0, box = null, round = [];
+    try { volume = closed(s) ? Math.abs(kernel.getVolume(s)) : 0; area = kernel.getSurfaceArea(s); } catch (e) { console.warn('hacim', e); }
+    try { const b = kernel.getBoundingBox(s, { precise: true }); box = [b.xmin, b.ymin, b.zmin, b.xmax, b.ymax, b.zmax]; round = turned(s); } catch (e) { console.warn('dış ölçü', e); }
+    postMessage({ type: 'volume', id, volume, area, box, round });
     await new Promise(next => setTimeout(next));
   }
   counting = false;

@@ -123,8 +123,8 @@ function axes(holes, to, right, up) {
 const PAPERS = { A4: [297, 210], A3: [420, 297] };
 export const SCALES = [[20, 1], [10, 1], [5, 1], [2, 1], [1, 1], [1, 2], [1, 5], [1, 10], [1, 20], [1, 50], [1, 100], [1, 200]];
 const ISO_SCALES = [[1, 2], [1, 3], [1, 4], [1, 5], [1, 10], [1, 20], [1, 50], [1, 100], [1, 200]]; // izometrik 1:2, sığmazsa daha küçük
-const width = (text, size) => [...text].reduce((n, c) => n + (FONT.glyphs[c] || FONT.glyphs['?'])[1], 0) * size / 1000;
-function clip(text, size, room) {
+export const width = (text, size) => [...text].reduce((n, c) => n + (FONT.glyphs[c] || FONT.glyphs['?'])[1], 0) * size / 1000;
+export function clip(text, size, room) {
   if (width(text, size) <= room) return text;
   while (text && width(text + '…', size) > room) text = text.slice(0, -1);
   return text + '…';
@@ -319,22 +319,27 @@ export function svg({ width: W, height: H, items }) {
 async function deflate(bytes) {
   return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer());
 }
+// page: tek sayfa ya da sayfa listesi
 export async function pdf(page) {
   const MM = 72 / 25.4, f = v => (Math.round(v * 1000) / 1000).toString(), latin = s => Uint8Array.from(s, c => c.charCodeAt(0));
-  const used = new Map(), ops = [`${f(MM)} 0 0 ${f(MM)} 0 0 cm 1 J 1 j`];
-  let state = '';
-  for (const i of page.items) {
-    if (i.clear) { ops.push(`1 g ${i.clear.map(f).join(' ')} re f 0 g`); continue; }
-    if (i.text !== undefined) {
-      const hex = [...i.text].map(c => { const g = FONT.glyphs[c] || FONT.glyphs['?']; used.set(g[0], [c, g[1]]); return g[0].toString(16).padStart(4, '0'); }).join('');
-      ops.push(`BT /F ${f(i.size)} Tf ${i.turn ? '0 1 -1 0' : '1 0 0 1'} ${f(i.x)} ${f(i.y)} Tm <${hex}> Tj ET`);
-      continue;
+  const pages = [page].flat(), used = new Map();
+  const drawn = pages.map(page => {
+    const ops = [`${f(MM)} 0 0 ${f(MM)} 0 0 cm 1 J 1 j`];
+    let state = '';
+    for (const i of page.items) {
+      if (i.clear) { ops.push(`1 g ${i.clear.map(f).join(' ')} re f 0 g`); continue; }
+      if (i.text !== undefined) {
+        const hex = [...i.text].map(c => { const g = FONT.glyphs[c] || FONT.glyphs['?']; used.set(g[0], [c, g[1]]); return g[0].toString(16).padStart(4, '0'); }).join('');
+        ops.push(`BT /F ${f(i.size)} Tf ${i.turn ? '0 1 -1 0' : '1 0 0 1'} ${f(i.x)} ${f(i.y)} Tm <${hex}> Tj ET`);
+        continue;
+      }
+      if (i.fill) { ops.push(i.fill.map(([x, y], n) => `${f(x)} ${f(y)} ${n ? 'l' : 'm'}`).join(' ') + ' f'); continue; }
+      const s = `${f(i.w)} w [${(i.dash || []).map(f).join(' ')}] 0 d ${i.dash ? 0 : 1} J`;
+      if (s !== state) ops.push(state = s);
+      ops.push(i.pts.map(([x, y], n) => `${f(x)} ${f(y)} ${n ? 'l' : 'm'}`).join(' ') + ' S');
     }
-    if (i.fill) { ops.push(i.fill.map(([x, y], n) => `${f(x)} ${f(y)} ${n ? 'l' : 'm'}`).join(' ') + ' f'); continue; }
-    const s = `${f(i.w)} w [${(i.dash || []).map(f).join(' ')}] 0 d ${i.dash ? 0 : 1} J`;
-    if (s !== state) ops.push(state = s);
-    ops.push(i.pts.map(([x, y], n) => `${f(x)} ${f(y)} ${n ? 'l' : 'm'}`).join(' ') + ' S');
-  }
+    return latin(ops.join('\n'));
+  });
   const utf16 = s => '<FEFF' + [...s].flatMap(c => c.length > 1 ? [c.charCodeAt(0), c.charCodeAt(1)] : [c.charCodeAt(0)]).map(n => n.toString(16).padStart(4, '0')).join('') + '>';
   const glyphs = [...used].sort((a, b) => a[0] - b[0]), hex4 = n => n.toString(16).padStart(4, '0');
   const chunks = []; // ToUnicode: metin seçilip aranabilsin
@@ -344,21 +349,23 @@ export async function pdf(page) {
   const stream = async (bytes, extra = '') => { const z = await deflate(bytes); return [`<< /Length ${z.length} /Filter /FlateDecode ${extra}>>\nstream\n`, z, '\nendstream']; };
   const objects = [
     ['<< /Type /Catalog /Pages 2 0 R >>'],
-    ['<< /Type /Pages /Kids [3 0 R] /Count 1 >>'],
-    [`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${f(page.width * MM)} ${f(page.height * MM)}] /Contents 4 0 R /Resources << /Font << /F 5 0 R >> >> >>`],
-    await stream(latin(ops.join('\n'))),
-    ['<< /Type /Font /Subtype /Type0 /BaseFont /AAAAAA+StepResim /Encoding /Identity-H /DescendantFonts [6 0 R] /ToUnicode 9 0 R >>'],
-    [`<< /Type /Font /Subtype /CIDFontType2 /BaseFont /AAAAAA+StepResim /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor 7 0 R /CIDToGIDMap /Identity /DW 500 /W [${glyphs.map(([id, [, w]]) => `${id} [${w}]`).join(' ')}] >>`],
-    [`<< /Type /FontDescriptor /FontName /AAAAAA+StepResim /Flags 4 /FontBBox [${FONT.box.join(' ')}] /ItalicAngle 0 /Ascent ${FONT.ascent} /Descent ${FONT.descent} /CapHeight 729 /StemV 80 /FontFile2 8 0 R >>`],
+    [`<< /Type /Pages /Kids [${pages.map((_, i) => `${9 + i * 2} 0 R`).join(' ')}] /Count ${pages.length} >>`],
+    ['<< /Type /Font /Subtype /Type0 /BaseFont /AAAAAA+StepResim /Encoding /Identity-H /DescendantFonts [4 0 R] /ToUnicode 7 0 R >>'],
+    [`<< /Type /Font /Subtype /CIDFontType2 /BaseFont /AAAAAA+StepResim /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor 5 0 R /CIDToGIDMap /Identity /DW 500 /W [${glyphs.map(([id, [, w]]) => `${id} [${w}]`).join(' ')}] >>`],
+    [`<< /Type /FontDescriptor /FontName /AAAAAA+StepResim /Flags 4 /FontBBox [${FONT.box.join(' ')}] /ItalicAngle 0 /Ascent ${FONT.ascent} /Descent ${FONT.descent} /CapHeight 729 /StemV 80 /FontFile2 6 0 R >>`],
     await stream(font, `/Length1 ${font.length} `),
     await stream(latin(cmap)),
-    [`<< /Title ${utf16(page.title)} /Producer (STEP goruntuleyici) >>`],
+    [`<< /Title ${utf16(pages[0].title)} /Producer (STEP goruntuleyici) >>`],
   ];
+  for (const [i, p] of pages.entries()) objects.push( // 9'dan başlar: sayfa ve içeriği
+    [`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${f(p.width * MM)} ${f(p.height * MM)}] /Contents ${10 + i * 2} 0 R /Resources << /Font << /F 3 0 R >> >> >>`],
+    await stream(drawn[i]),
+  );
   const out = [latin('%PDF-1.5\n%\xe2\xe3\xcf\xd3\n')], at = [];
   let length = out[0].length;
   const push = p => { const b = typeof p === 'string' ? latin(p) : p; out.push(b); length += b.length; };
   objects.forEach((o, i) => { at.push(length); push(`${i + 1} 0 obj\n`); o.forEach(push); push('\nendobj\n'); });
   const start = length;
-  push(`xref\n0 ${at.length + 1}\n0000000000 65535 f \n${at.map(a => `${String(a).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size ${at.length + 1} /Root 1 0 R /Info ${at.length} 0 R >>\nstartxref\n${start}\n%%EOF`);
+  push(`xref\n0 ${at.length + 1}\n0000000000 65535 f \n${at.map(a => `${String(a).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size ${at.length + 1} /Root 1 0 R /Info 8 0 R >>\nstartxref\n${start}\n%%EOF`);
   return new Blob(out, { type: 'application/pdf' });
 }
