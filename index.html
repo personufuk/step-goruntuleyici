@@ -31,10 +31,18 @@ button:focus-visible,#view:focus-visible{outline:3px solid var(--accent);outline
 #tools button[aria-pressed=true],#tools button[aria-expanded=true]{color:var(--accent)}
 #tools button:disabled{opacity:.35}
 #start{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;text-align:center;gap:20px;overflow:auto;padding:calc(20px + env(safe-area-inset-top,0px)) 20px calc(8px + env(safe-area-inset-bottom,0px));background:var(--bg)}
-#start>div{margin:auto;display:grid;justify-items:center;gap:14px}
+#start>div:not(.lang){margin:auto;display:grid;justify-items:center;gap:14px}
 #start footer p{max-width:48ch;font-size:12px;line-height:1.45;text-wrap:balance}
 #start footer p+p{margin-top:4px}
 #start footer button{font-size:13px;text-decoration:underline;text-underline-offset:3px;padding:0 12px}
+.lang{display:inline-flex;border:1px solid var(--line);border-radius:12px;background:var(--bar);padding:3px}
+.lang button{min-width:44px;min-height:38px;padding:0 10px;border-radius:9px;font-size:14px;font-weight:600;color:var(--soft)}
+.lang button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+@media (max-width:360px),(max-height:380px){#start{padding-top:calc(68px + env(safe-area-inset-top,0px))}}
+#showAll{white-space:nowrap}
+#start .lang{position:absolute;z-index:1;top:calc(12px + env(safe-area-inset-top,0px));right:calc(16px + env(safe-area-inset-right,0px))}
+#info .row{display:flex;align-items:center;justify-content:space-between;padding-bottom:10px;margin-bottom:10px;border-bottom:1px solid var(--line)}
+:root[lang=tr] #legal article[lang=en],:root[lang=en] #legal article[lang=tr]{display:none}
 #legal{position:absolute;inset:0;z-index:3;overflow:auto;background:var(--bg);padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
 #legal header{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 16px;background:var(--bg);border-bottom:1px solid var(--line)}
 #legal header button{color:var(--accent);font-weight:600;padding:0 8px;margin-right:-8px}
@@ -221,6 +229,7 @@ button:disabled{opacity:.35}
 <div id="name" hidden><b id="fname"></b><span id="fsub"></span></div>
 
 <main id="start">
+  <div class="lang" role="group" aria-label="Dil"><button type="button" data-lang="tr" lang="tr" title="Türkçe">TR</button><button type="button" data-lang="en" lang="en" title="English">EN</button></div>
   <div>
   <svg viewBox="0 0 230 190" aria-hidden="true">
     <path d="M115 8 205 58 115 108 25 58Z" fill="#f08a4b"/><path d="M25 58 115 108V182L25 132Z" fill="#c2410c"/><path d="M205 58 115 108V182L205 132Z" fill="#8f2f08"/>
@@ -239,13 +248,13 @@ button:disabled{opacity:.35}
 </main>
 <section id="legal" role="dialog" aria-label="Yasal bilgiler ve lisanslar" hidden>
   <header><b>Yasal bilgiler ve lisanslar</b><button id="legalClose" type="button">Kapat</button></header>
-  <article>
+  <article lang="tr">
     <h2>1. Hak sahipliği</h2>
     <p>STEP görüntüleyici adlı bu yazılımın yapımı ve geliştirilmesi personufuk’a aittir. Yazılımın özgün kaynak kodu, ekran tasarımı, metinleri ve görselleri üzerindeki, 5846 sayılı Fikir ve Sanat Eserleri Kanunu ile ilgili mevzuattan doğan haklar saklıdır.</p>
     <h2>2. İzin gerektiren kullanımlar</h2>
     <p>Hak sahibinin önceden verilmiş yazılı izni olmadan yazılımın tamamı ya da bir bölümü çoğaltılamaz, değiştirilemez, işlenemez, yayılamaz, kiralanamaz, satılamaz ve başka bir adreste ya da uygulamada umuma sunulamaz. İzinsiz kullanım hâlinde kanundan doğan hukuki ve cezai yollara başvurma hakkı saklıdır.</p>
     <h2>3. Serbest kullanım</h2>
-    <p>Yazılımı resmî adresinden açmak ve olağan amacıyla kullanmak serbesttir. Açtığınız dosyalar ile bunlardan ürettiğiniz ölçü, resim ve PDF’ler üzerinde hak ileri sürülmez.</p>
+    <p>Yazılımı resmî adresinden açmak ve olağan amacıyla kullanmak serbesttir. Açtığınız dosyalar ile bunlardan ürettiğiniz ölçü, resim, PDF ve Excel dosyaları üzerinde hak ileri sürülmez.</p>
     <p>Kanunun, sözleşmeyle kaldırılamayan kullanıcı haklarına ilişkin hükümleri (özellikle 38. madde) saklıdır.</p>
     <h2>4. Açık kaynak bileşenler</h2>
     <p>Aşağıdaki bileşenler personufuk’a ait değildir. Hakları kendi sahiplerine aittir ve yalnız kendi lisanslarına tabidir. 1. ve 2. bölümler bu bileşenleri kapsamaz.</p>
@@ -259,6 +268,28 @@ button:disabled{opacity:.35}
     <p>LGPL 2.1 uyarınca, Open CASCADE Technology’nin değiştirilmiş bir sürümünü kullanabilmek için yazılımı kendi kullanımınız amacıyla değiştirebilir ve bu değişikliklerin hatalarını ayıklamak için tersine mühendislik yapabilirsiniz. 2. bölüm bu hakları sınırlamaz.</p>
     <h2>5. İzin ve iletişim</h2>
     <p>İzin talepleri için: <a href="https://github.com/personufuk" target="_blank" rel="noopener">github.com/personufuk</a></p>
+  </article>
+  <article lang="en">
+    <h2>1. Ownership</h2>
+    <p>This software, STEP viewer, was created and developed by personufuk. All rights in its original source code, screen design, texts and graphics arising from Law No. 5846 on Intellectual and Artistic Works of the Republic of Türkiye and related legislation are reserved.</p>
+    <h2>2. Uses that require permission</h2>
+    <p>Without the prior written permission of the rights holder, the software may not, in whole or in part, be reproduced, modified, adapted, distributed, rented, sold, or made available to the public at another address or in another application. The right to pursue civil and criminal remedies provided by law against unauthorized use is reserved.</p>
+    <h2>3. Permitted use</h2>
+    <p>You may open the software at its official address and use it for its ordinary purpose. No rights are claimed in the files you open or in the measurements, images, PDF and Excel files you produce from them.</p>
+    <p>Statutory user rights that cannot be excluded by contract, in particular under Article 38 of the Law, remain unaffected.</p>
+    <h2>4. Open source components</h2>
+    <p>The components below do not belong to personufuk. They belong to their respective owners and are governed solely by their own licenses. Sections 1 and 2 do not apply to them.</p>
+    <ul>
+      <li><b>Open CASCADE Technology</b>, © Open Cascade. The STEP reader uses this library. License: <a href="./vendor/occt/LICENSE_LGPL_21.txt" target="_blank" rel="noopener">LGPL 2.1</a> and <a href="./vendor/occt/OCCT_LGPL_EXCEPTION.txt" target="_blank" rel="noopener">Open CASCADE exception</a>. <a href="./vendor/occt/SOURCE.txt" target="_blank" rel="noopener">Source and build information</a></li>
+      <li><b>occt-wasm</b>, © 2026 Andy Aragon. License: <a href="./vendor/occt/LICENSE-MIT.txt" target="_blank" rel="noopener">MIT</a></li>
+      <li><b>RapidJSON</b>, © 2015 THL A29 Limited, a Tencent company, and Milo Yip. License: <a href="./vendor/occt/LICENSE_RAPIDJSON.txt" target="_blank" rel="noopener">MIT</a></li>
+      <li><b>three.js</b>, © 2010-2025 three.js authors. License: <a href="./vendor/three-LICENSE.txt" target="_blank" rel="noopener">MIT</a></li>
+      <li><b>Liberation Sans</b> (PDF font), © 2010 Google Corporation, © 2012 Red Hat, Inc. License: <a href="./vendor/liberation-OFL.txt" target="_blank" rel="noopener">SIL OFL 1.1</a></li>
+    </ul>
+    <p>As required by LGPL 2.1, you may modify the software for your own use in order to use it with a modified version of Open CASCADE Technology, and you may reverse engineer it to debug such modifications. Section 2 does not limit these rights.</p>
+    <h2>5. Permission and contact</h2>
+    <p>For permission requests: <a href="https://github.com/personufuk" target="_blank" rel="noopener">github.com/personufuk</a></p>
+    <p>This is a translation. If the two texts differ, the Turkish text prevails.</p>
   </article>
 </section>
 
@@ -345,7 +376,7 @@ button:disabled{opacity:.35}
 </section>
 <button id="cutNote" class="note" type="button" hidden>Kesit açık · <b>Ayarla</b></button>
 <section id="views" class="sheet" aria-label="Görünüşler" hidden><button id="cut" class="act" type="button">Kesit al</button><button id="drawing" class="act" type="button">Teknik resim</button><button id="notes" class="act" type="button">Not ekle</button><button id="edges" class="act" type="button" aria-pressed="true">Kenar çizgilerini gizle</button></section>
-<section id="info" class="sheet" aria-label="Model bilgisi" hidden><dl id="facts"></dl><button id="weightBtn" type="button">Ağırlık hesapla</button></section>
+<section id="info" class="sheet" aria-label="Model bilgisi" hidden><div class="row"><b>Dil</b><div class="lang" role="group" aria-label="Dil"><button type="button" data-lang="tr" lang="tr" title="Türkçe">TR</button><button type="button" data-lang="en" lang="en" title="English">EN</button></div></div><dl id="facts"></dl><button id="weightBtn" type="button">Ağırlık hesapla</button></section>
 
 <nav id="tools" aria-label="Araçlar" hidden>
   <button id="open" type="button" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M3 19V5h6l2 3h10v11Z"/></svg>Aç</button>
@@ -406,6 +437,6 @@ button:disabled{opacity:.35}
 <input id="file" type="file" multiple hidden aria-label="STEP dosyası seç">
 
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="./app.js?v=16"></script>
+<script type="module" src="./app.js?v=17"></script>
 </body>
 </html>

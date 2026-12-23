@@ -12,6 +12,7 @@ Dosya cihazda işlenir, hiçbir sunucuya yüklenmez.
 - `worker.js`: STEP okuma, arka planda çalışır
 - `olcu.js`: ölçü hesapları (mesafe, çap, yarıçap, açı), kesin geometriden
 - `kesit.js`: kesit görünüşü (düzlemle kesme, taralı dolgu)
+- `dil.js`: bütün yazılar, Türkçe ve İngilizce (açılış ekranındaki ve Bilgi'deki TR | EN düğmesi)
 - `sw.js`: internetsiz kullanım
 - `vendor/`: değiştirilmeden kullanılan kütüphaneler
 
@@ -28,4 +29,4 @@ Yerelde denemek için: `python3 -m http.server`
 
 © 2026 personufuk. Tüm hakları saklıdır. Yazılı izin olmadan kopyalanamaz, değiştirilemez ve dağıtılamaz. Ayrıntılar ve İngilizcesi: [LICENSE](LICENSE). Yukarıdaki kütüphaneler bunun dışındadır ve kendi lisanslarına tabidir.
 
-Not: `app.js`, `worker.js`, `olcu.js` ya da `kesit.js` değişince `?v=` numaralarını (`index.html`, `app.js`, `worker.js` ve `sw.js` listesinde) ve `sw.js` içindeki `CACHE` numarasını artır; yoksa telefon eski ve yeni dosyaları karıştırabilir.
+Not: bir `.js` dosyası değişince `?v=` numaralarını (`index.html`, onu kullanan dosyalar ve `sw.js` listesinde) ve `sw.js` içindeki `CACHE` numarasını artır; yoksa telefon eski ve yeni dosyaları karıştırabilir.
