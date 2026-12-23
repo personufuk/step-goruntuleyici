@@ -112,9 +112,15 @@ const EN = {
   'Hammadde ölçüleri minimumdur. Piyasada bu ölçü yoksa bir üst ölçü kullanılır. Hammadde ağırlığı minimum ölçüye göredir.': 'Stock sizes are minimums. If a size is not available, use the next larger one. Stock weight is based on the minimum size.',
   'Toplam ağırlık, ağırlığı bilinen {bilinen} çeşit parçayı kapsar (listede {toplam} çeşit var).': 'Total weight covers {bilinen} of {toplam} unique parts. The rest have no known weight.',
   'Otomatik hesaptır. Sipariş ve üretimden önce kontrol et.': 'Calculated automatically. Check before ordering and production.', 'yalnızca malzemesi girilen parçalar': 'only parts with a material',
+  'Yoğunluk\n(g/cm³)': 'Density\n(g/cm³)', 'Tür': 'Type', 'Dış ölçü (mm)\nX ya da Ø': 'Overall (mm)\nX or Ø', 'Dış ölçü (mm)\nY ya da boy': 'Overall (mm)\nY or length', 'Dış ölçü (mm)\nZ': 'Overall (mm)\nZ',
+  'Pay (mm)\nX ya da Ø': 'Allow. (mm)\nX or Ø', 'Pay (mm)\nY ya da boy': 'Allow. (mm)\nY or length', 'Pay (mm)\nZ': 'Allow. (mm)\nZ', 'Hammadde (mm)\nX ya da Ø': 'Stock (mm)\nX or Ø', 'Hammadde (mm)\nY ya da boy': 'Stock (mm)\nY or length', 'Hammadde (mm)\nZ': 'Stock (mm)\nZ',
+  'Hammadde\nhacmi (cm³)': 'Stock\nvolume (cm³)', 'Hammadde\nalanı (cm²)': 'Stock\narea (cm²)', 'Toplam\nhammadde (kg)': 'Total\nstock (kg)',
+  'Mavi değerleri değiştirebilirsin, ağırlıklar ve toplamlar kendiliğinden yeniden hesaplanır.': 'You can change the values in blue. Weights and totals recalculate automatically.',
+  'Hammadde ölçüsü, dış ölçü ile payın toplamıdır. Üstüne doğrudan başka bir ölçü de yazabilirsin.': 'Stock size is overall size plus allowance. You can also type another size over it.',
+  'Parçanın hacmi ve yüzey alanı modelden alınır, dış ölçü değişince yeniden hesaplanmaz.': 'Part volume and surface area come from the model and do not recalculate when the overall size changes.',
   '{ad} (No {no})': '{ad} (No. {no})', 'Kapalı gövde olmayan parçalar, hacim ve ağırlıkları hesaplanamaz: {adlar}.': 'Parts that are not closed solids, volume and weight cannot be calculated: {adlar}.',
   '* Eğik modellenmiş parçalar, dış ölçüleri gerçek ölçüden büyük olabilir: {adlar}.': '* Parts modeled at an angle, overall size may be larger than the actual part: {adlar}.',
-  'Toplam hammadde (kg)': 'Total stock (kg)', 'Toplam': 'Total', 'Toplam hammadde {kg} kg': 'Total stock {kg} kg', 'Sayfa {i} / {n}': 'Page {i} / {n}', 'parca-listesi#dosya': 'parts-list',
+  'Toplam': 'Total', 'Toplam hammadde {kg} kg': 'Total stock {kg} kg', 'Sayfa {i} / {n}': 'Page {i} / {n}', 'parca-listesi#dosya': 'parts-list',
 };
 
 function first() {

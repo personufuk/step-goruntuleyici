@@ -19,17 +19,17 @@ function zip(files) {
 const safe = s => String(s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, '').replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 export const column = n => (n > 25 ? String.fromCharCode(64 + Math.floor(n / 26)) : '') + String.fromCharCode(65 + n % 26);
 
-// Hücre görünüşleri; sıra, styles.xml içindeki sıradır.
-export const STYLE = { plain: 0, title: 1, head: 2, text: 3, whole: 4, two: 5, three: 6, sumText: 7, sumWhole: 8, sumThree: 9 };
+// Hücre görünüşleri; sıra, styles.xml içindeki sıradır. Sonu In olanlar mavidir: elle değiştirilecek değerler.
+export const STYLE = { plain: 0, title: 1, head: 2, text: 3, whole: 4, two: 5, three: 6, sumText: 7, sumWhole: 8, sumThree: 9, any: 10, anyIn: 11, wholeIn: 12, starIn: 13 };
 const styles = () => {
   const xf = (font, fill, border, format, align) => `<xf numFmtId="${format}" fontId="${font}" fillId="${fill}" borderId="${border}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center" ${align}/></xf>`;
   const side = s => `<${s} style="thin"><color rgb="FFB4B8BC"/></${s}>`, wrap = 'wrapText="1"', left = 'horizontal="left" indent="1" ', right = 'horizontal="right" indent="1"';
-  return `<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.000"/></numFmts>
-<fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="16"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>
+  return `<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="2"><numFmt numFmtId="164" formatCode="#,##0.000"/><numFmt numFmtId="165" formatCode="General&quot; *&quot;"/></numFmts>
+<fonts count="4"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="16"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><sz val="11"/><color rgb="FF0B57D0"/><name val="Calibri"/></font></fonts>
 <fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE9EBEC"/></patternFill></fill></fills>
 <borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border>${['left', 'right', 'top', 'bottom'].map(side).join('')}<diagonal/></border></borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="10">${[xf(0, 0, 0, 0, ''), xf(1, 0, 0, 0, ''), xf(2, 2, 1, 0, 'horizontal="center" ' + wrap), xf(0, 0, 1, 0, left + wrap), xf(0, 0, 1, 1, right), xf(0, 0, 1, 4, right), xf(0, 0, 1, 164, right), xf(2, 2, 1, 0, left), xf(2, 2, 1, 1, right), xf(2, 2, 1, 164, right)].join('')}</cellXfs></styleSheet>`;
+<cellXfs count="14">${[xf(0, 0, 0, 0, ''), xf(1, 0, 0, 0, ''), xf(2, 2, 1, 0, 'horizontal="center" ' + wrap), xf(0, 0, 1, 0, left + wrap), xf(0, 0, 1, 1, right), xf(0, 0, 1, 4, right), xf(0, 0, 1, 164, right), xf(2, 2, 1, 0, left), xf(2, 2, 1, 1, right), xf(2, 2, 1, 164, right), xf(0, 0, 1, 0, right), xf(3, 0, 1, 0, right), xf(3, 0, 1, 1, right), xf(3, 0, 1, 165, right)].join('')}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
 };
 
 // rows: satır listesi; hücre { v, f?, s } ya da null. v sayıysa Excel'de de sayıdır, f: formül (v hesaplanmış değeridir).
@@ -39,6 +39,7 @@ export function xlsx({ name, widths, rows, head, last }) {
     if (!c) return '';
     const at = `r="${column(x)}${y}" s="${c.s}"`;
     if (typeof c.v === 'number') return `<c ${at}>${c.f ? `<f>${safe(c.f)}</f>` : ''}<v>${c.v}</v></c>`;
+    if (c.f) return `<c ${at} t="str"><f>${safe(c.f)}</f><v></v></c>`;
     return c.v ? `<c ${at} t="inlineStr"><is><t xml:space="preserve">${safe(c.v)}</t></is></c>` : `<c ${at}/>`;
   };
   const end = column(widths.length - 1), sheet = `'${name}'`, xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n', main = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main', rel = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships', pack = 'http://schemas.openxmlformats.org/package/2006', type = 'application/vnd.openxmlformats-officedocument.spreadsheetml';

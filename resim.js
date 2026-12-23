@@ -283,7 +283,7 @@ export function layout(views, info, { paper = 'A4', scale = null, show = ALL, di
     text(t(title), bx + x + 1.5, by + y + h - 3.2, 2.1);
     text(clip(value, size, w - 3), bx + x + 1.5, by + y + 2, size);
   };
-    cell(0, 19, 110, 12, 'Parça adı', info.name, 5);
+  cell(0, 19, 110, 12, 'Parça adı', info.name, 5);
   cell(110, 19, 30, 12, 'Ölçek', plan.scale, 5);
   cell(140, 19, 30, 12, 'Kâğıt', paper, 5);
   cell(0, 10, 110, 9, 'Dosya', info.file);

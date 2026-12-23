@@ -3,7 +3,7 @@ import { share, safeName } from './paylas.js?v=1';
 import { materialButtons } from './agirlik.js?v=3';
 import { pdf, width, clip } from './resim.js?v=3';
 import { t, today, LOCALE } from './dil.js?v=1';
-import { xlsx, STYLE } from './excel.js?v=1';
+import { xlsx, STYLE, column } from './excel.js?v=1';
 
 const $ = id => document.getElementById(id);
 const fmt = (n, d = 2) => n.toLocaleString(LOCALE, { maximumFractionDigits: d });
@@ -212,14 +212,14 @@ function wrap(text, size, room) { // en çok iki satır
   if (gap > cut / 2) cut = gap;
   return [text.slice(0, cut).trimEnd(), clip(text.slice(cut).trimStart(), size, room)];
 }
-// PDF ve Excel'in ortak sütunları: [başlık, PDF genişliği, yazı, sağa dayalı, sayı, Excel biçimi, Excel genişliği]
+// PDF sütunları: [başlık, genişlik, yazı, sağa dayalı]
 function columns(raw) {
   return [
-    ['No', 9, (r, i) => String(i + 1), 1, (r, i) => i + 1, 'whole', 6], ['Parça adı', 0, r => r.name, 0, null, 'text', 38], ['Adet', 11, r => String(r.count), 1, r => r.count, 'whole', 8], ['Malzeme', 23, r => materialName(r.material), 0, null, 'text', 14],
-    ['Dış ölçü (mm)\nX × Y × Z ya da Ø × boy', 42, r => dims(r) + (r.tilted ? ' *' : ''), 0, null, 'text', 26],
-    ['Ağırlık\n(kg / adet)', 19, r => r.grams === null ? '' : kg(r.grams), 1, r => r.grams === null ? null : r.grams / 1000, 'three', 12], ['Toplam\nağırlık (kg)', 20, r => r.grams === null ? '' : kg(r.grams * r.count), 1, r => r.grams === null ? null : r.grams * r.count / 1000, 'three', 13],
-    ['Yüzey alanı\n(cm² / adet)', 21, r => fixed(r.area / 100, 2), 1, r => r.area / 100, 'two', 13], ['Hacim\n(cm³ / adet)', 21, r => r.volume === null ? '' : fixed(r.volume / 1000, 2), 1, r => r.volume === null ? null : r.volume / 1000, 'two', 13],
-    ...(raw ? [['Min. hammadde\nölçüsü (mm)', 40, r => stock(r), 0, null, 'text', 26], ['Hammadde\n(kg / adet)', 20, r => r.stockGrams === null ? '' : kg(r.stockGrams), 1, r => r.stockGrams === null ? null : r.stockGrams / 1000, 'three', 13]] : []),
+    ['No', 9, (r, i) => String(i + 1), 1], ['Parça adı', 0, r => r.name], ['Adet', 11, r => String(r.count), 1], ['Malzeme', 23, r => materialName(r.material)],
+    ['Dış ölçü (mm)\nX × Y × Z ya da Ø × boy', 42, r => dims(r) + (r.tilted ? ' *' : '')],
+    ['Ağırlık\n(kg / adet)', 19, r => r.grams === null ? '' : kg(r.grams), 1], ['Toplam\nağırlık (kg)', 20, r => r.grams === null ? '' : kg(r.grams * r.count), 1],
+    ['Yüzey alanı\n(cm² / adet)', 21, r => fixed(r.area / 100, 2), 1], ['Hacim\n(cm³ / adet)', 21, r => r.volume === null ? '' : fixed(r.volume / 1000, 2), 1],
+    ...(raw ? [['Min. hammadde\nölçüsü (mm)', 40, r => stock(r)], ['Hammadde\n(kg / adet)', 20, r => r.stockGrams === null ? '' : kg(r.stockGrams), 1]] : []),
   ];
 }
 function remarks(rows, total, raw) {
@@ -245,22 +245,46 @@ function fold(text, fits) {
 }
 
 /* ---------- Excel ---------- */
+// Ölçüler ayrı hücrelerde, ağırlıklar ve hammadde formüldür: bir ölçü ya da yoğunluk değişince gerisi kendiliğinden değişir.
 export function book(rows, total, { title, date, raw, only }) {
-  const cols = columns(raw), HEAD = 5, last = HEAD + rows.length, round = v => +v.toFixed(6), S = STYLE;
-  const line = cells => cols.map((_, n) => cells[n] || { v: '', s: S.sumText });
-  const body = rows.map((r, i) => cols.map(([, , text, , value, style], n) => {
-    const v = value ? value(r, i) : text(r, i);
-    if (v === null) return { v: '', s: S[style] };
-    return { v: value ? round(v) : v, s: S[style], f: n === 6 && `C${HEAD + 1 + i}*F${HEAD + 1 + i}` }; // toplam = adet × ağırlık
-  }));
-  const range = c => `${c}${HEAD + 1}:${c}${last}`;
-  const sums = { 1: { v: t('Toplam'), s: S.sumText }, 2: { v: total.count, f: `SUM(${range('C')})`, s: S.sumWhole } };
-  if (total.weighed) sums[6] = { v: round(total.grams / 1000), f: `SUM(${range('G')})`, s: S.sumThree };
-  if (raw && total.stocked) Object.assign(sums, { 9: { v: t('Toplam hammadde (kg)'), s: S.sumText }, 10: { v: round(total.stock / 1000), f: `SUMPRODUCT(${range('C')},${range('K')})`, s: S.sumThree } });
-  const plain = v => [{ v, s: S.plain }], room = cols.reduce((n, c) => n + c[6], 0) * 0.95; // sütun genişliği yaklaşık harf sayısıdır
+  const HEAD = 5, last = HEAD + rows.length, S = STYLE, r3 = v => +v.toFixed(3), round = v => typeof v === 'number' ? +v.toFixed(6) : v;
+  const cols = [], at = {}; // cols: { head, width, cell(satır, sıra, Excel satır no) }; at: ad -> sütun harfi
+  const add = (key, head, width, cell) => { at[key] = column(cols.length); cols.push({ head, width, cell }); };
+  // Formülün sonucu da dosyaya yazılır: hesap yapmayan önizleyiciler boş göstermesin.
+  const known = rows.map(() => ({})), put = (key, s, value, formula) => (r, i, y) => { const v = known[i][key] = round(value(r, known[i])); return { v, s, f: formula?.(r, k => `${at[k]}${y}`) }; };
+  const full = (...v) => v.every(x => x !== ''), product = (a, b, by) => (r, k) => full(k[a], k[b]) ? k[a] * k[b] / by : '', times = (a, b, by) => (r, c) => `IF(OR(${c(a)}="",${c(b)}=""),"",${c(a)}*${c(b)}${by > 1 ? '/' + by : ''})`;
+  const sides = r => r.type === 'round' ? r.bar : r.size;
+  add('no', 'No', 6, (r, i) => ({ v: i + 1, s: S.whole }));
+  add('name', 'Parça adı', 38, r => ({ v: r.name, s: S.text }));
+  add('count', 'Adet', 8, put('count', S.wholeIn, r => r.count));
+  add('material', 'Malzeme', 14, r => ({ v: materialName(r.material), s: S.text }));
+  add('density', 'Yoğunluk\n(g/cm³)', 11, put('density', S.anyIn, r => r.material?.density ?? ''));
+  add('type', 'Tür', 9, r => ({ v: t(r.type === 'round' ? 'Mil' : 'Blok'), s: S.text }));
+  ['Dış ölçü (mm)\nX ya da Ø', 'Dış ölçü (mm)\nY ya da boy', 'Dış ölçü (mm)\nZ'].forEach((head, n) => add('size' + n, head, 13, put('size' + n, S.anyIn, r => n in sides(r) ? r3(sides(r)[n]) : '')));
+  add('volume', 'Hacim\n(cm³ / adet)', 13, put('volume', S.two, r => r.volume === null ? '' : r.volume / 1000));
+  add('area', 'Yüzey alanı\n(cm² / adet)', 13, put('area', S.two, r => r.area / 100));
+  const mixed = r => r.material?.mixed && r.grams !== null; // gövdeleri ayrı malzemeden: tek yoğunluk yoktur, ağırlık sayı olarak yazılır
+  add('weight', 'Ağırlık\n(kg / adet)', 12, (r, i, y) => mixed(r) ? put('weight', S.three, r => r.grams / 1000)(r, i, y) : put('weight', S.three, product('volume', 'density', 1000), times('volume', 'density', 1000))(r, i, y));
+  add('weights', 'Toplam\nağırlık (kg)', 13, put('weights', S.three, product('count', 'weight', 1), times('count', 'weight', 1)));
+  if (raw) {
+    ['Pay (mm)\nX ya da Ø', 'Pay (mm)\nY ya da boy', 'Pay (mm)\nZ'].forEach((head, n) => add('pad' + n, head, 11, put('pad' + n, S.anyIn, r => n in sides(r) ? r.pads[n] : '')));
+    ['Hammadde (mm)\nX ya da Ø', 'Hammadde (mm)\nY ya da boy', 'Hammadde (mm)\nZ'].forEach((head, n) => add('raw' + n, head, 15, (r, i, y) => n in sides(r) ? put('raw' + n, S.any, (r, k) => k['size' + n] + k['pad' + n], (r, c) => `${c('size' + n)}+${c('pad' + n)}`)(r, i, y) : { v: '', s: S.any }));
+    const bar = r => r.type === 'round', [a, b, c] = ['raw0', 'raw1', 'raw2'];
+    add('rawVolume', 'Hammadde\nhacmi (cm³)', 13, put('rawVolume', S.two, (r, k) => (bar(r) ? Math.PI / 4 * k[a] ** 2 * k[b] : k[a] * k[b] * k[c]) / 1000, (r, x) => bar(r) ? `PI()/4*${x(a)}^2*${x(b)}/1000` : `${x(a)}*${x(b)}*${x(c)}/1000`));
+    add('rawArea', 'Hammadde\nalanı (cm²)', 13, put('rawArea', S.two, (r, k) => (bar(r) ? Math.PI / 2 * k[a] ** 2 + Math.PI * k[a] * k[b] : 2 * (k[a] * k[b] + k[a] * k[c] + k[b] * k[c])) / 100, (r, x) => bar(r) ? `(PI()/2*${x(a)}^2+PI()*${x(a)}*${x(b)})/100` : `2*(${x(a)}*${x(b)}+${x(a)}*${x(c)}+${x(b)}*${x(c)})/100`));
+    add('rawWeight', 'Hammadde\n(kg / adet)', 13, put('rawWeight', S.three, product('rawVolume', 'density', 1000), times('rawVolume', 'density', 1000)));
+    add('rawWeights', 'Toplam\nhammadde (kg)', 14, put('rawWeights', S.three, product('count', 'rawWeight', 1), times('count', 'rawWeight', 1)));
+  }
+  const body = rows.map((r, i) => cols.map(c => c.cell(r, i, HEAD + 1 + i)));
+  rows.forEach((r, i) => { if (r.tilted) body[i][cols.findIndex((_, n) => column(n) === at.size2)].s = S.starIn; });
+  const sum = (key, s) => ({ v: round(known.reduce((n, k) => n + (k[key] || 0), 0)), f: `SUM(${at[key]}${HEAD + 1}:${at[key]}${last})`, s });
+  const sums = { name: { v: t('Toplam'), s: S.sumText }, count: sum('count', S.sumWhole), weights: sum('weights', S.sumThree), ...(raw && { rawWeights: sum('rawWeights', S.sumThree) }) };
+  const byColumn = Object.fromEntries(Object.entries(sums).map(([k, v]) => [at[k], v])), line = cols.map((_, n) => byColumn[column(n)] || { v: '', s: S.sumText });
+  const how = [t('Mavi değerleri değiştirebilirsin, ağırlıklar ve toplamlar kendiliğinden yeniden hesaplanır.'), ...(raw ? [t('Hammadde ölçüsü, dış ölçü ile payın toplamıdır. Üstüne doğrudan başka bir ölçü de yazabilirsin.')] : []), t('Parçanın hacmi ve yüzey alanı modelden alınır, dış ölçü değişince yeniden hesaplanmaz.')];
+  const plain = v => [{ v, s: S.plain }], room = 130;
   return xlsx({
-    name: t('Parça listesi'), widths: cols.map(c => c[6]), head: HEAD, last,
-    rows: [[{ v: t('Parça listesi'), s: S.title }], plain(title + (only ? ` · ${t('yalnızca malzemesi girilen parçalar')}` : '')), plain(date), [], cols.map(c => ({ v: t(c[0]), s: S.head })), ...body, line(sums), [], ...remarks(rows, total, raw).flatMap(s => fold(s, x => x.length < room)).map(plain)],
+    name: t('Parça listesi'), widths: cols.map(c => c.width), head: HEAD, last,
+    rows: [[{ v: t('Parça listesi'), s: S.title }], plain(title + (only ? ` · ${t('yalnızca malzemesi girilen parçalar')}` : '')), plain(date), [], cols.map(c => ({ v: t(c.head), s: S.head })), ...body, line, [], ...[...how, ...remarks(rows, total, raw)].flatMap(s => fold(s, x => x.length < room)).map(plain)],
   });
 }
 
