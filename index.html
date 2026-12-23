@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>STEP görüntüleyici</title>
+<meta name="description" content="Telefonda STEP (.stp, .step) dosyası açan 3B CAD görüntüleyici. Dosya cihazdan seçilir; model parmakla döndürülür, yakınlaştırılır ve kaydırılır. Tam ekran model alanı, altta araç çubuğu. 3D STEP viewer, CAD viewer.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>
+:root{color-scheme:light;--bg:#f3f3f0;--ink:#17191b;--soft:#5b6064;--bar:#fff;--line:#d9d9d3;--accent:#c2410c;--on:#fff}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#17191b;--ink:#f3f3f0;--soft:#a9aeb2;--bar:#24272a;--line:#3a3e42;--accent:#ff7a3d;--on:#17191b}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#17191b;--ink:#f3f3f0;--soft:#a9aeb2;--bar:#24272a;--line:#3a3e42;--accent:#ff7a3d;--on:#17191b}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;position:fixed;inset:0;-webkit-text-size-adjust:100%}
+#view{position:absolute;inset:0;width:100%;height:100%;touch-action:none;outline:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+button{font:inherit;color:inherit;background:none;border:0;min-height:48px;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button:focus-visible,#view:focus-visible{outline:3px solid var(--accent);outline-offset:-3px}
+#name{position:absolute;top:0;left:0;right:0;padding:calc(12px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 12px max(16px,env(safe-area-inset-left,0px));pointer-events:none}
+#name b,#name span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#name span{color:var(--soft);font-size:14px}
+#tools{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:center;background:var(--bar);border-top:1px solid var(--line);padding:4px max(8px,env(safe-area-inset-right,0px)) calc(4px + env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px))}
+#tools button{flex:1;max-width:120px;min-height:56px;font-size:13px;display:grid;justify-items:center;align-content:center;gap:3px;border-radius:10px;padding:0}
+#tools svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+#tools button[aria-pressed=true],#tools button[aria-expanded=true]{color:var(--accent)}
+#tools button:disabled{opacity:.35}
+#start{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;gap:14px;padding:24px;background:var(--bg)}
+#start svg{width:min(56vw,230px);height:auto}
+h1{font-size:32px;line-height:1.08;margin:0;letter-spacing:-.02em;text-wrap:balance}
+p{margin:0;color:var(--soft);max-width:34ch}
+.main{background:var(--accent);color:var(--on);font-weight:650;border-radius:12px;padding:0 28px;min-height:54px}
+.plain{text-decoration:underline;text-underline-offset:4px;padding:0 16px}
+.sheet{position:absolute;left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));bottom:calc(78px + env(safe-area-inset-bottom,0px));max-width:420px;margin:auto;background:var(--bar);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+#views{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:8px}
+#views button{border-radius:10px;font-size:15px}
+#views button:active{background:var(--line)}
+dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 16px;margin:0;font-size:15px}
+dt{color:var(--soft)}dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#busy b{display:block}
+#busy p{font-size:14px}
+#busy .row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#busy .track{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin-top:10px}
+#fill{height:100%;width:100%;background:var(--accent);transform-origin:left;transform:scaleX(0)}
+#drop{position:absolute;inset:12px;border:3px dashed var(--accent);border-radius:18px;pointer-events:none}
+</style>
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="3B model. Tek parmakla döndür, iki parmakla yakınlaştır ve kaydır."></canvas>
+<div id="name" hidden><b id="fname"></b><span id="fsub"></span></div>
+
+<main id="start">
+  <svg viewBox="0 0 230 190" aria-hidden="true">
+    <path d="M115 8 205 58 115 108 25 58Z" fill="#f08a4b"/><path d="M25 58 115 108V182L25 132Z" fill="#c2410c"/><path d="M205 58 115 108V182L205 132Z" fill="#8f2f08"/>
+    <ellipse cx="115" cy="58" rx="37" ry="21" fill="#5e1f05"/><path d="M79 63a37 21 0 0 0 72 0 37 17 0 0 0-72 0Z" fill="#a83a0c"/>
+  </svg>
+  <h1>STEP görüntüleyici</h1>
+  <p>Telefonundaki .stp veya .step dosyasını aç. Dosya cihazında kalır, hiçbir yere yüklenmez.</p>
+  <button id="openBig" class="main" type="button">STEP dosyası aç</button>
+  <button id="sample" class="plain" type="button">Örnek modeli aç</button>
+</main>
+
+<section id="busy" class="sheet" role="status" hidden>
+  <div class="row"><div><b id="stage"></b><p id="detail"></p></div><button id="cancel" type="button">Vazgeç</button></div>
+  <div class="track"><div id="fill"></div></div>
+</section>
+<section id="fail" class="sheet" role="alert" hidden>
+  <b id="failTitle"></b><p id="failText" style="max-width:none"></p><button id="failClose" type="button" class="plain" style="padding:0">Tamam</button>
+</section>
+<section id="views" class="sheet" aria-label="Görünüşler" hidden></section>
+<section id="info" class="sheet" aria-label="Model bilgisi" hidden><dl id="facts"></dl></section>
+
+<nav id="tools" aria-label="Araçlar" hidden>
+  <button id="open" type="button"><svg viewBox="0 0 24 24"><path d="M3 19V5h6l2 3h10v11Z"/></svg>Aç</button>
+  <button id="fit" type="button"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5M9 9h6v6H9Z"/></svg>Sığdır</button>
+  <button id="viewBtn" type="button" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9ZM4 7.5l8 4.5 8-4.5M12 12v9"/></svg>Görünüş</button>
+  <button id="edges" type="button" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M5 5h14v14H5ZM5 5l14 14"/></svg>Kenarlar</button>
+  <button id="infoBtn" type="button" aria-expanded="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.6v.1"/></svg>Bilgi</button>
+</nav>
+<div id="drop" hidden></div>
+<input id="file" type="file" hidden aria-label="STEP dosyası seç">
+
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+<script type="module" src="./app.js"></script>
+</body>
+</html>
