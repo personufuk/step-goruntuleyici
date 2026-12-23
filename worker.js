@@ -5,7 +5,8 @@ import { describe, single, pair } from './olcu.js?v=2';
 const WASM = new URL('./vendor/occt/occt-wasm.wasm', import.meta.url);
 const WASM_BYTES = 21533730;
 let kernel;
-let shapes = new Map(); // parça no -> { shape, face, edge, vertex }
+const shapes = new Map(); // parça no -> { face, edge, vertex }
+const docs = new Map(); // dosya no -> açık STEP belgesi
 
 async function wasmBytes() {
   let cache = null;
@@ -91,12 +92,14 @@ function bodies(shape) {
 const NO_MESH = { positions: new Float32Array(), normals: new Float32Array(), indices: new Uint32Array(), faceGroups: [], faceGroupsIndexed: [], vertexCount: 0, triangleCount: 0 };
 const DEFAULT = [0.66, 0.69, 0.72];
 
-function load(buffer) {
+function load(buffer, file, fresh) {
   const t0 = performance.now();
-  shapes = new Map();
-  split.clear();
-  kernel.releaseAll();
+  if (fresh) {
+    shapes.clear(); docs.clear(); split.clear();
+    kernel.releaseAll();
+  }
   const doc = kernel.importXCAFFromSTEP(decode(buffer));
+  docs.set(file, doc);
   const readMs = performance.now() - t0;
 
   // Ağacı gez: aynı parça kaç kez kullanılırsa kullanılsın bir kez işlenir.
@@ -116,13 +119,13 @@ function load(buffer) {
     if (info.shapeHandle == null || !kernel.subShapeCount(info.shapeHandle, 'edge') && !kernel.subShapeCount(info.shapeHandle, 'face')) return; // boş parça
     const base = info.hasColor ? rgb(info.color) : fallback, solids = bodies(info.shapeHandle);
     solids.forEach((shape, i) => {
-      const id = `${target}/${i}`;
+      const id = `${file}:${target}/${i}`;
       if (!protos.has(id)) protos.set(id, { label: target, shape, color: base });
       instances.push({ proto: id, matrix, color, node: solids.length === 1 ? node : nodes.push({ parent: node, name: `Gövde ${i + 1}` }) - 1 });
     });
   };
   for (const root of doc.getRoots()) walk(root, IDENTITY, null, null, -1);
-  postMessage({ type: 'read', parts: instances.length, unique: protos.size, nodes, readMs });
+  postMessage({ type: 'read', file, parts: instances.length, unique: protos.size, nodes, readMs });
 
   const users = new Map();
   for (const i of instances) users.set(i.proto, [...(users.get(i.proto) || []), i]);
@@ -151,7 +154,7 @@ function load(buffer) {
       const base = p.color || DEFAULT;
       const colors = faceColors(doc, p.label, p.shape, mesh, base);
       const msg = {
-        type: 'part', id, ...picks, done, total: protos.size, color: base, colors,
+        type: 'part', file, id, ...picks, done, total: protos.size, color: base, colors,
         positions: mesh.positions, normals: mesh.normals, indices: mesh.indices,
         edgePoints: wire.points, edgeIndices: new Uint32Array(lines),
         instances: users.get(id).map(({ matrix, color, node }) => ({ matrix, color, node })),
@@ -160,7 +163,7 @@ function load(buffer) {
       postMessage(msg, [...new Set(buffers)].filter(b => b.byteLength));
     } catch (e) { failed++; console.warn('parça işlenemedi', e); }
   }
-  postMessage({ type: 'done', readMs, meshMs: performance.now() - t1, failed });
+  postMessage({ type: 'done', file, readMs, meshMs: performance.now() - t1, failed });
 }
 
 // Dokunarak seçim için: hangi üçgen hangi yüzeyin, hangi çizgi hangi kenarın.
@@ -199,6 +202,15 @@ function pickData(id, shape, mesh, wire) {
   return { faceRanges, edgeRanges: new Int32Array(ranges), vertices: new Float32Array(points), vertexIds: new Int32Array(ids) };
 }
 
+function forget(file) { // kapatılan dosyanın belleğini bırakır
+  for (const [id, s] of shapes) if (id.startsWith(file + ':')) {
+    for (const list of [s.face, s.edge, s.vertex]) for (const h of list) kernel.release(h);
+    shapes.delete(id);
+  }
+  docs.get(file)?.close();
+  docs.delete(file);
+}
+
 function measure({ ask, items }) {
   const mark = kernel.checkpoint();
   try {
@@ -214,6 +226,7 @@ function measure({ ask, items }) {
 onmessage = async ({ data }) => {
   try { await ready; } catch { return; }
   if (data.ask) return measure(data);
-  try { load(data.buffer); }
-  catch (e) { postMessage({ type: 'error', code: 'dosya', detail: String(e?.message || e) }); }
+  if (data.forget) return forget(data.forget);
+  try { load(data.buffer, data.file, data.fresh); }
+  catch (e) { postMessage({ type: 'error', code: 'dosya', file: data.file, detail: String(e?.message || e) }); }
 };

@@ -1,7 +1,7 @@
 // İnternetsiz kullanım: sayfanın dosyalarını cihazda saklar.
 // Büyük okuyucu dosyasını (.wasm) worker.js kendi önbelleğinde tutar.
-const CACHE = 'step-sayfa-1';
-const FILES = ['./', './app.js?v=5', './worker.js?v=5', './olcu.js?v=2', './ornek-stp.txt', './site.webmanifest', './simge-180.png', './simge-192.png',
+const CACHE = 'step-sayfa-2';
+const FILES = ['./', './app.js?v=6', './worker.js?v=6', './olcu.js?v=2', './ornek-stp.txt', './site.webmanifest', './simge-180.png', './simge-192.png',
   './vendor/three.module.min.js', './vendor/three.core.min.js',
   ...['index', 'occt-wasm', 'png', 'svg', 'types', 'views', 'xcaf-document', 'font5x7'].map(f => `./vendor/occt/${f}.js`)];
 

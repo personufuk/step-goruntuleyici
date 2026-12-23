@@ -44,6 +44,7 @@ p{margin:0;color:var(--soft);max-width:34ch}
 #views button:active{background:var(--line)}
 dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 16px;margin:0;font-size:15px}
 dt{color:var(--soft)}dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#busy,#fail{z-index:2}
 #busy b{display:block}
 #busy p{font-size:14px}
 #busy .row{display:flex;align-items:center;justify-content:space-between;gap:12px}
@@ -74,6 +75,9 @@ dt{color:var(--soft)}dd{margin:0;text-align:right;font-variant-numeric:tabular-n
 #list svg{width:22px;height:22px}
 #list .fold svg{width:16px;height:16px;transform:rotate(90deg)}
 #list .fold[aria-expanded=false] svg{transform:none}
+#addFile{flex:none;border-top:1px solid var(--line);color:var(--accent);font-weight:600}
+#list .drop{flex:none;width:44px;display:grid;place-content:center;color:var(--soft)}
+#list .file .nm{font-weight:650}
 #hiddenNote{position:absolute;top:calc(64px + env(safe-area-inset-top,0px));left:max(16px,env(safe-area-inset-left,0px));min-height:44px;background:var(--bar);border:1px solid var(--line);border-radius:22px;padding:0 16px;font-size:14px}
 #hiddenNote b{color:var(--accent)}
 #edges{grid-column:1/-1;border-top:1px solid var(--line)!important;border-radius:0!important}
@@ -95,7 +99,7 @@ dt{color:var(--soft)}dd{margin:0;text-align:right;font-variant-numeric:tabular-n
     <ellipse cx="115" cy="58" rx="37" ry="21" fill="#5e1f05"/><path d="M79 63a37 21 0 0 0 72 0 37 17 0 0 0-72 0Z" fill="#a83a0c"/>
   </svg>
   <h1>STEP görüntüleyici</h1>
-  <p>Telefonundaki .stp veya .step dosyasını aç. Dosya cihazında kalır, hiçbir yere yüklenmez.</p>
+  <p>Telefonundaki .stp veya .step dosyalarını aç. Dosyalar cihazında kalır, hiçbir yere yüklenmez.</p>
   <button id="openBig" class="main" type="button">STEP dosyası aç</button>
   <button id="sample" class="plain" type="button">Örnek modeli aç</button>
   <p id="offline" role="status" hidden>İnternetsiz kullanıma hazır</p>
@@ -124,6 +128,7 @@ dt{color:var(--soft)}dd{margin:0;text-align:right;font-variant-numeric:tabular-n
 <section id="parts" class="sheet" aria-label="Parçalar" hidden>
   <div class="row"><b id="partsTitle"></b><button id="showAll" type="button">Hepsini göster</button></div>
   <ul id="list"></ul>
+  <button id="addFile" type="button">STEP dosyası ekle</button>
 </section>
 <button id="hiddenNote" type="button" hidden><span id="hiddenCount"></span> · <b>Hepsini göster</b></button>
 <section id="views" class="sheet" aria-label="Görünüşler" hidden><button id="edges" type="button" aria-pressed="true">Kenar çizgilerini gizle</button></section>
@@ -138,9 +143,10 @@ dt{color:var(--soft)}dd{margin:0;text-align:right;font-variant-numeric:tabular-n
   <button id="infoBtn" type="button" aria-expanded="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.6v.1"/></svg>Bilgi</button>
 </nav>
 <div id="drop" hidden></div>
-<input id="file" type="file" hidden aria-label="STEP dosyası seç">
+<input id="fileAdd" type="file" multiple hidden aria-label="Eklenecek STEP dosyalarını seç">
+<input id="file" type="file" multiple hidden aria-label="STEP dosyası seç">
 
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="./app.js?v=5"></script>
+<script type="module" src="./app.js?v=6"></script>
 </body>
 </html>
