@@ -1,6 +1,6 @@
 // STEP okuma işi burada, ana ekranı dondurmadan yapılır.
 import { OcctKernel } from './vendor/occt/index.js';
-import { describe, single, pair } from './olcu.js?v=2';
+import { describe, single, pair } from './olcu.js?v=3';
 
 const WASM = new URL('./vendor/occt/occt-wasm.wasm', import.meta.url);
 const WASM_BYTES = 21533730;

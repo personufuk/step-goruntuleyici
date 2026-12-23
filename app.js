@@ -182,11 +182,11 @@ function dropPick(i) {
   if (p.glow) { scene.remove(p.glow); p.glow.geometry.dispose(); p.glow.material.dispose(); }
 }
 function clearPicks() { while (tool.picks.length) dropPick(0); tool.result = null; tool.ask++; }
-function ask() {
+function ask() { // dosyalar yan yana dizili olsa da ölçü orijinal konumlarla alınır
   tool.result = null;
   const id = ++tool.ask;
   if (tool.picks.length && !worker) startWorker();
-  if (tool.picks.length) worker.postMessage({ ask: id, items: tool.picks.map(p => ({ part: p.mesh.userData.picks.id, matrix: p.mesh.userData.matrix, kind: p.kind, index: p.index, hit: p.at.toArray() })) });
+  if (tool.picks.length) worker.postMessage({ ask: id, items: tool.picks.map(p => ({ part: p.mesh.userData.picks.id, matrix: p.mesh.userData.matrix, kind: p.kind, index: p.index, hit: p.at.clone().sub(p.mesh.userData.shift).toArray() })) });
   showMeasure();
 }
 function onMeasured(m) {
@@ -204,7 +204,7 @@ function showMeasure(note = '') {
   const xyz = one && !m.pair && one.title === 'Nokta';
   $('leadName').textContent = !rows.length ? '' : m.pair ? rows[0].label : `${one.title}${xyz ? '' : ' · ' + rows[0].label}${one.approx ? ' (yaklaşık)' : ''}`;
   $('lead').textContent = !rows.length ? '' : xyz ? rows.map(r => fmt(r.value, 3)).join(' ; ') : say(rows[0]);
-  $('hint').textContent = note || (n === 0 ? 'Bir nokta, kenar, delik ya da yüzeye dokun.' : n === 1 && m ? 'Mesafe veya açı için ikinci yere dokun.' : n && !m ? 'Ölçülüyor…' : '');
+  $('hint').textContent = note || (n === 0 ? 'Bir nokta, kenar, delik ya da yüzeye dokun.' : n === 1 && m ? 'Mesafe veya açı için ikinci yere dokun.' : n && !m ? 'Ölçülüyor…' : m?.pair && arranged && tool.picks[0].mesh.userData.shift !== tool.picks[1].mesh.userData.shift ? 'Dosyalar yan yana dizili. Bu ölçü orijinal konumlarına göredir.' : '');
   $('rows').replaceChildren(...(xyz ? [] : rows.slice(1)).flatMap(r => {
     const a = document.createElement('dt'), b = document.createElement('dd');
     a.textContent = r.label; b.textContent = say(r);
@@ -236,11 +236,11 @@ function drawMarks() {
       stroke(pts, COLORS[i], 4);
     }
     const c = tool.result?.singles?.[i]?.center;
-    if (c) dot(toScreen(new THREE.Vector3(...c)), COLORS[i], 4);
+    if (c) dot(toScreen(new THREE.Vector3(...c).add(p.mesh.userData.shift)), COLORS[i], 4);
   });
   const m = tool.result;
   if (!m || m.failed) return;
-  const line = m.pair?.line?.map(p => toScreen(new THREE.Vector3(...p)));
+  const line = m.pair?.line?.map((p, i) => toScreen(new THREE.Vector3(...p).add(tool.picks[m.pair.swapped ? 1 - i : i].mesh.userData.shift)));
   if (line) { stroke(line, '#17191b', 2, [6, 5]); line.forEach(p => dot(p, '#17191b', 3.5)); }
   if (m.pair ? !line : m.singles[0].title === 'Nokta') return;
   const [x, y] = line ? [(line[0][0] + line[1][0]) / 2, (line[0][1] + line[1][1]) / 2] : toScreen(tool.picks[0].at.clone());
@@ -296,6 +296,9 @@ function listParts() {
   $('hiddenCount').textContent = hidden === all.length ? (hidden === 1 ? 'Parça gizli' : 'Tüm parçalar gizli') : `${fmt(hidden)} parça gizli`;
   $('hiddenNote').hidden = !hidden || mode === 'parts';
   if (mode !== 'parts') return;
+  $('arrange').hidden = docs.length < 2;
+  $('arrange').children[0].textContent = arranged ? 'Orijinal konum' : 'Yan yana diz';
+  $('arrange').children[1].textContent = arranged ? `Açık ${fmt(docs.length)} farklı STEP dosyasını orijinal konuma alır` : `Açık ${fmt(docs.length)} farklı STEP dosyasını yan yana dizer`;
   const rows = [];
   let unnamed = 0;
   const add = (i, depth, doc) => {
@@ -372,6 +375,45 @@ function tapPart(clientX, clientY) {
   listParts();
   $('list').querySelector('[data-on]')?.scrollIntoView({ block: 'nearest' });
 }
+
+/* ---------- yan yana dizme ---------- */
+// Her dosya tek bütün olarak kayar. doc.shift: orijinal konumundan ne kadar kaydığı.
+let arranged = false, rowAxis = 'x', rowDir = 1;
+function placeDocs() {
+  clearPicks();
+  const other = rowAxis === 'x' ? 'y' : 'x', mid = b => (b.min[other] + b.max[other]) / 2;
+  const [near, far] = rowDir > 0 ? ['min', 'max'] : ['max', 'min'];
+  const homes = docs.map(d => under(d.node).reduce((b, o) => b.union(o.userData.box), new THREE.Box3()).translate(tmp.copy(d.shift).negate()));
+  const gap = 0.12 * Math.max(0, ...homes.map(b => b.max[rowAxis] - b.min[rowAxis])) * rowDir, first = homes[0];
+  let edge = first?.[far][rowAxis];
+  docs.forEach((d, i) => {
+    const b = homes[i], to = new THREE.Vector3();
+    if (arranged && i) {
+      to[rowAxis] = edge + gap - b[near][rowAxis];
+      to[other] = mid(first) - mid(b);
+      to.z = first.min.z - b.min.z; // hepsi aynı zemine oturur
+      edge = to[rowAxis] + b[far][rowAxis];
+    }
+    const step = to.clone().sub(d.shift);
+    for (const mesh of under(d.node)) {
+      const m = mesh.userData.matrix;
+      for (const o of [mesh, mesh.userData.lines]) { o.matrix.setPosition(m[3] + to.x, m[7] + to.y, m[11] + to.z); o.matrixWorldNeedsUpdate = true; }
+      mesh.userData.box.translate(step);
+    }
+    d.shift.copy(to);
+  });
+  pickPart(tree.picked);
+}
+$('arrange').onclick = () => {
+  arranged = !arranged;
+  const r = right(); // ekranda soldan sağa en yakın eksen, dosyalar birbirinin arkasında kalmasın
+  rowAxis = Math.abs(r.y) > Math.abs(r.x) + 0.01 ? 'y' : 'x';
+  rowDir = r[rowAxis] < 0 ? -1 : 1;
+  placeDocs();
+  measure();
+  listParts();
+  fit();
+};
 
 /* ---------- dokunma ---------- */
 const fingers = new Map();
@@ -465,7 +507,7 @@ let lastId = 0, run = 0, batchStart = 0, adding = false;
 function startWorker() {
   worker?.terminate();
   engineReady = false; engineRatio = 0; usedMB = 0; working = 0;
-  worker = new Worker(new URL('./worker.js?v=6', import.meta.url), { type: 'module' });
+  worker = new Worker(new URL('./worker.js?v=7', import.meta.url), { type: 'module' });
   worker.onmessage = ({ data }) => onWorker(data);
   worker.onerror = e => onWorker({ type: 'error', code: 'motor', detail: e.message || '' });
 }
@@ -554,7 +596,7 @@ async function next() {
   const mine = run, item = queue.shift();
   if (!item) return settle();
   const { file, nth, of } = item;
-  const me = job = { id: ++lastId, name: file.name, bytes: file.size, start: performance.now(), triangles: 0, nth, of };
+  const me = job = { id: ++lastId, name: file.name, bytes: file.size, start: performance.now(), triangles: 0, nth, of, shift: new THREE.Vector3() };
   if (engineReady) reading();
   else stage('Okuyucu hazırlanıyor', `İlk açılışta indirilir: %${Math.round(engineRatio * 100)}`, engineRatio * 0.4);
   let buffer;
@@ -594,6 +636,8 @@ function closeDoc(d) {
   docs = docs.filter(o => o !== d);
   worker?.postMessage({ forget: d.id });
   if (!docs.length) { clear(); return home(); }
+  arranged = arranged && docs.length > 1;
+  placeDocs();
   describeDocs();
   visibilityChanged();
   fit();
@@ -602,6 +646,7 @@ function closeDoc(d) {
 function settle() {
   $('busy').hidden = true;
   if (docs.length) {
+    if (arranged) placeDocs(); // yeni eklenen dosya da sıraya girer
     measure();
     if (adding) fit(); else look(VIEWS[0][1]);
     describeDocs(performance.now() - batchStart);
@@ -611,11 +656,12 @@ function settle() {
   if (problems.length) fail(docs.length ? 'Bazı şeyler açılamadı' : 'Dosya açılamadı', problems.join(' '));
   problems = [];
 }
+const tmpBox = new THREE.Box3();
 let took = 0;
 function describeDocs(ms) {
   if (ms) took = ms;
   const all = new THREE.Box3(), sum = k => docs.reduce((n, d) => n + d[k], 0);
-  for (const o of model.children) if (o.isMesh && !o.userData.box.isEmpty()) all.union(o.userData.box);
+  for (const o of model.children) if (o.isMesh && !o.userData.box.isEmpty()) all.union(tmpBox.copy(o.userData.box).translate(tmp.copy(o.userData.shift).negate())); // dizili olsa da orijinal konumdaki ölçü
   const s = all.getSize(new THREE.Vector3()), size = `${fmt(s.x)} × ${fmt(s.y)} × ${fmt(s.z)} mm`, parts = sum('parts'), unique = sum('unique'), bytes = sum('bytes');
   $('fname').textContent = docs.length > 1 ? `${docs.length} dosya` : docs[0].name;
   $('fsub').textContent = size;
@@ -635,6 +681,7 @@ function describeDocs(ms) {
   }));
 }
 function clear() {
+  arranged = false;
   setMode('');
   clearTree();
   $('hiddenNote').hidden = true;
@@ -686,7 +733,7 @@ function addPart(p) {
       o.matrix.set(m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8], m[9], m[10], m[11], 0, 0, 0, 1);
     }
     const node = job.node + 1 + i.node;
-    mesh.userData = { node, matrix: m, picks: p, lines, box: exactBox(p.positions.length ? p.positions : p.edgePoints, mesh.matrix) };
+    mesh.userData = { node, matrix: m, picks: p, lines, shift: job.shift, box: exactBox(p.positions.length ? p.positions : p.edgePoints, mesh.matrix) };
     tree.meshes[node].push(mesh);
     model.add(mesh, lines);
     job.triangles += p.indices.length / 3;

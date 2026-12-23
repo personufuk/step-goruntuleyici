@@ -82,10 +82,11 @@ const isRound = e => ['circle', 'cylinder', 'cone', 'torus'].includes(e.type);
 const isAxis = e => e.type === 'line' || isRound(e);
 
 export function pair(k, a, b, hits) {
-  if (isPoint(b) && !isPoint(a) || a.type === 'plane' && isAxis(b)) { [a, b] = [b, a]; hits = [hits[1], hits[0]]; }
+  let swapped = false; // line'ın ilk ucu ikinci seçimde
+  if (isPoint(b) && !isPoint(a) || a.type === 'plane' && isAxis(b)) { [a, b] = [b, a]; hits = [hits[1], hits[0]]; swapped = true; }
   const min = k.distanceBetween(a.shape, b.shape);
   const nearest = mm('En kısa mesafe', min);
-  const withNearest = (lead, line, more = []) => ({ rows: [lead, ...more, ...(lead.unit === 'mm' && Math.abs(lead.value - min) < 5e-4 ? [] : [nearest])], line });
+  const withNearest = (lead, line, more = []) => ({ rows: [lead, ...more, ...(lead.unit === 'mm' && Math.abs(lead.value - min) < 5e-4 ? [] : [nearest])], line, swapped });
   const between = () => closest(k, a, b, hits, min);
 
   if (isPoint(a) && isPoint(b)) {
@@ -127,7 +128,7 @@ export function pair(k, a, b, hits) {
     }
     return withNearest(angle(both ? 'Eksenler arası açı' : 'Açı', t), between());
   }
-  return { rows: [nearest], line: between() };
+  return { rows: [nearest], line: between(), swapped };
 }
 
 // En yakın iki noktayı bulur; bulunan çizgi kesin mesafeyle uyuşmuyorsa hiç göstermez.

@@ -43,10 +43,10 @@ p{margin:0;color:var(--soft);max-width:34ch}
 #views button{border-radius:10px;font-size:15px}
 #views button:active{background:var(--line)}
 #opener{display:grid;gap:4px;padding:8px}
-#opener button{display:grid;gap:1px;text-align:left;border-radius:10px;padding:9px 12px}
+#opener button,#arrange:not([hidden]){display:grid;gap:1px;text-align:left;border-radius:10px;padding:9px 12px}
 #opener button:active{background:var(--line)}
-#opener b{color:var(--accent)}
-#opener span{color:var(--soft);font-size:14px}
+#opener b,#arrange b{color:var(--accent)}
+#opener span,#arrange span{color:var(--soft);font-size:14px}
 dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 16px;margin:0;font-size:15px}
 dt{color:var(--soft)}dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 #busy,#fail{z-index:2}
@@ -67,6 +67,7 @@ dt{color:var(--soft)}dd{margin:0;text-align:right;font-variant-numeric:tabular-n
 #parts .row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 6px 6px 16px}
 #showAll{min-height:44px;padding:0 10px;color:var(--accent);font-weight:600}
 #showAll:disabled{opacity:.35}
+#arrange:not([hidden]){flex:none;border-top:1px solid var(--line);border-radius:0;padding:9px 16px}
 #list{list-style:none;margin:0;padding:0;overflow-y:auto;overscroll-behavior:contain;border-top:1px solid var(--line)}
 #list li{display:flex;align-items:center;padding-left:calc(4px + var(--d,0)*14px)}
 #list li[data-on]{background:color-mix(in srgb,var(--accent) 16%,transparent)}
@@ -85,7 +86,7 @@ dt{color:var(--soft)}dd{margin:0;text-align:right;font-variant-numeric:tabular-n
 #hiddenNote{position:absolute;top:calc(64px + env(safe-area-inset-top,0px));left:max(16px,env(safe-area-inset-left,0px));min-height:44px;background:var(--bar);border:1px solid var(--line);border-radius:22px;padding:0 16px;font-size:14px}
 #hiddenNote b{color:var(--accent)}
 #edges{grid-column:1/-1;border-top:1px solid var(--line)!important;border-radius:0!important}
-#clear{min-height:44px;margin:-6px -8px 0 0;padding:0 10px;color:var(--accent);font-weight:600}
+#clear{flex:none;min-height:44px;margin:-6px -8px 0 0;padding:0 10px;color:var(--accent);font-weight:600}
 #kinds{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-top:10px}
 #kinds button{min-height:44px;border:1px solid var(--line);border-radius:10px;font-size:14px}
 #kinds button[aria-pressed=true]{background:var(--ink);color:var(--bar);border-color:var(--ink)}
@@ -131,6 +132,7 @@ dt{color:var(--soft)}dd{margin:0;text-align:right;font-variant-numeric:tabular-n
 </section>
 <section id="parts" class="sheet" aria-label="Parçalar" hidden>
   <div class="row"><b id="partsTitle"></b><button id="showAll" type="button">Hepsini göster</button></div>
+  <button id="arrange" type="button" hidden><b></b><span></span></button>
   <ul id="list"></ul>
 </section>
 <button id="hiddenNote" type="button" hidden><span id="hiddenCount"></span> · <b>Hepsini göster</b></button>
@@ -154,6 +156,6 @@ dt{color:var(--soft)}dd{margin:0;text-align:right;font-variant-numeric:tabular-n
 <input id="file" type="file" multiple hidden aria-label="STEP dosyası seç">
 
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="./app.js?v=8"></script>
+<script type="module" src="./app.js?v=9"></script>
 </body>
 </html>
