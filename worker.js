@@ -1,9 +1,11 @@
 // STEP okuma işi burada, ana ekranı dondurmadan yapılır.
 import { OcctKernel } from './vendor/occt/index.js';
+import { describe, single, pair } from './olcu.js?v=2';
 
 const WASM = new URL('./vendor/occt/occt-wasm.wasm', import.meta.url);
 const WASM_BYTES = 21533730;
 let kernel;
+let shapes = new Map(); // parça no -> { shape, face, edge, vertex }
 
 async function wasmBytes() {
   let cache = null;
@@ -75,33 +77,51 @@ function faceColors(doc, label, shape, mesh, base) {
   return colors;
 }
 
+// Tek parça içindeki ayrı katı gövdeler ayrı ayrı gizlenebilsin diye bölünür.
+const split = new Map();
+function bodies(shape) {
+  if (!split.has(shape)) {
+    const solids = kernel.getSubShapes(shape, 'solid');
+    const faces = s => kernel.subShapeCount(s, 'face');
+    split.set(shape, solids.length > 1 && solids.reduce((n, s) => n + faces(s), 0) === faces(shape) ? solids : [shape]);
+  }
+  return split.get(shape);
+}
+
 const DEFAULT = [0.66, 0.69, 0.72];
 
 function load(buffer) {
   const t0 = performance.now();
+  shapes = new Map();
+  split.clear();
   kernel.releaseAll();
   const doc = kernel.importXCAFFromSTEP(decode(buffer));
   const readMs = performance.now() - t0;
 
   // Ağacı gez: aynı parça kaç kez kullanılırsa kullanılsın bir kez işlenir.
-  const instances = [], protos = new Map();
-  const walk = (label, parentMatrix, inherited, fallback, path) => {
+  // nodes: ekrandaki parça listesi { parent, name }; instances: çizilecek parçalar.
+  const instances = [], protos = new Map(), nodes = [];
+  const clean = n => !n || n.startsWith('=>') || /^(SOLID|ASSEMBLY|COMPOUND|SHELL|COMPSOLID|Open CASCADE.*)$/i.test(n) ? '' : n;
+  const walk = (label, parentMatrix, inherited, fallback, parent) => {
     const own = doc.getLabelInfo(label);
     const ref = own.isComponent ? doc.getReferredLabel(label) : null;
     const target = ref ?? label;
     const info = ref == null ? own : doc.getLabelInfo(target);
     const matrix = own.isComponent ? mul(parentMatrix, doc.getLocation(label)) : parentMatrix;
     const color = inherited || (own.hasColor && ref != null ? rgb(own.color) : null);
-    const name = own.name && !own.name.startsWith('=>') ? own.name : info.name;
-    const here = [...path, name];
+    const node = nodes.push({ parent, name: clean(own.name) || clean(info.name) }) - 1;
     const kids = doc.getChildren(target);
-    if (kids.length) { for (const k of kids) walk(k, matrix, color, info.hasColor ? rgb(info.color) : fallback, here); return; }
+    if (kids.length) { for (const k of kids) walk(k, matrix, color, info.hasColor ? rgb(info.color) : fallback, node); return; }
     if (info.shapeHandle == null) return;
-    if (!protos.has(target)) protos.set(target, { shape: info.shapeHandle, color: info.hasColor ? rgb(info.color) : fallback });
-    instances.push({ proto: target, matrix, color, path: here });
+    const base = info.hasColor ? rgb(info.color) : fallback, solids = bodies(info.shapeHandle);
+    solids.forEach((shape, i) => {
+      const id = `${target}/${i}`;
+      if (!protos.has(id)) protos.set(id, { label: target, shape, color: base });
+      instances.push({ proto: id, matrix, color, node: solids.length === 1 ? node : nodes.push({ parent: node, name: `Gövde ${i + 1}` }) - 1 });
+    });
   };
-  for (const root of doc.getRoots()) walk(root, IDENTITY, null, null, []);
-  postMessage({ type: 'read', parts: instances.length, unique: protos.size, readMs });
+  for (const root of doc.getRoots()) walk(root, IDENTITY, null, null, -1);
+  postMessage({ type: 'read', parts: instances.length, unique: protos.size, nodes, readMs });
 
   const users = new Map();
   for (const i of instances) users.set(i.proto, [...(users.get(i.proto) || []), i]);
@@ -116,6 +136,7 @@ function load(buffer) {
       const diag = Math.hypot(b.xmax - b.xmin, b.ymax - b.ymin, b.zmax - b.zmin) || 1;
       const mesh = kernel.meshShape(p.shape, { linearDeflection: diag * 0.002, angularDeflection: angular });
       const wire = kernel.wireframe(p.shape, { source: 'triangulation' });
+      const picks = pickData(id, p.shape, mesh, wire);
       const lines = [];
       for (let g = 0; g < wire.edgeGroups.length; g += 3) {
         const s = wire.edgeGroups[g] / 3, n = wire.edgeGroups[g + 1] / 3; // gruplar sayı cinsinden, nokta değil
@@ -123,22 +144,71 @@ function load(buffer) {
       }
       if (!mesh.triangleCount && !lines.length) continue;
       const base = p.color || DEFAULT;
-      const colors = faceColors(doc, id, p.shape, mesh, base);
+      const colors = faceColors(doc, p.label, p.shape, mesh, base);
       const msg = {
-        type: 'part', done, total: protos.size, color: base, colors,
+        type: 'part', id, ...picks, done, total: protos.size, color: base, colors,
         positions: mesh.positions, normals: mesh.normals, indices: mesh.indices,
         edgePoints: wire.points, edgeIndices: new Uint32Array(lines),
-        instances: users.get(id).map(({ matrix, color, path }) => ({ matrix, color, path })),
+        instances: users.get(id).map(({ matrix, color, node }) => ({ matrix, color, node })),
       };
-      const buffers = [msg.positions, msg.normals, msg.indices, msg.edgePoints, msg.edgeIndices, colors].filter(Boolean).map(a => a.buffer);
+      const buffers = [msg.positions, msg.normals, msg.indices, msg.edgePoints, msg.edgeIndices, colors, picks.faceRanges, picks.edgeRanges, picks.vertices, picks.vertexIds].filter(Boolean).map(a => a.buffer);
       postMessage(msg, [...new Set(buffers)]);
     } catch (e) { failed++; console.warn('parça işlenemedi', e); }
   }
   postMessage({ type: 'done', readMs, meshMs: performance.now() - t1, failed });
 }
 
+// Dokunarak seçim için: hangi üçgen hangi yüzeyin, hangi çizgi hangi kenarın.
+function pickData(id, shape, mesh, wire) {
+  const face = kernel.getSubShapes(shape, 'face'), edge = kernel.getSubShapes(shape, 'edge'), vertex = kernel.getSubShapes(shape, 'vertex');
+  shapes.set(id, { face, edge, vertex });
+  const faceRanges = new Int32Array(mesh.faceGroupsIndexed.length * 3);
+  mesh.faceGroupsIndexed.forEach((f, g) => faceRanges.set([mesh.faceGroups[g * 3], mesh.faceGroups[g * 3 + 1], f], g * 3));
+
+  // Silindirin dikiş çizgisi gerçek bir kenar değildir, seçilmez.
+  const holders = kernel.ancestorsIndexed(shape, 'edge', 'face'), turns = new Map();
+  const closedFace = f => {
+    if (!turns.has(f)) {
+      let full = false;
+      try { if (kernel.surfaceType(face[f]) !== 'plane') { const b = kernel.uvBounds(face[f]); full = b.uMax - b.uMin > 2 * Math.PI - 1e-6; } } catch {}
+      turns.set(f, full);
+    }
+    return turns.get(f);
+  };
+  const real = new Set(), ranges = [];
+  wire.edgeGroupsIndexed.forEach((e, g) => {
+    const start = wire.edgeGroups[g * 3] / 3, count = wire.edgeGroups[g * 3 + 1] / 3, from = holders.offsets[e];
+    if (count < 2 || holders.offsets[e + 1] - from === 1 && !kernel.curveIsClosed(edge[e]) && closedFace(holders.values[from])) return;
+    ranges.push(start, count, e);
+    if (!kernel.curveIsClosed(edge[e])) real.add(e);
+  });
+  const around = kernel.ancestorsIndexed(shape, 'vertex', 'edge'), points = [], ids = [];
+  vertex.forEach((v, i) => {
+    for (let j = around.offsets[i]; j < around.offsets[i + 1]; j++) if (real.has(around.values[j])) {
+      const p = kernel.vertexPosition(v);
+      points.push(p.x, p.y, p.z);
+      ids.push(i);
+      return;
+    }
+  });
+  return { faceRanges, edgeRanges: new Int32Array(ranges), vertices: new Float32Array(points), vertexIds: new Int32Array(ids) };
+}
+
+function measure({ ask, items }) {
+  const mark = kernel.checkpoint();
+  try {
+    const parts = items.map(i => describe(kernel, kernel.located(shapes.get(i.part)[i.kind][i.index], i.matrix), i.kind, i.hit));
+    const singles = parts.map(single);
+    postMessage({ type: 'measured', ask, singles, pair: parts.length === 2 ? pair(kernel, ...parts, items.map(i => i.hit)) : null });
+  } catch (e) {
+    console.warn('ölçülemedi', e);
+    postMessage({ type: 'measured', ask, failed: true });
+  } finally { kernel.releaseSince(mark); }
+}
+
 onmessage = async ({ data }) => {
   try { await ready; } catch { return; }
+  if (data.ask) return measure(data);
   try { load(data.buffer); }
   catch (e) { postMessage({ type: 'error', code: 'dosya', detail: String(e?.message || e) }); }
 };

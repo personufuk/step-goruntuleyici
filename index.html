@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>STEP görüntüleyici</title>
-<meta name="description" content="Telefonda STEP (.stp, .step) dosyası açan 3B CAD görüntüleyici. Dosya cihazdan seçilir; model parmakla döndürülür, yakınlaştırılır ve kaydırılır. Tam ekran model alanı, altta araç çubuğu. 3D STEP viewer, CAD viewer.">
+<meta name="description" content="Telefonda STEP (.stp, .step) dosyası açan 3B CAD görüntüleyici. Dosya cihazdan seçilir; model parmakla döndürülür, yakınlaştırılır; mesafe, çap ve açı ölçülür. Tam ekran model alanı, altta araç çubuğu. 3D STEP viewer, CAD viewer.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
 :root{color-scheme:light;--bg:#f3f3f0;--ink:#17191b;--soft:#5b6064;--bar:#fff;--line:#d9d9d3;--accent:#c2410c;--on:#fff}
@@ -41,11 +41,44 @@ dt{color:var(--soft)}dd{margin:0;text-align:right;font-variant-numeric:tabular-n
 #busy .row{display:flex;align-items:center;justify-content:space-between;gap:12px}
 #busy .track{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin-top:10px}
 #fill{height:100%;width:100%;background:var(--accent);transform-origin:left;transform:scaleX(0)}
+#marks{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#measure{padding:12px 14px;max-height:46%;overflow:auto}
+#measure .row{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+#lead{font-size:28px;font-weight:700;line-height:1.15;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+#leadName{font-size:14px;color:var(--soft)}
+#rows{margin-top:8px}
+#rows:empty{display:none}
+#hint{font-size:14px;max-width:none}
+#parts{padding:10px 0 4px;max-height:46%;display:flex;flex-direction:column}
+#parts .row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 6px 6px 16px}
+#showAll{min-height:44px;padding:0 10px;color:var(--accent);font-weight:600}
+#showAll:disabled{opacity:.35}
+#list{list-style:none;margin:0;padding:0;overflow-y:auto;overscroll-behavior:contain;border-top:1px solid var(--line)}
+#list li{display:flex;align-items:center;padding-left:calc(4px + var(--d,0)*14px)}
+#list li[data-on]{background:color-mix(in srgb,var(--accent) 16%,transparent)}
+#list li[data-off] .nm{color:var(--soft);text-decoration:line-through}
+#list button{min-height:46px}
+#list .eye,#list .fold{flex:none;width:44px;display:grid;place-content:center}
+#list .fold{width:30px}
+#list .nm{flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px;padding:0 4px}
+#list .only{flex:none;padding:0 14px;font-size:14px;color:var(--accent)}
+#list svg,#tools svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+#list svg{width:22px;height:22px}
+#list .fold svg{width:16px;height:16px;transform:rotate(90deg)}
+#list .fold[aria-expanded=false] svg{transform:none}
+#hiddenNote{position:absolute;top:calc(64px + env(safe-area-inset-top,0px));left:max(16px,env(safe-area-inset-left,0px));min-height:44px;background:var(--bar);border:1px solid var(--line);border-radius:22px;padding:0 16px;font-size:14px}
+#hiddenNote b{color:var(--accent)}
+#edges{grid-column:1/-1;border-top:1px solid var(--line)!important;border-radius:0!important}
+#clear{min-height:44px;margin:-6px -8px 0 0;padding:0 10px;color:var(--accent);font-weight:600}
+#kinds{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-top:10px}
+#kinds button{min-height:44px;border:1px solid var(--line);border-radius:10px;font-size:14px}
+#kinds button[aria-pressed=true]{background:var(--ink);color:var(--bar);border-color:var(--ink)}
 #drop{position:absolute;inset:12px;border:3px dashed var(--accent);border-radius:18px;pointer-events:none}
 </style>
 </head>
 <body>
-<canvas id="view" tabindex="0" aria-label="3B model. Tek parmakla döndür, iki parmakla yakınlaştır ve kaydır."></canvas>
+<canvas id="view" tabindex="0" aria-label="3B model. Tek parmakla döndür, iki parmakla yakınlaştır ve kaydır. Ölç açıkken dokunarak seç."></canvas>
+<canvas id="marks" aria-hidden="true"></canvas>
 <div id="name" hidden><b id="fname"></b><span id="fsub"></span></div>
 
 <main id="start">
@@ -66,20 +99,39 @@ dt{color:var(--soft)}dd{margin:0;text-align:right;font-variant-numeric:tabular-n
 <section id="fail" class="sheet" role="alert" hidden>
   <b id="failTitle"></b><p id="failText" style="max-width:none"></p><button id="failClose" type="button" class="plain" style="padding:0">Tamam</button>
 </section>
-<section id="views" class="sheet" aria-label="Görünüşler" hidden></section>
+<section id="measure" class="sheet" aria-label="Ölçü" hidden>
+  <div class="row">
+    <div aria-live="polite"><div id="leadName"></div><div id="lead"></div><p id="hint"></p></div>
+    <button id="clear" type="button">Temizle</button>
+  </div>
+  <dl id="rows"></dl>
+  <div id="kinds" role="group" aria-label="Neyi seçeceksin">
+    <button type="button" data-kind="" aria-pressed="true">Otomatik</button>
+    <button type="button" data-kind="vertex" aria-pressed="false">Nokta</button>
+    <button type="button" data-kind="edge" aria-pressed="false">Kenar</button>
+    <button type="button" data-kind="face" aria-pressed="false">Yüzey</button>
+  </div>
+</section>
+<section id="parts" class="sheet" aria-label="Parçalar" hidden>
+  <div class="row"><b id="partsTitle"></b><button id="showAll" type="button">Hepsini göster</button></div>
+  <ul id="list"></ul>
+</section>
+<button id="hiddenNote" type="button" hidden><span id="hiddenCount"></span> · <b>Hepsini göster</b></button>
+<section id="views" class="sheet" aria-label="Görünüşler" hidden><button id="edges" type="button" aria-pressed="true">Kenar çizgilerini gizle</button></section>
 <section id="info" class="sheet" aria-label="Model bilgisi" hidden><dl id="facts"></dl></section>
 
 <nav id="tools" aria-label="Araçlar" hidden>
   <button id="open" type="button"><svg viewBox="0 0 24 24"><path d="M3 19V5h6l2 3h10v11Z"/></svg>Aç</button>
+  <button id="partsBtn" type="button" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 6h.1M4 12h.1M4 18h.1M9 6h11M9 12h11M9 18h11"/></svg>Parçalar</button>
+  <button id="measureBtn" type="button" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="m3 16 13-13 5 5L8 21ZM7 12l2 2M10 9l3 3M13 6l2 2"/></svg>Ölç</button>
   <button id="fit" type="button"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5M9 9h6v6H9Z"/></svg>Sığdır</button>
   <button id="viewBtn" type="button" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9ZM4 7.5l8 4.5 8-4.5M12 12v9"/></svg>Görünüş</button>
-  <button id="edges" type="button" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M5 5h14v14H5ZM5 5l14 14"/></svg>Kenarlar</button>
   <button id="infoBtn" type="button" aria-expanded="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.6v.1"/></svg>Bilgi</button>
 </nav>
 <div id="drop" hidden></div>
 <input id="file" type="file" hidden aria-label="STEP dosyası seç">
 
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="./app.js"></script>
+<script type="module" src="./app.js?v=2"></script>
 </body>
 </html>

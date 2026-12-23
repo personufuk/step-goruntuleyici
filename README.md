@@ -10,6 +10,7 @@ Dosya cihazda işlenir, hiçbir sunucuya yüklenmez.
 
 - `index.html`, `app.js`: ekran, kamera ve dokunma
 - `worker.js`: STEP okuma, arka planda çalışır
+- `olcu.js`: ölçü hesapları (mesafe, çap, yarıçap, açı), kesin geometriden
 - `ornek-stp.txt`: örnek model (STEP). `tools/ornek-model.mjs` üretir (`npm i occt-wasm`, sonra `node tools/ornek-model.mjs`)
 - `vendor/`: değiştirilmeden kullanılan kütüphaneler
 
@@ -19,3 +20,5 @@ Yerelde denemek için: `python3 -m http.server`
 
 - [occt-wasm](https://github.com/andymai/occt-wasm) / Open CASCADE Technology: derlenmiş `.wasm` LGPL-2.1 (OCCT istisnasıyla), sarmalayıcı MIT veya Apache-2.0. Lisanslar ve kaynak bilgisi `vendor/occt/` içinde.
 - [three.js](https://threejs.org): MIT
+
+Not: `app.js`, `worker.js` ya da `olcu.js` değişince `?v=` numaralarını artır; yoksa telefon eski ve yeni dosyaları karıştırabilir.
