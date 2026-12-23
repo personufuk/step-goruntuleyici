@@ -199,6 +199,8 @@ button:disabled{opacity:.35}
 #bomRows .top b{overflow-wrap:anywhere}#bomRows .top span{flex:none}
 #bomRows .soft{color:var(--soft);font-variant-numeric:tabular-nums}#bomRows .none{color:var(--accent)}
 #bomRows .empty{padding:24px 16px;max-width:none}
+#bomFoot .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#bomFoot .main{padding:0 8px}
 #bomFoot{background:var(--bar);border-top:1px solid var(--line);padding:10px 16px 12px;display:grid;gap:10px}
 #bomNote{font-size:14px;max-width:none}
 #bomEdit{position:absolute;left:0;right:0;bottom:0;max-height:92%;overflow-y:auto;background:var(--bar);border-top:1px solid var(--line);border-radius:16px 16px 0 0;box-shadow:0 0 0 100vh rgb(0 0 0/.35);padding:4px 0 calc(16px + env(safe-area-inset-bottom,0px))}
@@ -290,7 +292,7 @@ button:disabled{opacity:.35}
     </div>
   </div>
   <ul id="list"></ul>
-  <button id="bomBtn" type="button">Parça listesi (PDF)</button>
+  <button id="bomBtn" type="button">Parça listesi</button>
 </section>
 <section id="paint" class="sheet" aria-label="Renk ve saydamlık" hidden>
   <div class="row"><b id="paintName"></b><button id="paintDone" type="button">Tamam</button></div>
@@ -383,7 +385,7 @@ button:disabled{opacity:.35}
       <div class="pads" id="bomPads" hidden><p>Toplam pay, mm</p><label>Blok X<input type="text" inputmode="decimal" autocomplete="off" data-kind="block" data-at="0"></label><label>Blok Y<input type="text" inputmode="decimal" autocomplete="off" data-kind="block" data-at="1"></label><label>Blok Z<input type="text" inputmode="decimal" autocomplete="off" data-kind="block" data-at="2"></label><label>Mil çap<input type="text" inputmode="decimal" autocomplete="off" data-kind="round" data-at="0"></label><label>Mil boy<input type="text" inputmode="decimal" autocomplete="off" data-kind="round" data-at="1"></label></div>
     </div>
     <div id="bomRows"></div>
-    <div id="bomFoot"><p id="bomNote" role="status"></p><button id="bomShare" class="main" type="button">PDF paylaş</button></div>
+    <div id="bomFoot"><p id="bomNote" role="status"></p><div class="two"><button id="bomExcel" class="main" type="button">Excel paylaş</button><button id="bomShare" class="main" type="button">PDF paylaş</button></div></div>
   </div>
   <div id="bomEdit" role="dialog" aria-label="Parça ayarı" hidden>
     <header><b id="bomName"></b><button id="bomDone" type="button">Tamam</button></header>
@@ -404,6 +406,6 @@ button:disabled{opacity:.35}
 <input id="file" type="file" multiple hidden aria-label="STEP dosyası seç">
 
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="./app.js?v=15"></script>
+<script type="module" src="./app.js?v=16"></script>
 </body>
 </html>

@@ -1,7 +1,8 @@
-// Parça listesi: aynı parçaları toplar, hammadde ölçüsünü hesaplar, PDF tablo yazar.
+// Parça listesi: aynı parçaları toplar, hammadde ölçüsünü hesaplar, PDF ve Excel tablosu yazar.
 import { share, safeName } from './paylas.js?v=1';
 import { materialButtons } from './agirlik.js?v=2';
 import { pdf, width, clip } from './resim.js?v=2';
+import { xlsx, STYLE } from './excel.js?v=1';
 
 const $ = id => document.getElementById(id);
 const fmt = (n, d = 2) => n.toLocaleString('tr-TR', { maximumFractionDigits: d });
@@ -89,10 +90,11 @@ export class PartList {
     $('bomOwn').onchange = e => { const { kind, at } = e.target.dataset, v = number(e.target.value); if (v === null) return this.show(); this.adjust(o => { o[kind] = [...(o[kind] || this.raw[kind])]; o[kind][at] = v; }); };
     $('bomReset').onclick = () => this.adjust(o => { delete o.block; delete o.round; });
     $('bomShare').onclick = () => { if (this.file) share(this.file); };
+    $('bomExcel').onclick = () => { if (this.excel) share(this.excel); };
   }
   clear() { this.own.clear(); this.sizes.clear(); this.close(); }
   open() { $('bom').hidden = false; this.editing = null; this.show(); $('bomRows').scrollTop = 0; }
-  close() { $('bom').hidden = true; this.editing = this.file = null; this.turn++; }
+  close() { $('bom').hidden = true; this.editing = this.file = this.excel = null; this.turn++; }
   material(material) {
     const ids = new Set(this.editing.flatMap(u => u.ids));
     for (const m of this.app.parts()) if (ids.has(m.userData.picks.id)) m.userData.material = material;
@@ -179,14 +181,16 @@ export class PartList {
   }
   async build(title) {
     const mine = ++this.turn;
-    this.file = null;
-    $('bomShare').disabled = true;
+    this.file = this.excel = null;
+    $('bomShare').disabled = $('bomExcel').disabled = true;
     if (!title) return;
     const date = new Date().toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric' });
-    const blob = await pdf(pages(this.rows, this.total, { title, date, raw: this.raw.on, only: this.only }));
+    const about = { title, date, raw: this.raw.on, only: this.only }, name = `${safeName(title.split(', ')[0].replace(/\.(stp|step)$/i, ''))}-parca-listesi`;
+    const table = book(this.rows, this.total, about), blob = await pdf(pages(this.rows, this.total, about));
     if (mine !== this.turn) return;
-    this.file = new File([blob], `${safeName(title.split(', ')[0].replace(/\.(stp|step)$/i, ''))}-parca-listesi.pdf`, { type: 'application/pdf' });
-    $('bomShare').disabled = false;
+    this.file = new File([blob], `${name}.pdf`, { type: 'application/pdf' });
+    this.excel = new File([table], `${name}.xlsx`, { type: table.type });
+    $('bomShare').disabled = $('bomExcel').disabled = false;
   }
 }
 const dims = r => r.type === 'round' ? `Ø${fmt(r.bar[0])} × ${fmt(r.bar[1])}` : r.size.map(v => fmt(v)).join(' × ');
@@ -202,23 +206,51 @@ function wrap(text, size, room) { // en çok iki satır
   if (gap > cut / 2) cut = gap;
   return [text.slice(0, cut).trimEnd(), clip(text.slice(cut).trimStart(), size, room)];
 }
-export function pages(rows, total, { title, date, raw, only }) {
-  const W = 297, H = 210, x0 = 10, x1 = W - 10, ts = 2.7, hs = 2.4, pad = 1.4;
-  // [başlık, genişlik, değer, sağa dayalı]
-  const cols = [
-    ['No', 9, (r, i) => String(i + 1), 1], ['Parça adı', 0, r => r.name], ['Adet', 11, r => String(r.count), 1], ['Malzeme', 23, r => materialName(r.material)],
-    ['Dış ölçü (mm)\nX × Y × Z ya da Ø × boy', 42, r => dims(r) + (r.tilted ? ' *' : '')],
-    ['Ağırlık\n(kg / adet)', 19, r => r.grams === null ? '' : kg(r.grams), 1], ['Toplam\nağırlık (kg)', 20, r => r.grams === null ? '' : kg(r.grams * r.count), 1],
-    ['Yüzey alanı\n(cm² / adet)', 21, r => fixed(r.area / 100, 2), 1], ['Hacim\n(cm³ / adet)', 21, r => r.volume === null ? '' : fixed(r.volume / 1000, 2), 1],
-    ...(raw ? [['Min. hammadde\nölçüsü (mm)', 40, r => stock(r)], ['Hammadde\n(kg / adet)', 20, r => r.stockGrams === null ? '' : kg(r.stockGrams), 1]] : []),
+// PDF ve Excel'in ortak sütunları: [başlık, PDF genişliği, yazı, sağa dayalı, sayı, Excel biçimi, Excel genişliği]
+function columns(raw) {
+  return [
+    ['No', 9, (r, i) => String(i + 1), 1, (r, i) => i + 1, 'whole', 6], ['Parça adı', 0, r => r.name, 0, null, 'text', 38], ['Adet', 11, r => String(r.count), 1, r => r.count, 'whole', 8], ['Malzeme', 23, r => materialName(r.material), 0, null, 'text', 14],
+    ['Dış ölçü (mm)\nX × Y × Z ya da Ø × boy', 42, r => dims(r) + (r.tilted ? ' *' : ''), 0, null, 'text', 26],
+    ['Ağırlık\n(kg / adet)', 19, r => r.grams === null ? '' : kg(r.grams), 1, r => r.grams === null ? null : r.grams / 1000, 'three', 12], ['Toplam\nağırlık (kg)', 20, r => r.grams === null ? '' : kg(r.grams * r.count), 1, r => r.grams === null ? null : r.grams * r.count / 1000, 'three', 13],
+    ['Yüzey alanı\n(cm² / adet)', 21, r => fixed(r.area / 100, 2), 1, r => r.area / 100, 'two', 13], ['Hacim\n(cm³ / adet)', 21, r => r.volume === null ? '' : fixed(r.volume / 1000, 2), 1, r => r.volume === null ? null : r.volume / 1000, 'two', 13],
+    ...(raw ? [['Min. hammadde\nölçüsü (mm)', 40, r => stock(r), 0, null, 'text', 26], ['Hammadde\n(kg / adet)', 20, r => r.stockGrams === null ? '' : kg(r.stockGrams), 1, r => r.stockGrams === null ? null : r.stockGrams / 1000, 'three', 13]] : []),
   ];
-  cols[1][1] = x1 - x0 - cols.reduce((n, c) => n + c[1], 0);
+}
+function remarks(rows, total, raw) {
   const notes = [];
   if (raw) notes.push('Hammadde ölçüleri minimumdur. Piyasada bu ölçü yoksa bir üst ölçü kullanılır. Hammadde ağırlığı minimum ölçüye göredir.');
   if (rows.some(r => r.tilted)) notes.push('* ' + TILT);
   if (rows.some(r => r.volume === null)) notes.push('Hacmi boş olan parçalar kapalı gövde değildir, hacim ve ağırlıkları hesaplanamaz.');
   if (total.weighed && total.weighed < rows.length) notes.push(`Toplam ağırlık, ağırlığı bilinen ${total.weighed} çeşit parçayı kapsar (listede ${rows.length} çeşit var).`);
   notes.push('Otomatik hesaptır. Sipariş ve üretimden önce kontrol et.');
+  return notes;
+}
+
+/* ---------- Excel ---------- */
+export function book(rows, total, { title, date, raw, only }) {
+  const cols = columns(raw), HEAD = 5, last = HEAD + rows.length, round = v => +v.toFixed(6), S = STYLE;
+  const line = cells => cols.map((_, n) => cells[n] || { v: '', s: S.sumText });
+  const body = rows.map((r, i) => cols.map(([, , text, , value, style], n) => {
+    const v = value ? value(r, i) : text(r, i);
+    if (v === null) return { v: '', s: S[style] };
+    return { v: value ? round(v) : v, s: S[style], f: n === 6 && `C${HEAD + 1 + i}*F${HEAD + 1 + i}` }; // toplam = adet × ağırlık
+  }));
+  const range = c => `${c}${HEAD + 1}:${c}${last}`;
+  const sums = { 1: { v: 'Toplam', s: S.sumText }, 2: { v: total.count, f: `SUM(${range('C')})`, s: S.sumWhole } };
+  if (total.weighed) sums[6] = { v: round(total.grams / 1000), f: `SUM(${range('G')})`, s: S.sumThree };
+  if (raw && total.stocked) Object.assign(sums, { 9: { v: 'Toplam hammadde (kg)', s: S.sumText }, 10: { v: round(total.stock / 1000), f: `SUMPRODUCT(${range('C')},${range('K')})`, s: S.sumThree } });
+  const plain = v => [{ v, s: S.plain }];
+  return xlsx({
+    name: 'Parça listesi', widths: cols.map(c => c[6]), head: HEAD, last,
+    rows: [[{ v: 'Parça listesi', s: S.title }], plain(title + (only ? ' · yalnızca malzemesi girilen parçalar' : '')), plain(date), [], cols.map(c => ({ v: c[0], s: S.head })), ...body, line(sums), [], ...remarks(rows, total, raw).map(plain)],
+  });
+}
+
+/* ---------- PDF sayfaları ---------- */
+export function pages(rows, total, { title, date, raw, only }) {
+  const W = 297, H = 210, x0 = 10, x1 = W - 10, ts = 2.7, hs = 2.4, pad = 1.4;
+  const cols = columns(raw), notes = remarks(rows, total, raw);
+  cols[1][1] = x1 - x0 - cols.reduce((n, c) => n + c[1], 0);
 
   const out = [];
   let items, y;

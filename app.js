@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Section } from './kesit.js?v=1';
 import { openDrawing } from './cizim.js?v=3';
 import { Weight } from './agirlik.js?v=2';
-import { PartList } from './liste.js?v=1';
+import { PartList } from './liste.js?v=2';
 import { Notes } from './notlar.js?v=1';
 import { share, safeName } from './paylas.js?v=1';
 
