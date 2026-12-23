@@ -13,6 +13,10 @@ Dosya cihazda işlenir, hiçbir sunucuya yüklenmez.
 - `olcu.js`: ölçü hesapları (mesafe, çap, yarıçap, açı), kesin geometriden
 - `kesit.js`: kesit görünüşü (düzlemle kesme, taralı dolgu)
 - `dil.js`: bütün yazılar, Türkçe ve İngilizce (açılış ekranındaki ve Bilgi'deki TR | EN düğmesi)
+- `yon.js`: eğik modellenmiş parçanın kendi yönü ve gerçek dış ölçüsü
+- `liste.js`, `excel.js`: parça listesi, PDF ve formüllü Excel
+- `cizim.js`, `resim.js`: teknik resim ve PDF
+- `tools/dil-denetim.mjs`: iki dilde eksik metin denetimi, her değişiklikten sonra çalıştırılır (`node tools/dil-denetim.mjs`)
 - `sw.js`: internetsiz kullanım
 - `vendor/`: değiştirilmeden kullanılan kütüphaneler
 
