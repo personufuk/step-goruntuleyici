@@ -1,0 +1,86 @@
+// Ağırlık ve hacim: hacim okuyucudan kesin geometriyle gelir, malzeme parçaya atanır.
+const $ = id => document.getElementById(id);
+const fmt = (n, d) => n.toLocaleString('tr-TR', { maximumFractionDigits: d });
+// Anma yoğunlukları, g/cm³
+const MATERIALS = [['Çelik', 7.85], ['Paslanmaz', 7.9], ['Alüminyum', 2.7], ['Bronz', 8.8], ['Pirinç', 8.5], ['Dökme demir', 7.2], ['Delrin', 1.42], ['Polyamid', 1.14]];
+const mass = g => g < 1000 ? `${fmt(g, g < 10 ? 2 : 1)} g` : `${fmt(g / 1000, 3)} kg`;
+const volume = v => v < 1000 ? `${fmt(v, 1)} mm³` : `${fmt(v / 1000, 2)} cm³`;
+const surface = a => a < 1e5 ? `${fmt(a, 1)} mm²` : `${fmt(a / 100, 1)} cm²`;
+
+// Kesin hesap sürerken gösterilecek yaklaşık değer, ekrandaki üçgenlerden.
+function rough(mesh) {
+  const p = mesh.geometry.attributes.position.array, t = mesh.geometry.index.array;
+  let volume = 0, area = 0;
+  for (let i = 0; i < t.length; i += 3) {
+    const a = t[i] * 3, b = t[i + 1] * 3, c = t[i + 2] * 3;
+    const ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2], vx = p[c] - p[a], vy = p[c + 1] - p[a + 1], vz = p[c + 2] - p[a + 2];
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    volume += (p[a] * nx + p[a + 1] * ny + p[a + 2] * nz) / 6;
+    area += Math.hypot(nx, ny, nz) / 2;
+  }
+  return { volume: Math.abs(volume), area, rough: true };
+}
+
+// app: { target() -> { name, meshes, one }, all() -> bütün parçalar, request(ids) }
+export class Weight {
+  constructor(app) {
+    this.app = app;
+    this.known = new Map(); // parça no -> { volume, area }
+    this.asked = new Set();
+    $('materials').append(...MATERIALS.map(([name, density]) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = name;
+      b.onclick = () => this.assign(density, name);
+      return b;
+    }));
+    $('density').onchange = e => {
+      const v = parseFloat(e.target.value.replace(',', '.'));
+      if (v > 0 && v < 100) this.assign(v, ''); else this.show();
+    };
+  }
+  clear() { this.known.clear(); this.asked.clear(); }
+  // Aynı parçanın bütün kopyaları aynı malzemeyi alır.
+  assign(density, name) {
+    const ids = new Set(this.app.target().meshes.map(m => m.userData.picks.id));
+    for (const m of this.app.all()) if (ids.has(m.userData.picks.id)) m.userData.material = { density, name };
+    this.show();
+  }
+  receive({ id, volume, area }, visible) { this.known.set(id, { volume, area }); if (visible) this.show(); }
+  show() {
+    const { name, meshes, one } = this.app.target();
+    const solid = meshes.filter(m => m.userData.picks.solid), open = meshes.length - solid.length;
+    const ids = new Set(solid.map(m => m.userData.picks.id)), need = [...ids].filter(id => !this.asked.has(id));
+    const first = one && solid.length && this.known.get(one.userData.picks.id)?.rough ? [one.userData.picks.id] : need; // bakılan parça öne geçer
+    for (const m of solid) if (!this.known.has(m.userData.picks.id)) this.known.set(m.userData.picks.id, rough(m));
+    if (first.length) { first.forEach(id => this.asked.add(id)); this.app.request(first); }
+    const good = solid.filter(m => this.known.get(m.userData.picks.id).volume > 0), broken = solid.length - good.length;
+    const waiting = [...ids].filter(id => this.known.get(id).rough).length, about = waiting ? '≈ ' : '';
+    const given = good.filter(m => m.userData.material), sum = (list, f) => list.reduce((n, m) => n + f(m, this.known.get(m.userData.picks.id)), 0);
+    const grams = sum(given, (m, k) => k.volume / 1000 * m.userData.material.density);
+    $('weightName').textContent = name;
+    $('weightLead').textContent = given.length ? about + mass(grams) : good.length ? 'Malzeme seç' : '–';
+    const rows = [];
+    if (good.length) rows.push(['Hacim', about + volume(sum(good, (m, k) => k.volume))], ['Yüzey alanı', about + surface(sum(good, (m, k) => k.area))]);
+    const same = one && given.length ? this.app.all().filter(m => m.userData.picks.id === one.userData.picks.id).length : 0;
+    if (same > 1) rows.push([`Aynı parçadan ${same} adet`, about + mass(grams * same)]);
+    $('weightRows').replaceChildren(...rows.flatMap(([k, v]) => {
+      const a = document.createElement('dt'), b = document.createElement('dd');
+      a.textContent = k; b.textContent = v;
+      return [a, b];
+    }));
+    const notes = [], skipped = open + broken;
+    if (waiting) notes.push(ids.size > 1 ? `Kesin değer hesaplanıyor: ${ids.size - waiting} / ${ids.size}.` : 'Kesin değer hesaplanıyor.');
+    if (given.length && given.length < good.length) notes.push(`${good.length - given.length} parçanın malzemesi seçilmedi, ağırlığa katılmadı.`);
+    if (skipped) notes.push(meshes.length === 1 ? 'Bu parça kapalı bir gövde değil, hacmi hesaplanamaz.' : `${skipped} parça kapalı bir gövde değil, hesaba katılmadı.`);
+    if (!one && this.app.all().length > 1) notes.push('Tek parça için modelde ona dokun.');
+    $('weightNote').textContent = notes.join(' ');
+    const kinds = new Set(solid.map(m => m.userData.material ? `${m.userData.material.density}|${m.userData.material.name}` : ''));
+    const [only] = kinds, single = kinds.size === 1 && only ? solid[0].userData.material : null;
+    [...$('materials').children].forEach(b => { b.setAttribute('aria-pressed', single?.name === b.textContent); b.disabled = !solid.length; });
+    $('density').value = single ? fmt(single.density, 3) : '';
+    $('density').placeholder = kinds.size > 1 ? 'Karışık' : '';
+    $('density').disabled = !solid.length;
+    $('weightAll').hidden = !one && !this.app.picked();
+  }
+}

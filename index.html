@@ -105,7 +105,9 @@ button:disabled{opacity:.35}
 #cutNote{right:max(16px,env(safe-area-inset-right,0px))}
 .note{position:absolute;top:calc(64px + env(safe-area-inset-top,0px));min-height:44px;background:var(--bar);border:1px solid var(--line);border-radius:22px;padding:0 16px;font-size:14px}
 .note b{color:var(--accent)}
-#edges,#cut,#drawing{grid-column:1/-1;border-top:1px solid var(--line)!important;border-radius:0!important}
+#views .act{grid-column:span 2;border-top:1px solid var(--line);border-radius:0}
+#weightBtn{width:100%;margin-top:10px;border-top:1px solid var(--line);color:var(--accent);font-weight:600}
+#info{padding-bottom:4px}
 #clear{flex:none;min-height:44px;margin:-6px -8px 0 0;padding:0 10px;color:var(--accent);font-weight:600}
 .kinds{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-top:10px}
 .kinds button{min-height:44px;border:1px solid var(--line);border-radius:10px;font-size:14px}
@@ -144,6 +146,24 @@ button:disabled{opacity:.35}
 #drawDims{width:22px;height:22px;margin:0;accent-color:var(--accent)}
 #drawShare{padding:0 12px}
 @media(min-width:700px) and (max-height:520px){#draw{display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr) 300px}#draw header{grid-column:1/-1}#drawSet{border-top:0;border-left:1px solid var(--line);overflow:auto;align-content:start}}
+#weight,#note{padding:8px 14px 12px}
+#weight .row,#note .row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#weight .row b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#weight .row span,#note .row span{flex:none;margin-right:-8px}
+#weight .row button,#note .row button{min-height:44px;padding:0 8px;color:var(--accent);font-weight:600}
+#weightLead{font-size:28px;font-weight:700;line-height:1.15;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+#weightRows{margin-top:6px}
+#weightNote,#noteHint{font-size:14px;max-width:none}
+#weightNote:not(:empty){margin-top:6px}
+#materials button{font-size:13px;padding:0 2px;line-height:1.15}
+#weight label{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:8px;font-size:15px;color:var(--soft)}
+#weight label span{white-space:nowrap}
+#density{width:84px;min-height:44px;margin-right:6px;font:inherit;color:var(--ink);text-align:right;background:var(--bar);border:1px solid var(--line);border-radius:10px;padding:0 10px}
+#noteDim,#noteShare{width:100%;margin-top:10px}
+#noteDim{border:1px solid var(--accent);border-radius:12px;color:var(--accent);font-weight:650}
+#noteForm{position:absolute;z-index:3;top:calc(8px + env(safe-area-inset-top,0px));left:12px;right:12px;max-width:420px;margin:auto;display:flex;gap:4px;align-items:center;background:var(--bar);border:1px solid var(--line);border-radius:14px;padding:8px}
+#noteText{flex:1;min-height:48px;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:0 12px}
+#noteForm button{flex:none;padding:0 10px;color:var(--accent);font-weight:600}
 #drop{position:absolute;inset:12px;border:3px dashed var(--accent);border-radius:18px;pointer-events:none}
 </style>
 </head>
@@ -221,14 +241,32 @@ button:disabled{opacity:.35}
   <label for="cutAt"><span>Konum</span><output id="cutText" for="cutAt"></output></label>
   <input id="cutAt" type="range" min="0" max="1" step="any">
 </section>
+<section id="weight" class="sheet" aria-label="Ağırlık ve hacim" hidden>
+  <div class="row"><b id="weightName"></b><span><button id="weightAll" type="button">Tümü</button><button id="weightClose" type="button">Kapat</button></span></div>
+  <div id="weightLead" aria-live="polite"></div>
+  <dl id="weightRows"></dl>
+  <p id="weightNote"></p>
+  <div class="kinds" id="materials" role="group" aria-label="Malzeme"></div>
+  <label for="density"><span>Yoğunluk</span><span><input id="density" type="text" inputmode="decimal" autocomplete="off">g/cm³</span></label>
+</section>
+<section id="note" class="sheet" aria-label="Not ve işaretleme" hidden>
+  <div class="row"><b>Notlar</b><span><button id="noteDrop" type="button" hidden>Sil</button><button id="noteUndo" type="button">Geri al</button><button id="noteClose" type="button">Kapat</button></span></div>
+  <p id="noteHint" role="status"></p>
+  <div class="kinds" id="noteTools" role="group" aria-label="Araç">
+    <button type="button" data-tool="">Döndür</button><button type="button" data-tool="arrow">Ok</button><button type="button" data-tool="text">Yazı</button><button type="button" data-tool="dim">Ölçü</button>
+  </div>
+  <button id="noteDim" type="button" hidden></button>
+  <button id="noteShare" class="main" type="button">Resim olarak paylaş</button>
+</section>
+<form id="noteForm" hidden><input id="noteText" type="text" maxlength="60" enterkeyhint="done" autocomplete="off" aria-label="Not yazısı" placeholder="Notunu yaz"><button type="submit">Ekle</button><button id="noteCancel" type="button">Vazgeç</button></form>
 <section id="draft" class="sheet" aria-label="Teknik resim için parça seç" hidden>
   <div class="row"><b>Teknik resim</b><button id="draftOff" type="button">Vazgeç</button></div>
   <p id="draftText" role="status"></p>
   <button id="draftGo" class="main" type="button">Resmi hazırla</button>
 </section>
 <button id="cutNote" class="note" type="button" hidden>Kesit açık · <b>Ayarla</b></button>
-<section id="views" class="sheet" aria-label="Görünüşler" hidden><button id="cut" type="button">Kesit al</button><button id="drawing" type="button">Teknik resim</button><button id="edges" type="button" aria-pressed="true">Kenar çizgilerini gizle</button></section>
-<section id="info" class="sheet" aria-label="Model bilgisi" hidden><dl id="facts"></dl></section>
+<section id="views" class="sheet" aria-label="Görünüşler" hidden><button id="cut" class="act" type="button">Kesit al</button><button id="drawing" class="act" type="button">Teknik resim</button><button id="notes" class="act" type="button">Not ekle</button><button id="edges" class="act" type="button" aria-pressed="true">Kenar çizgilerini gizle</button></section>
+<section id="info" class="sheet" aria-label="Model bilgisi" hidden><dl id="facts"></dl><button id="weightBtn" type="button">Ağırlık hesapla</button></section>
 
 <nav id="tools" aria-label="Araçlar" hidden>
   <button id="open" type="button" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M3 19V5h6l2 3h10v11Z"/></svg>Aç</button>
@@ -264,6 +302,6 @@ button:disabled{opacity:.35}
 <input id="file" type="file" multiple hidden aria-label="STEP dosyası seç">
 
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="./app.js?v=12"></script>
+<script type="module" src="./app.js?v=13"></script>
 </body>
 </html>

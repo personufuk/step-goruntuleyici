@@ -1,4 +1,5 @@
 // Teknik resim ekranı: önizleme, kâğıt, ölçek ve görünüş seçimi, PDF paylaşma.
+import { share, safeName } from './paylas.js?v=1';
 import { ALL, SCALES, unmarked, layout, svg, pdf, fontFace } from './resim.js?v=1';
 
 const $ = id => document.getElementById(id);
@@ -81,7 +82,7 @@ async function render() {
   // PDF önceden hazırlanır: paylaşma, dokunuşun hemen ardından açılmalı.
   const blob = await pdf(page), key = [choice.paper, choice.scale, choice.show, choice.dims].join('|');
   if (part !== mine || key !== render.key) return;
-  output = new File([blob], `${part.name.replace(/[\\/:*?"<>|]+/g, '-')}-${choice.paper}.pdf`, { type: 'application/pdf' });
+  output = new File([blob], `${safeName(part.name)}-${choice.paper}.pdf`, { type: 'application/pdf' });
   controls();
 }
 function change(next) {
@@ -109,15 +110,4 @@ $('drawPage').onclick = e => { // dokunulan yere yaklaşır, ikinci dokunuşta s
   const n = page.getBoundingClientRect();
   box.scrollTo(x * n.width - box.clientWidth / 2, y * n.height - box.clientHeight / 2);
 };
-$('drawShare').onclick = async () => {
-  if (!output) return;
-  if (navigator.canShare?.({ files: [output] })) {
-    try { return await navigator.share({ files: [output] }); }
-    catch (e) { if (e.name === 'AbortError') return; console.warn(e); }
-  }
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(output);
-  a.download = output.name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-};
+$('drawShare').onclick = () => { if (output) share(output); };

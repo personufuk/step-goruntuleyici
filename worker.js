@@ -232,6 +232,23 @@ function measure({ ask, items }) {
   } finally { kernel.releaseSince(mark); }
 }
 
+// Hacimler tek tek hesaplanır, araya giren ölçü istekleri beklemez. Son istenen parça öne geçer.
+let waiting = [], counting = false;
+async function volumes(ids) {
+  waiting = [...ids, ...waiting.filter(id => !ids.includes(id))];
+  if (counting) return;
+  counting = true;
+  while (waiting.length) {
+    const id = waiting.shift(), s = protoShapes.get(id);
+    if (!s) continue; // dosya bu arada kapatıldı
+    let volume = 0, area = 0;
+    try { volume = Math.abs(kernel.getVolume(s)); area = kernel.getSurfaceArea(s); } catch (e) { console.warn('hacim', e); }
+    postMessage({ type: 'volume', id, volume, area });
+    await new Promise(next => setTimeout(next));
+  }
+  counting = false;
+}
+
 onmessage = async ({ data }) => {
   try { await ready; } catch { return; }
   if (data.ask) return measure(data);
@@ -240,6 +257,7 @@ onmessage = async ({ data }) => {
     catch (e) { postMessage({ type: 'brep', detail: String(e?.message || e) }); }
     return;
   }
+  if (data.volumes) return volumes(data.volumes);
   if (data.forget) return forget(data.forget);
   try { load(data.buffer, data.file, data.fresh); }
   catch (e) { postMessage({ type: 'error', code: 'dosya', file: data.file, detail: String(e?.message || e) }); }
