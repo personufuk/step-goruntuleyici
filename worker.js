@@ -88,6 +88,7 @@ function bodies(shape) {
   return split.get(shape);
 }
 
+const NO_MESH = { positions: new Float32Array(), normals: new Float32Array(), indices: new Uint32Array(), faceGroups: [], faceGroupsIndexed: [], vertexCount: 0, triangleCount: 0 };
 const DEFAULT = [0.66, 0.69, 0.72];
 
 function load(buffer) {
@@ -112,7 +113,7 @@ function load(buffer) {
     const node = nodes.push({ parent, name: clean(own.name) || clean(info.name) }) - 1;
     const kids = doc.getChildren(target);
     if (kids.length) { for (const k of kids) walk(k, matrix, color, info.hasColor ? rgb(info.color) : fallback, node); return; }
-    if (info.shapeHandle == null) return;
+    if (info.shapeHandle == null || !kernel.subShapeCount(info.shapeHandle, 'edge') && !kernel.subShapeCount(info.shapeHandle, 'face')) return; // boş parça
     const base = info.hasColor ? rgb(info.color) : fallback, solids = bodies(info.shapeHandle);
     solids.forEach((shape, i) => {
       const id = `${target}/${i}`;
@@ -132,10 +133,14 @@ function load(buffer) {
   for (const [id, p] of protos) {
     done++;
     try {
-      const b = kernel.getBoundingBox(p.shape);
-      const diag = Math.hypot(b.xmax - b.xmin, b.ymax - b.ymin, b.zmax - b.zmin) || 1;
-      const mesh = kernel.meshShape(p.shape, { linearDeflection: diag * 0.002, angularDeflection: angular });
-      const wire = kernel.wireframe(p.shape, { source: 'triangulation' });
+      const solid = kernel.subShapeCount(p.shape, 'face') > 0; // değilse yalnız çizgilerden oluşur
+      let mesh = NO_MESH;
+      if (solid) {
+        const b = kernel.getBoundingBox(p.shape, { precise: false }); // kesin kutu büyük montajda saniyeler alır
+        const diag = Math.hypot(b.xmax - b.xmin, b.ymax - b.ymin, b.zmax - b.zmin) || 1;
+        mesh = kernel.meshShape(p.shape, { linearDeflection: diag * 0.002, angularDeflection: angular });
+      }
+      const wire = kernel.wireframe(p.shape, solid ? { source: 'triangulation' } : { source: 'curve', deflection: 0.05 });
       const picks = pickData(id, p.shape, mesh, wire);
       const lines = [];
       for (let g = 0; g < wire.edgeGroups.length; g += 3) {
@@ -152,7 +157,7 @@ function load(buffer) {
         instances: users.get(id).map(({ matrix, color, node }) => ({ matrix, color, node })),
       };
       const buffers = [msg.positions, msg.normals, msg.indices, msg.edgePoints, msg.edgeIndices, colors, picks.faceRanges, picks.edgeRanges, picks.vertices, picks.vertexIds].filter(Boolean).map(a => a.buffer);
-      postMessage(msg, [...new Set(buffers)]);
+      postMessage(msg, [...new Set(buffers)].filter(b => b.byteLength));
     } catch (e) { failed++; console.warn('parça işlenemedi', e); }
   }
   postMessage({ type: 'done', readMs, meshMs: performance.now() - t1, failed });

@@ -61,7 +61,7 @@ canvas.addEventListener('webglcontextrestored', draw);
 
 function measure() {
   const all = new THREE.Box3();
-  for (const o of model.children) if (o.isMesh && o.visible) all.union(o.userData.box);
+  for (const o of model.children) if (o.isMesh && o.visible && !o.userData.box.isEmpty()) all.union(o.userData.box);
   if (all.isEmpty()) return; // her şey gizliyken son görünüm korunur
   box.copy(all);
   box.getCenter(mid);
@@ -447,13 +447,13 @@ let worker, engineReady = false, engineRatio = 0, job = null, usedMB = 0;
 function startWorker() {
   worker?.terminate();
   engineReady = false; engineRatio = 0; usedMB = 0;
-  worker = new Worker(new URL('./worker.js?v=2', import.meta.url), { type: 'module' });
+  worker = new Worker(new URL('./worker.js?v=3', import.meta.url), { type: 'module' });
   worker.onmessage = ({ data }) => onWorker(data);
   worker.onerror = e => onWorker({ type: 'error', code: 'motor', detail: e.message || '' });
 }
 function onWorker(m) {
   if (m.type === 'engine') { engineRatio = m.ratio; if (job && !engineReady) stage('Okuyucu hazırlanıyor', `İlk açılışta indirilir: %${Math.round(m.ratio * 100)}`, m.ratio * 0.4); return; }
-  if (m.type === 'ready') { engineReady = true; if (job) { job.start = performance.now(); stage('Dosya okunuyor', job.name, 0.45); } return; }
+  if (m.type === 'ready') { engineReady = true; if (job) { job.start = performance.now(); reading(); } return; }
   if (m.type === 'error') {
     const had = job;
     job = null;
@@ -470,8 +470,8 @@ function onWorker(m) {
   }
   if (m.type === 'measured') return onMeasured(m);
   if (!job) return;
-  if (m.type === 'read') { Object.assign(job, { parts: m.parts, unique: m.unique }); setTree(m.nodes); stage('Parçalar çiziliyor', `${m.parts} parça`, 0.6); return; }
-  if (m.type === 'part') { addPart(m); stage('Parçalar çiziliyor', `${m.done} / ${m.total}`, 0.6 + 0.4 * m.done / m.total); return; }
+  if (m.type === 'read') { Object.assign(job, { parts: m.parts, unique: m.unique }); setTree(m.nodes); stage('Parçalar çiziliyor', `${m.parts} parça`, 0.7); return; }
+  if (m.type === 'part') { addPart(m); stage('Parçalar çiziliyor', `${m.done} / ${m.total}`, 0.7 + 0.3 * m.done / m.total); return; }
   if (m.type === 'done') finish(m);
 }
 function stage(title, detail, ratio) {
@@ -479,6 +479,18 @@ function stage(title, detail, ratio) {
   $('stage').textContent = title;
   $('detail').textContent = detail;
   $('fill').style.transform = `scaleX(${ratio})`;
+}
+// Okuma tek parça bir iştir ve ara bilgi vermez; geçen süre, takılmadığını gösterir.
+function reading() {
+  const mine = job;
+  clearInterval(reading.timer);
+  const tick = () => {
+    if (job !== mine || mine.parts) return clearInterval(reading.timer);
+    const s = (performance.now() - mine.start) / 1000;
+    stage('Dosya okunuyor', `${fmt(mine.bytes / 1e6)} MB, ${fmt(s, 0)} sn`, 0.4 + 0.3 * (1 - Math.exp(-s / (1 + mine.bytes / 2e6))));
+  };
+  tick();
+  reading.timer = setInterval(tick, 500);
 }
 async function openFile(file) {
   if (!file) return;
@@ -497,7 +509,7 @@ async function openFile(file) {
   $('fname').textContent = file.name;
   $('fsub').textContent = '';
   ready(false);
-  if (engineReady) stage('Dosya okunuyor', file.name, 0.45);
+  if (engineReady) reading();
   else stage('Okuyucu hazırlanıyor', `İlk açılışta indirilir: %${Math.round(engineRatio * 100)}`, engineRatio * 0.4);
   worker.postMessage({ buffer }, [buffer]);
 }
@@ -552,7 +564,7 @@ function addPart(p) {
       o.matrixAutoUpdate = false;
       o.matrix.set(m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8], m[9], m[10], m[11], 0, 0, 0, 1);
     }
-    mesh.userData = { node: i.node, matrix: m, picks: p, lines, box: exactBox(p.positions, mesh.matrix) };
+    mesh.userData = { node: i.node, matrix: m, picks: p, lines, box: exactBox(p.positions.length ? p.positions : p.edgePoints, mesh.matrix) };
     tree.meshes[i.node].push(mesh);
     model.add(mesh, lines);
     job.triangles += p.indices.length / 3;
