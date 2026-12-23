@@ -1,7 +1,8 @@
 // İnternetsiz kullanım: sayfanın dosyalarını cihazda saklar.
 // Büyük okuyucu dosyasını (.wasm) worker.js kendi önbelleğinde tutar.
-const CACHE = 'step-sayfa-10';
-const FILES = ['./', './app.js?v=14', './worker.js?v=12', './olcu.js?v=5', './kesit.js?v=1', './cizim.js?v=3', './paylas.js?v=1', './agirlik.js?v=2', './liste.js?v=1', './notlar.js?v=1', './resim.js?v=2', './resim-yazi.js?v=1', './resim-worker.js?v=2', './ornek-stp.txt', './site.webmanifest', './simge-180.png', './simge-192.png',
+const CACHE = 'step-sayfa-11';
+const FILES = ['./', './app.js?v=15', './worker.js?v=12', './olcu.js?v=5', './kesit.js?v=1', './cizim.js?v=3', './paylas.js?v=1', './agirlik.js?v=2', './liste.js?v=1', './notlar.js?v=1', './resim.js?v=2', './resim-yazi.js?v=1', './resim-worker.js?v=2', './site.webmanifest', './simge-180.png', './simge-192.png',
+  './vendor/three-LICENSE.txt', './vendor/liberation-OFL.txt', './vendor/occt/LICENSE_LGPL_21.txt', './vendor/occt/OCCT_LGPL_EXCEPTION.txt', './vendor/occt/SOURCE.txt', './vendor/occt/LICENSE-MIT.txt', './vendor/occt/LICENSE_RAPIDJSON.txt',
   './vendor/three.module.min.js', './vendor/three.core.min.js',
   ...['index', 'occt-wasm', 'png', 'svg', 'types', 'views', 'xcaf-document', 'font5x7'].map(f => `./vendor/occt/${f}.js`)];
 
@@ -14,7 +15,7 @@ addEventListener('activate', e => {
 addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin || url.pathname.endsWith('.wasm')) return;
-  e.respondWith(e.request.mode === 'navigate' ? page() : file(e.request));
+  e.respondWith(e.request.mode === 'navigate' && !url.pathname.endsWith('.txt') ? page() : file(e.request));
 });
 // Sayfa: internet varsa en yenisi, yoksa ya da 4 saniyede gelmezse saklanan.
 async function page() {

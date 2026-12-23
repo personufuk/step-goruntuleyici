@@ -30,7 +30,21 @@ button:focus-visible,#view:focus-visible{outline:3px solid var(--accent);outline
 #tools svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
 #tools button[aria-pressed=true],#tools button[aria-expanded=true]{color:var(--accent)}
 #tools button:disabled{opacity:.35}
-#start{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;gap:14px;padding:24px;background:var(--bg)}
+#start{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;text-align:center;gap:20px;overflow:auto;padding:calc(20px + env(safe-area-inset-top,0px)) 20px calc(8px + env(safe-area-inset-bottom,0px));background:var(--bg)}
+#start>div{margin:auto;display:grid;justify-items:center;gap:14px}
+#start footer p{max-width:48ch;font-size:12px;line-height:1.45;text-wrap:balance}
+#start footer p+p{margin-top:4px}
+#start footer button{font-size:13px;text-decoration:underline;text-underline-offset:3px;padding:0 12px}
+#legal{position:absolute;inset:0;z-index:3;overflow:auto;background:var(--bg);padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+#legal header{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 16px;background:var(--bg);border-bottom:1px solid var(--line)}
+#legal header button{color:var(--accent);font-weight:600;padding:0 8px;margin-right:-8px}
+#legal article{max-width:68ch;margin:auto;padding:8px 16px 32px;font-size:15px;line-height:1.5}
+#legal h2{font-size:16px;margin:20px 0 6px}
+#legal p,#legal li{max-width:none;color:var(--ink)}
+#legal p+p{margin-top:8px}
+#legal ul{margin:8px 0;padding-left:20px}
+#legal li{margin-top:8px}
+#legal a{color:var(--accent)}
 #start svg{width:min(56vw,230px);height:auto}
 h1{font-size:32px;line-height:1.08;margin:0;letter-spacing:-.02em;text-wrap:balance}
 p{margin:0;color:var(--soft);max-width:34ch}
@@ -205,6 +219,7 @@ button:disabled{opacity:.35}
 <div id="name" hidden><b id="fname"></b><span id="fsub"></span></div>
 
 <main id="start">
+  <div>
   <svg viewBox="0 0 230 190" aria-hidden="true">
     <path d="M115 8 205 58 115 108 25 58Z" fill="#f08a4b"/><path d="M25 58 115 108V182L25 132Z" fill="#c2410c"/><path d="M205 58 115 108V182L205 132Z" fill="#8f2f08"/>
     <ellipse cx="115" cy="58" rx="37" ry="21" fill="#5e1f05"/><path d="M79 63a37 21 0 0 0 72 0 37 17 0 0 0-72 0Z" fill="#a83a0c"/>
@@ -212,9 +227,38 @@ button:disabled{opacity:.35}
   <h1>STEP görüntüleyici</h1>
   <p>Telefonundaki .stp veya .step dosyalarını aç. Dosyalar cihazında kalır, hiçbir yere yüklenmez.</p>
   <button id="openBig" class="main" type="button">STEP dosyası aç</button>
-  <button id="sample" class="plain" type="button">Örnek modeli aç</button>
   <p id="offline" role="status" hidden>İnternetsiz kullanıma hazır</p>
+  </div>
+  <footer>
+    <p>© 2026 personufuk. Tüm hakları saklıdır. Bu yazılımın yapımı ve geliştirilmesi personufuk’a aittir ve 5846 sayılı Fikir ve Sanat Eserleri Kanunu kapsamında korunur. Yazılı izin olmadan kopyalanamaz, değiştirilemez ve dağıtılamaz.</p>
+    <p>Açık kaynak bileşenler kendi lisanslarına tabidir. Open CASCADE Technology © Open Cascade, LGPL 2.1.</p>
+    <button id="legalBtn" type="button">Yasal bilgiler ve lisanslar</button>
+  </footer>
 </main>
+<section id="legal" role="dialog" aria-label="Yasal bilgiler ve lisanslar" hidden>
+  <header><b>Yasal bilgiler ve lisanslar</b><button id="legalClose" type="button">Kapat</button></header>
+  <article>
+    <h2>1. Hak sahipliği</h2>
+    <p>STEP görüntüleyici adlı bu yazılımın yapımı ve geliştirilmesi personufuk’a aittir. Yazılımın özgün kaynak kodu, ekran tasarımı, metinleri ve görselleri üzerindeki, 5846 sayılı Fikir ve Sanat Eserleri Kanunu ile ilgili mevzuattan doğan haklar saklıdır.</p>
+    <h2>2. İzin gerektiren kullanımlar</h2>
+    <p>Hak sahibinin önceden verilmiş yazılı izni olmadan yazılımın tamamı ya da bir bölümü çoğaltılamaz, değiştirilemez, işlenemez, yayılamaz, kiralanamaz, satılamaz ve başka bir adreste ya da uygulamada umuma sunulamaz. İzinsiz kullanım hâlinde kanundan doğan hukuki ve cezai yollara başvurma hakkı saklıdır.</p>
+    <h2>3. Serbest kullanım</h2>
+    <p>Yazılımı resmî adresinden açmak ve olağan amacıyla kullanmak serbesttir. Açtığınız dosyalar ile bunlardan ürettiğiniz ölçü, resim ve PDF’ler üzerinde hak ileri sürülmez.</p>
+    <p>Kanunun, sözleşmeyle kaldırılamayan kullanıcı haklarına ilişkin hükümleri (özellikle 38. madde) saklıdır.</p>
+    <h2>4. Açık kaynak bileşenler</h2>
+    <p>Aşağıdaki bileşenler personufuk’a ait değildir. Hakları kendi sahiplerine aittir ve yalnız kendi lisanslarına tabidir. 1. ve 2. bölümler bu bileşenleri kapsamaz.</p>
+    <ul>
+      <li><b>Open CASCADE Technology</b>, © Open Cascade. STEP okuyucu bu kütüphaneyi kullanır. Lisans: <a href="./vendor/occt/LICENSE_LGPL_21.txt" target="_blank" rel="noopener">LGPL 2.1</a> ve <a href="./vendor/occt/OCCT_LGPL_EXCEPTION.txt" target="_blank" rel="noopener">Open CASCADE istisnası</a>. <a href="./vendor/occt/SOURCE.txt" target="_blank" rel="noopener">Kaynak kodu ve derleme bilgisi</a></li>
+      <li><b>occt-wasm</b>, © 2026 Andy Aragon. Lisans: <a href="./vendor/occt/LICENSE-MIT.txt" target="_blank" rel="noopener">MIT</a></li>
+      <li><b>RapidJSON</b>, © 2015 THL A29 Limited, a Tencent company, and Milo Yip. Lisans: <a href="./vendor/occt/LICENSE_RAPIDJSON.txt" target="_blank" rel="noopener">MIT</a></li>
+      <li><b>three.js</b>, © 2010-2025 three.js authors. Lisans: <a href="./vendor/three-LICENSE.txt" target="_blank" rel="noopener">MIT</a></li>
+      <li><b>Liberation Sans</b> (PDF yazı tipi), © 2010 Google Corporation, © 2012 Red Hat, Inc. Lisans: <a href="./vendor/liberation-OFL.txt" target="_blank" rel="noopener">SIL OFL 1.1</a></li>
+    </ul>
+    <p>LGPL 2.1 uyarınca, Open CASCADE Technology’nin değiştirilmiş bir sürümünü kullanabilmek için yazılımı kendi kullanımınız amacıyla değiştirebilir ve bu değişikliklerin hatalarını ayıklamak için tersine mühendislik yapabilirsiniz. 2. bölüm bu hakları sınırlamaz.</p>
+    <h2>5. İzin ve iletişim</h2>
+    <p>İzin talepleri için: <a href="https://github.com/personufuk" target="_blank" rel="noopener">github.com/personufuk</a></p>
+  </article>
+</section>
 
 <section id="busy" class="sheet" role="status" hidden>
   <div class="row"><div><b id="stage"></b><p id="detail"></p></div><button id="cancel" type="button">Vazgeç</button></div>
@@ -360,6 +404,6 @@ button:disabled{opacity:.35}
 <input id="file" type="file" multiple hidden aria-label="STEP dosyası seç">
 
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="./app.js?v=14"></script>
+<script type="module" src="./app.js?v=15"></script>
 </body>
 </html>

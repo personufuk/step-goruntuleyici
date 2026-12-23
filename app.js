@@ -1124,13 +1124,8 @@ $('openNew').onclick = () => { sheet(); $('file').click(); };
 $('openAdd').onclick = () => { sheet(); $('fileAdd').click(); };
 $('file').onchange = e => { openFiles(e.target.files); e.target.value = ''; };
 $('fileAdd').onchange = e => { openFiles(e.target.files, true); e.target.value = ''; };
-$('sample').onclick = async () => {
-  try {
-    const r = await fetch('./ornek-stp.txt');
-    if (!r.ok) throw 0;
-    openFiles([new File([await r.blob()], 'Örnek bağlama aparatı.stp')]);
-  } catch { fail('Örnek açılamadı', 'İnternet bağlantını kontrol edip yeniden dene.'); }
-};
+$('legalBtn').onclick = () => { $('legal').hidden = false; $('legal').scrollTop = 0; $('legalClose').focus(); };
+$('legalClose').onclick = () => { $('legal').hidden = true; $('legalBtn').focus(); };
 $('cancel').onclick = () => {
   run++;
   queue = [];

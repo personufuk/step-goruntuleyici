@@ -1,0 +1,66 @@
+© 2026 personufuk. Tüm hakları saklıdır. / All rights reserved.
+
+TÜRKÇE
+
+1. Hak sahipliği
+
+STEP görüntüleyici adlı bu yazılımın yapımı ve geliştirilmesi personufuk’a aittir. Yazılımın özgün kaynak kodu, ekran tasarımı, metinleri ve görselleri üzerindeki, 5846 sayılı Fikir ve Sanat Eserleri Kanunu ile ilgili mevzuattan doğan haklar saklıdır.
+
+2. İzin gerektiren kullanımlar
+
+Hak sahibinin önceden verilmiş yazılı izni olmadan yazılımın tamamı ya da bir bölümü çoğaltılamaz, değiştirilemez, işlenemez, yayılamaz, kiralanamaz, satılamaz ve başka bir adreste ya da uygulamada umuma sunulamaz. İzinsiz kullanım hâlinde kanundan doğan hukuki ve cezai yollara başvurma hakkı saklıdır.
+
+3. Serbest kullanım
+
+Yazılımı resmî adresinden açmak ve olağan amacıyla kullanmak serbesttir. Açtığınız dosyalar ile bunlardan ürettiğiniz ölçü, resim ve PDF’ler üzerinde hak ileri sürülmez.
+Kanunun, sözleşmeyle kaldırılamayan kullanıcı haklarına ilişkin hükümleri (özellikle 38. madde) saklıdır.
+
+4. Açık kaynak bileşenler
+
+Aşağıdaki bileşenler personufuk’a ait değildir. Hakları kendi sahiplerine aittir ve yalnız kendi lisanslarına tabidir. 1. ve 2. bölümler bu bileşenleri kapsamaz.
+
+- Open CASCADE Technology, © Open Cascade. STEP okuyucu bu kütüphaneyi kullanır. Lisans: LGPL 2.1 (vendor/occt/LICENSE_LGPL_21.txt) ve Open CASCADE istisnası (vendor/occt/OCCT_LGPL_EXCEPTION.txt). Kaynak kodu ve derleme bilgisi (vendor/occt/SOURCE.txt)
+- occt-wasm, © 2026 Andy Aragon. Lisans: MIT (vendor/occt/LICENSE-MIT.txt)
+- RapidJSON, © 2015 THL A29 Limited, a Tencent company, and Milo Yip. Lisans: MIT (vendor/occt/LICENSE_RAPIDJSON.txt)
+- three.js, © 2010-2025 three.js authors. Lisans: MIT (vendor/three-LICENSE.txt)
+- Liberation Sans (PDF yazı tipi), © 2010 Google Corporation, © 2012 Red Hat, Inc. Lisans: SIL OFL 1.1 (vendor/liberation-OFL.txt)
+
+LGPL 2.1 uyarınca, Open CASCADE Technology’nin değiştirilmiş bir sürümünü kullanabilmek için yazılımı kendi kullanımınız amacıyla değiştirebilir ve bu değişikliklerin hatalarını ayıklamak için tersine mühendislik yapabilirsiniz. 2. bölüm bu hakları sınırlamaz.
+
+5. İzin ve iletişim
+
+İzin talepleri için: github.com/personufuk
+
+
+ENGLISH
+
+This is a translation. If the two texts differ, the Turkish text prevails.
+
+1. Ownership
+
+This software, STEP viewer, was developed by personufuk. All rights in its original source code, screen design, texts and graphics arising from Law No. 5846 on Intellectual and Artistic Works of the Republic of Türkiye and related legislation are reserved.
+
+2. Uses that require permission
+
+Without the prior written permission of the rights holder, the software may not, in whole or in part, be reproduced, modified, adapted, distributed, rented, sold, or made available to the public at another address or in another application. The right to pursue civil and criminal remedies provided by law against unauthorized use is reserved.
+
+3. Permitted use
+
+You may open the software at its official address and use it for its ordinary purpose. No rights are claimed in the files you open or in the measurements, images and PDFs you produce from them.
+Statutory user rights that cannot be excluded by contract, in particular under Article 38 of the Law, remain unaffected.
+
+4. Open source components
+
+The components below do not belong to personufuk. They belong to their respective owners and are governed solely by their own licenses. Sections 1 and 2 do not apply to them.
+
+- Open CASCADE Technology, © Open Cascade. The STEP reader uses this library. License: LGPL 2.1 (vendor/occt/LICENSE_LGPL_21.txt) with the Open CASCADE exception (vendor/occt/OCCT_LGPL_EXCEPTION.txt). Source and build information: vendor/occt/SOURCE.txt
+- occt-wasm, © 2026 Andy Aragon. License: MIT (vendor/occt/LICENSE-MIT.txt)
+- RapidJSON, © 2015 THL A29 Limited, a Tencent company, and Milo Yip. License: MIT (vendor/occt/LICENSE_RAPIDJSON.txt)
+- three.js, © 2010-2025 three.js authors. License: MIT (vendor/three-LICENSE.txt)
+- Liberation Sans (PDF font), © 2010 Google Corporation, © 2012 Red Hat, Inc. License: SIL OFL 1.1 (vendor/liberation-OFL.txt)
+
+As required by LGPL 2.1, you may modify the software for your own use in order to use it with a modified version of Open CASCADE Technology, and you may reverse engineer it to debug such modifications. Section 2 does not limit these rights.
+
+5. Permission and contact
+
+For permission requests: github.com/personufuk
