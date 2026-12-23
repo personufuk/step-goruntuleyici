@@ -1,6 +1,6 @@
 // STEP okuma işi burada, ana ekranı dondurmadan yapılır.
 import { OcctKernel } from './vendor/occt/index.js';
-import { describe, single, pair } from './olcu.js?v=4';
+import { describe, single, pair, anchor } from './olcu.js?v=5';
 
 const WASM = new URL('./vendor/occt/occt-wasm.wasm', import.meta.url);
 const WASM_BYTES = 21533730;
@@ -222,7 +222,7 @@ function measure({ ask, items }) {
   try {
     const parts = items.map(i => describe(kernel, kernel.located(shapes.get(i.part)[i.kind][i.index], i.matrix), i.kind, i.hit));
     const singles = parts.map(single);
-    postMessage({ type: 'measured', ask, singles, pair: parts.length === 2 ? pair(kernel, ...parts, items.map(i => i.hit)) : null });
+    postMessage({ type: 'measured', ask, singles, anchors: parts.map(anchor), pair: parts.length === 2 ? pair(kernel, ...parts, items.map(i => i.hit)) : null });
   } catch (e) {
     console.warn('ölçülemedi', e);
     postMessage({ type: 'measured', ask, failed: true });

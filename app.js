@@ -23,6 +23,7 @@ scene.add(camera, new THREE.HemisphereLight(0xffffff, 0x8a8f96, 1.5));
 let mode = '', fitted = false; // fitted: kullanıcı görünümü elle değiştirmedi
 let model = new THREE.Group();
 scene.add(model);
+const faintEdges = new THREE.LineBasicMaterial({ color: 0x17191b, transparent: true, opacity: 0.22 }); // saydam parçaların kenarları
 const section = new Section();
 scene.add(section.group);
 const edgeMaterial = new THREE.LineBasicMaterial({ color: 0x17191b, transparent: true, opacity: 0.75 });
@@ -106,7 +107,7 @@ $('views').prepend(...VIEWS.map(([label, dir]) => {
 /* ---------- ölçü ---------- */
 const COLORS = ['#0a6cff', '#d6006c'];
 const marks = $('marks'), pen = marks.getContext('2d');
-const tool = { kind: '', picks: [], result: null, ask: 0 };
+const tool = { kind: '', picks: [], result: null, ask: 0, seen: false }; // seen: ölçü dosyaların ekrandaki yerleriyle alındı
 
 const local = new THREE.Matrix4(), tmp = new THREE.Vector3();
 function toScreen(v) {
@@ -116,11 +117,16 @@ function toScreen(v) {
 // Işının ilk çarptığı yer. Kesilen yarı yok sayılır; ışın dolu kesit yüzeyinden girdiyse cap: true döner.
 function firstHit(x, y, meshes = shown()) {
   ray.setFromCamera(new THREE.Vector2(x / canvas.clientWidth * 2 - 1, 1 - y / canvas.clientHeight * 2), camera);
-  const hit = ray.intersectObjects(meshes, false).find(h => !section.hides(h.point));
-  if (!hit || !section.on || !hit.object.userData.picks.solid || section.plane.normal.dot(ray.ray.direction) <= 0) return hit;
-  const inside = tmp.copy(hit.face.normal).transformDirection(hit.object.matrixWorld).dot(ray.ray.direction) > 0; // gövdenin içinden çıkıyor
-  const point = inside && ray.ray.intersectPlane(section.plane, new THREE.Vector3());
-  return point ? { cap: true, object: hit.object, point, distance: point.distanceTo(ray.ray.origin) } : hit;
+  const hits = ray.intersectObjects(meshes, false).filter(h => !section.hides(h.point)), hit = hits[0];
+  if (!hit || !section.on || section.plane.normal.dot(ray.ray.direction) <= 0) return hit;
+  // Işının ilk çarptığı yeri içeriden dışarı doğruysa, düzlem o gövdenin içinden geçiyordur.
+  const met = new Set(), filled = hits.find(h => {
+    if (met.has(h.object) || !h.object.userData.picks.solid) return false;
+    met.add(h.object);
+    return tmp.copy(h.face.normal).transformDirection(h.object.matrixWorld).dot(ray.ray.direction) > 0;
+  });
+  const point = filled && ray.ray.intersectPlane(section.plane, new THREE.Vector3());
+  return point ? { cap: true, object: filled.object, point, distance: point.distanceTo(ray.ray.origin) } : hit;
 }
 // Parmağın altındaki nokta, kenar ya da yüzeyi bulur; arkada kalanları seçmez.
 function pick(x, y) {
@@ -165,11 +171,15 @@ function pick(x, y) {
   const hit = firstHit(x, y, meshes);
   if (!hit || hit.cap) return hit && { cap: true };
   const f = hit.object.userData.picks.faceRanges, at = hit.faceIndex * 3;
-  for (let g = 0; g < f.length; g += 3) if (at >= f[g] && at < f[g] + f[g + 1]) return { mesh: hit.object, kind: 'face', index: f[g + 2], range: g, at: hit.point.clone() };
+  for (let g = 0; g < f.length; g += 3) if (at >= f[g] && at < f[g] + f[g + 1]) return { mesh: hit.object, kind: 'face', index: f[g + 2], range: g, at: hit.point.clone(), normal: hit.face.normal.clone().transformDirection(hit.object.matrixWorld) };
   return null;
 }
 function tapPick(clientX, clientY) {
-  const r = canvas.getBoundingClientRect(), p = pick(clientX - r.left, clientY - r.top);
+  const r = canvas.getBoundingClientRect(), kind = tool.kind;
+  if (mode === 'align') tool.kind = '';
+  const p = pick(clientX - r.left, clientY - r.top);
+  tool.kind = kind;
+  if (mode === 'align') return tapAlign(p);
   if (!p || p.cap) { showMeasure(p ? 'Burası kesit yüzeyi. Ölçü için parçanın kendi kenarına, köşesine ya da yüzeyine dokun.' : tool.kind === 'vertex' ? 'Burada köşe noktası yok. Biraz yakınlaştırıp yeniden dene.' : tool.kind === 'edge' ? 'Burada kenar yok. Biraz yakınlaştırıp yeniden dene.' : 'Modelin üstüne dokun.'); return; }
   const same = tool.picks.findIndex(q => q.mesh === p.mesh && q.kind === p.kind && q.index === p.index);
   if (same >= 0) dropPick(same);
@@ -180,6 +190,19 @@ function tapPick(clientX, clientY) {
   }
   recolor();
   ask();
+}
+function tapAlign(p) {
+  align.note = !p ? 'Modelin üstüne dokun.' : p.cap ? 'Burası kesit yüzeyi. Parçanın kendi deliğine ya da yüzeyine dokun.' : '';
+  if (p && !p.cap) {
+    if (tool.picks.length === 2) clearPicks();
+    if (tool.picks[0]?.mesh.userData.move === p.mesh.userData.move) { clearPicks(); align.note = 'Yerinde kalacak dosyadaki seçim değişti. Şimdi diğer dosyada aynı yere dokun.'; }
+    if (p.kind === 'face') p.glow = glow(p);
+    tool.picks.push(p);
+    recolor();
+    if (tool.picks.length === 2) ask();
+  }
+  showAlign();
+  draw();
 }
 function glow(p) { // seçilen yüzeyi boyar
   const g = new THREE.BufferGeometry(), f = p.mesh.userData.picks.faceRanges, src = p.mesh.geometry;
@@ -197,15 +220,23 @@ function dropPick(i) {
   if (p.glow) { scene.remove(p.glow); p.glow.geometry.dispose(); p.glow.material.dispose(); }
 }
 function clearPicks() { while (tool.picks.length) dropPick(0); tool.result = null; tool.ask++; }
-function ask() { // dosyalar yan yana dizili olsa da ölçü orijinal konumlarla alınır
+// Ölçü dosyaların orijinal konumlarıyla alınır. Yalnız üst üste getirilmiş iki dosya arasında ekrandaki yerler geçerlidir.
+function ask() {
+  const [a, b] = tool.picks;
   tool.result = null;
+  tool.seen = mode === 'measure' && !!b && a.mesh.userData.move !== b.mesh.userData.move && ['center', 'point'].includes(layout);
   const id = ++tool.ask;
   if (tool.picks.length && !worker) startWorker();
-  if (tool.picks.length) worker.postMessage({ ask: id, items: tool.picks.map(p => ({ part: p.mesh.userData.picks.id, matrix: p.mesh.userData.matrix, kind: p.kind, index: p.index, hit: p.at.clone().sub(p.mesh.userData.shift).toArray() })) });
+  if (tool.picks.length) worker.postMessage({ ask: id, items: tool.picks.map(p => ({
+    part: p.mesh.userData.picks.id, kind: p.kind, index: p.index,
+    matrix: tool.seen ? p.mesh.matrix.clone().transpose().elements.slice(0, 12) : p.mesh.userData.matrix,
+    hit: (tool.seen ? p.at : p.at.clone().applyMatrix4(p.mesh.userData.move.clone().invert())).toArray(),
+  })) });
   showMeasure();
 }
 function onMeasured(m) {
   if (m.ask !== tool.ask) return;
+  if (mode === 'align') { if (tool.picks.length === 2) alignPicked(m); return; }
   tool.result = m;
   showMeasure(m.failed ? 'Bu seçim ölçülemedi. Başka bir yer seç.' : '');
 }
@@ -214,12 +245,13 @@ function say(r) {
   return `${r.prefix || ''}${v}${r.unit === '°' ? '°' : ' ' + r.unit}`;
 }
 function showMeasure(note = '') {
+  if (mode === 'align') return draw();
   const m = tool.result, n = tool.picks.length;
   const one = m && !m.failed && m.singles[0], rows = !one ? [] : m.pair ? m.pair.rows : one.rows;
   const xyz = one && !m.pair && one.title === 'Nokta';
   $('leadName').textContent = !rows.length ? '' : m.pair ? rows[0].label : `${one.title}${xyz ? '' : ' · ' + rows[0].label}${one.approx ? ' (yaklaşık)' : ''}`;
   $('lead').textContent = !rows.length ? '' : xyz ? rows.map(r => fmt(r.value, 3)).join(' ; ') : say(rows[0]);
-  $('hint').textContent = note || (n === 0 ? 'Bir nokta, kenar, delik ya da yüzeye dokun.' : n === 1 && m ? 'Mesafe veya açı için ikinci yere dokun.' : n && !m ? 'Ölçülüyor…' : m?.pair && arranged && tool.picks[0].mesh.userData.shift !== tool.picks[1].mesh.userData.shift ? 'Dosyalar yan yana dizili. Bu ölçü orijinal konumlarına göredir.' : '');
+  $('hint').textContent = note || (n === 0 ? 'Bir nokta, kenar, delik ya da yüzeye dokun.' : n === 1 && m ? 'Mesafe veya açı için ikinci yere dokun.' : n && !m ? 'Ölçülüyor…' : m?.pair && layout !== 'home' && tool.picks[0].mesh.userData.move !== tool.picks[1].mesh.userData.move ? (tool.seen ? 'Bu ölçü dosyaların hizalanmış konumuna göredir.' : 'Dosyalar yan yana dizili. Bu ölçü orijinal konumlarına göredir.') : '');
   $('rows').replaceChildren(...(xyz ? [] : rows.slice(1)).flatMap(r => {
     const a = document.createElement('dt'), b = document.createElement('dd');
     a.textContent = r.label; b.textContent = say(r);
@@ -233,7 +265,7 @@ function drawMarks() {
   if (marks.width !== Math.round(w * dpr) || marks.height !== Math.round(h * dpr)) { marks.width = Math.round(w * dpr); marks.height = Math.round(h * dpr); }
   pen.setTransform(dpr, 0, 0, dpr, 0, 0);
   pen.clearRect(0, 0, w, h);
-  if (mode !== 'measure') return;
+  if (mode !== 'measure' && mode !== 'align') return;
   pen.lineCap = pen.lineJoin = 'round';
   const stroke = (pts, color, width, dash = []) => {
     pen.beginPath();
@@ -243,6 +275,7 @@ function drawMarks() {
     pen.setLineDash([]);
   };
   const dot = ([x, y], color, r = 6) => { pen.beginPath(); pen.arc(x, y, r, 0, 7); pen.fillStyle = color; pen.fill(); pen.lineWidth = 2; pen.strokeStyle = '#fff'; pen.stroke(); };
+  const seat = (p, c) => { const v = new THREE.Vector3(...c); return toScreen(tool.seen ? v : v.applyMatrix4(p.mesh.userData.move)); };
   tool.picks.forEach((p, i) => {
     if (p.kind === 'vertex') dot(toScreen(p.at.clone()), COLORS[i]);
     if (p.kind === 'edge') {
@@ -251,11 +284,11 @@ function drawMarks() {
       stroke(pts, COLORS[i], 4);
     }
     const c = tool.result?.singles?.[i]?.center;
-    if (c) dot(toScreen(new THREE.Vector3(...c).add(p.mesh.userData.shift)), COLORS[i], 4);
+    if (c) dot(seat(p, c), COLORS[i], 4);
   });
   const m = tool.result;
   if (!m || m.failed) return;
-  const line = m.pair?.line?.map((p, i) => toScreen(new THREE.Vector3(...p).add(tool.picks[m.pair.swapped ? 1 - i : i].mesh.userData.shift)));
+  const line = m.pair?.line?.map((p, i) => seat(tool.picks[m.pair.swapped ? 1 - i : i], p));
   if (line) { stroke(line, '#17191b', 2, [6, 5]); line.forEach(p => dot(p, '#17191b', 3.5)); }
   if (m.pair ? !line : m.singles[0].title === 'Nokta') return;
   const [x, y] = line ? [(line[0][0] + line[1][0]) / 2, (line[0][1] + line[1][1]) / 2] : toScreen(tool.picks[0].at.clone());
@@ -312,8 +345,8 @@ function listParts() {
   $('hiddenNote').hidden = !hidden || mode === 'parts';
   if (mode !== 'parts') return;
   $('arrange').hidden = docs.length < 2;
-  $('arrange').children[0].textContent = arranged ? 'Orijinal konum' : 'Yan yana diz';
-  $('arrange').children[1].textContent = arranged ? `Açık ${fmt(docs.length)} farklı STEP dosyasını orijinal konuma alır` : `Açık ${fmt(docs.length)} farklı STEP dosyasını yan yana dizer`;
+  $('arrangeText').textContent = `Açık ${fmt(docs.length)} farklı STEP dosyası ${LAYOUT[layout]}`;
+  for (const b of $('layouts').children) b.setAttribute('aria-pressed', b.dataset.layout === layout);
   const rows = [];
   let unnamed = 0;
   const add = (i, depth, doc) => {
@@ -335,6 +368,13 @@ function listParts() {
     };
     if (!leaf) button('fold', `${name}: alt parçalar`, ICON.fold).setAttribute('aria-expanded', !tree.folded.has(i));
     button('eye', `${name}: ${on ? 'gizle' : 'göster'}`, on ? ICON.on : ICON.off);
+    const seen = [...new Set(meshes.filter(m => m.userData.picks.solid || m.geometry.index.count).map(m => hex(m.userData.paint || m.userData.base.rgb)))].slice(0, 4);
+    if (seen.length) {
+      const i = document.createElement('i');
+      i.style.background = seen.length === 1 ? seen[0] : `conic-gradient(${seen.map((c, n) => `${c} ${n / seen.length * 100}% ${(n + 1) / seen.length * 100}%`)})`;
+      if (meshes.every(m => m.userData.alpha < 1)) i.style.opacity = 0.4;
+      button('dot', `${name}: renk ve saydamlık`, '', '').append(i);
+    }
     button('nm', '', '', name);
     if (doc) li.className = 'file';
     if (all.length > 1 && meshes.length < all.length) button('only', `Yalnız ${name}`, '', 'Yalnız');
@@ -356,6 +396,7 @@ $('list').onclick = e => {
   if (b.className === 'eye') { show(meshes, !meshes.some(m => m.visible)); visibilityChanged(); }
   if (b.className === 'drop') closeDoc(docs.find(d => d.node === i));
   if (b.className === 'only') { show(model.children.filter(o => o.isMesh), false); show(meshes, true); visibilityChanged(); fit(); }
+  if (b.className === 'dot') { painting = i; $('paintName').textContent = b.parentElement.querySelector('.nm').textContent; showPaint(); sheet('paint'); }
   if (b.className === 'nm') { pickPart(i === tree.picked ? -1 : i); listParts(); }
 };
 function pickPart(i) { // seçilen parçayı modelde parlatır
@@ -421,44 +462,141 @@ function cutSoon() { // çubuk sürüklenirken her karede en çok bir kez keser
   requestAnimationFrame(() => { cutting = false; cutModel(); });
 }
 
-/* ---------- yan yana dizme ---------- */
-// Her dosya tek bütün olarak kayar. doc.shift: orijinal konumundan ne kadar kaydığı.
-let arranged = false, rowAxis = 'x', rowDir = 1;
-function placeDocs() {
-  clearPicks();
-  const other = rowAxis === 'x' ? 'y' : 'x', mid = b => (b.min[other] + b.max[other]) / 2;
-  const [near, far] = rowDir > 0 ? ['min', 'max'] : ['max', 'min'];
-  const homes = docs.map(d => under(d.node).reduce((b, o) => b.union(o.userData.box), new THREE.Box3()).translate(tmp.copy(d.shift).negate()));
-  const gap = 0.12 * Math.max(0, ...homes.map(b => b.max[rowAxis] - b.min[rowAxis])) * rowDir, first = homes[0];
-  let edge = first?.[far][rowAxis];
-  docs.forEach((d, i) => {
-    const b = homes[i], to = new THREE.Vector3();
-    if (arranged && i) {
-      to[rowAxis] = edge + gap - b[near][rowAxis];
-      to[other] = mid(first) - mid(b);
-      to.z = first.min.z - b.min.z; // hepsi aynı zemine oturur
-      edge = to[rowAxis] + b[far][rowAxis];
-    }
-    const step = to.clone().sub(d.shift);
-    for (const mesh of under(d.node)) {
-      const m = mesh.userData.matrix;
-      for (const o of [mesh, mesh.userData.lines]) { o.matrix.setPosition(m[3] + to.x, m[7] + to.y, m[11] + to.z); o.matrixWorldNeedsUpdate = true; }
-      mesh.userData.box.translate(step);
-    }
-    d.shift.copy(to);
-  });
-  pickPart(tree.picked);
-}
-$('arrange').onclick = () => {
-  arranged = !arranged;
-  const r = right(); // ekranda soldan sağa en yakın eksen, dosyalar birbirinin arkasında kalmasın
-  rowAxis = Math.abs(r.y) > Math.abs(r.x) + 0.01 ? 'y' : 'x';
-  rowDir = r[rowAxis] < 0 ? -1 : 1;
+/* ---------- yerleşim ---------- */
+// Her dosya tek bütün olarak taşınır. doc.move: orijinal konumundan ekrandaki yerine götüren matris.
+let layout = 'home', rowAxis = 'x', rowDir = 1;
+const LAYOUT = { home: 'orijinal konumunda', row: 'yan yana dizili', center: 'merkezleri çakışık', point: 'noktadan hizalı' };
+const homeBox = d => under(d.node).reduce((b, o) => b.union(o.userData.home), new THREE.Box3());
+function setLayout(next) {
+  if (next === 'row') {
+    const r = right(); // ekranda soldan sağa en yakın eksen, dosyalar birbirinin arkasında kalmasın
+    rowAxis = Math.abs(r.y) > Math.abs(r.x) + 0.01 ? 'y' : 'x';
+    rowDir = r[rowAxis] < 0 ? -1 : 1;
+  }
+  layout = next;
   placeDocs();
   measure();
   listParts();
   fit();
+}
+function placeDocs() {
+  const homes = docs.map(homeBox), first = homes[0], mid = b => b.getCenter(new THREE.Vector3());
+  const [near, far] = rowDir > 0 ? ['min', 'max'] : ['max', 'min'];
+  const gap = 0.12 * Math.max(0, ...homes.map(b => b.max[rowAxis] - b.min[rowAxis])) * rowDir;
+  let edge = first?.[far][rowAxis];
+  if (layout !== 'point') docs.forEach((d, i) => { // noktadan hizalamada herkes yerinde kalır
+    const b = homes[i], to = new THREE.Vector3();
+    if (i && layout !== 'home') to.copy(mid(first)).sub(mid(b));
+    if (i && layout === 'row') {
+      to[rowAxis] = edge + gap - b[near][rowAxis];
+      to.z = first.min.z - b.min.z; // hepsi aynı zemine oturur
+      edge = to[rowAxis] + b[far][rowAxis];
+    }
+    d.move.makeTranslation(to);
+  });
+  applyMoves();
+}
+function applyMoves() {
+  clearPicks();
+  for (const d of docs) {
+    const e = d.move.elements, turned = Math.abs(e[0] - 1) + Math.abs(e[5] - 1) + Math.abs(e[10] - 1) > 1e-12;
+    for (const mesh of under(d.node)) {
+      const { matrix, home, box, picks, lines } = mesh.userData;
+      for (const o of [mesh, lines]) { o.matrix.multiplyMatrices(d.move, rowMajor(matrix)); o.matrixWorldNeedsUpdate = true; }
+      if (turned) box.copy(exactBox(picks.positions.length ? picks.positions : picks.edgePoints, mesh.matrix));
+      else box.copy(home).translate(tmp.setFromMatrixPosition(d.move));
+    }
+  }
+  pickPart(tree.picked);
+}
+$('layouts').onclick = e => {
+  const next = e.target.dataset.layout;
+  if (next === 'point') { if (layout !== 'point') setLayout('row'); setMode('align'); } // seçerken dosyalar üst üste olmasın
+  else if (next) setLayout(next);
 };
+
+/* ---------- noktadan hizalama ---------- */
+// İlk seçilen dosya yerinde kalır, ikinci seçilen onun üstüne oturur.
+const align = { first: null, undo: [], note: '' };
+function showAlign() {
+  $('alignText').textContent = align.note || (tool.picks.length ? 'Şimdi diğer dosyada aynı yere dokun. O dosya ilkinin üstüne oturur.' : 'Önce yerinde kalacak dosyada bir delik, yüzey ya da köşeye dokun.');
+  $('alignBack').disabled = !align.undo.length;
+}
+function alignPicked(m) { // m: iki seçimin orijinal konumdaki yeri ve yönü
+  const [a, b] = tool.picks, [A, B] = m.failed ? [{}, {}] : m.anchors;
+  if (!A.kind || A.kind !== B.kind) {
+    dropPick(1);
+    align.note = 'Bu ikisi birbirine oturmuyor. Diğer dosyada aynı türden bir yer seç: delikse delik, düz yüzeyse düz yüzey.';
+    return showAlign();
+  }
+  const world = (q, f) => {
+    const p = new THREE.Vector3(...f.p).applyMatrix4(q.mesh.userData.move), d = f.d && new THREE.Vector3(...f.d).transformDirection(q.mesh.userData.move);
+    if (d && q.normal && f.kind === 'yüzey' && d.dot(q.normal) < 0) d.negate(); // yüzeyin dışa bakan yönü
+    return { p, d };
+  };
+  const s = world(a, A), t = world(b, B), turn = new THREE.Quaternion(), move = b.mesh.userData.move;
+  if (s.d && t.d) {
+    if (A.kind === 'eksen' && s.d.dot(t.d) < 0) t.d.negate();
+    if (s.d.distanceTo(t.d) > 1e-6) turn.setFromUnitVectors(t.d, s.d);
+  }
+  const step = s.p.clone().sub(t.p);
+  if (A.kind === 'yüzey') step.copy(s.d).multiplyScalar(s.p.clone().sub(t.p).dot(s.d)); // yüzey yalnız kendi yönünde kayar
+  align.undo.push({ layout, moves: docs.map(d => [d, d.move.clone()]) });
+  move.premultiply(new THREE.Matrix4().makeTranslation(t.p.clone().negate()))
+    .premultiply(new THREE.Matrix4().makeRotationFromQuaternion(turn))
+    .premultiply(new THREE.Matrix4().makeTranslation(t.p.clone().add(step)));
+  layout = 'point';
+  applyMoves();
+  measure();
+  fit();
+  align.note = 'Hizalandı. Bitti’ye dokun ya da başka bir yerden yeniden hizala.';
+  showAlign();
+}
+$('alignBack').onclick = () => {
+  const last = align.undo.pop();
+  for (const [d, m] of last.moves) d.move.copy(m);
+  layout = last.layout;
+  align.note = '';
+  applyMoves();
+  measure();
+  fit();
+  showAlign();
+};
+$('alignDone').onclick = () => setMode('parts');
+
+/* ---------- renk ve saydamlık ---------- */
+// Ölçü seçiminin mavi ve pembesine yakın renk yok.
+const PAINTS = [['Açık gri', '#c3c8cd'], ['Koyu gri', '#565c63'], ['Sarı', '#f2c230'], ['Turuncu', '#ef8a34'], ['Kahverengi', '#8d6240'], ['Açık yeşil', '#a8cf45'], ['Yeşil', '#3f9b4f'], ['Turkuaz', '#1fb5ad']];
+const hex = rgb => '#' + new THREE.Color().setRGB(...rgb, THREE.SRGBColorSpace).getHexString();
+let painting = -1;
+function dress(mesh) { // parçanın o anki rengini ve saydamlığını uygular
+  const { paint, base, alpha, lines, layer } = mesh.userData;
+  mesh.material = material(paint || base.rgb, !paint && base.vertex, layer, alpha);
+  lines.material = alpha < 1 ? faintEdges : edgeMaterial;
+}
+function repaint(change) {
+  for (const m of under(painting)) { Object.assign(m.userData, change); dress(m); }
+  showPaint();
+  listParts();
+  draw();
+}
+function showPaint() {
+  const all = under(painting).map(m => m.userData), same = (o, k, v) => o.setAttribute('aria-pressed', all.every(u => u[k] && (k === 'paint' ? hex(u.paint) : String(u.alpha)) === v));
+  for (const b of $('swatches').children) same(b, 'paint', b.dataset.color);
+  for (const b of $('alphas').children) same(b, 'alpha', b.dataset.alpha);
+  $('paintBack').disabled = !all.some(u => u.paint);
+}
+$('swatches').append(...PAINTS.map(([name, color]) => {
+  const b = document.createElement('button'), i = document.createElement('i');
+  b.type = 'button'; b.dataset.color = color; b.setAttribute('aria-label', name);
+  i.style.background = color;
+  b.append(i);
+  b.onclick = () => repaint({ paint: [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16) / 255) });
+  return b;
+}));
+$('alphas').onclick = e => { if (e.target.dataset.alpha) repaint({ alpha: +e.target.dataset.alpha }); };
+$('paintBack').onclick = () => repaint({ paint: null });
+$('paintDone').onclick = () => sheet();
 
 /* ---------- dokunma ---------- */
 const fingers = new Map();
@@ -524,7 +662,7 @@ function lift(e) {
   if (!fingers.delete(e.pointerId)) return;
   if (fingers.size === 1) { const [f] = fingers.values(); pickPivot(f.x, f.y); }
   if (!fingers.size && e.type === 'pointerup' && moved < 8) {
-    if (mode === 'measure') tapPick(e.clientX, e.clientY);
+    if (mode === 'measure' || mode === 'align') tapPick(e.clientX, e.clientY);
     else if (mode === 'parts') tapPart(e.clientX, e.clientY);
     else if (e.timeStamp - lastTap < 320) { fit(); lastTap = 0; } else lastTap = e.timeStamp;
   }
@@ -640,7 +778,7 @@ async function next() {
   const mine = run, item = queue.shift();
   if (!item) return settle();
   const { file, nth, of } = item;
-  const me = job = { id: ++lastId, name: file.name, bytes: file.size, start: performance.now(), triangles: 0, nth, of, shift: new THREE.Vector3() };
+  const me = job = { id: ++lastId, name: file.name, bytes: file.size, start: performance.now(), triangles: 0, nth, of, move: new THREE.Matrix4() };
   if (engineReady) reading();
   else stage('Okuyucu hazırlanıyor', `İlk açılışta indirilir: %${Math.round(engineRatio * 100)}`, engineRatio * 0.4);
   let buffer;
@@ -680,7 +818,7 @@ function closeDoc(d) {
   docs = docs.filter(o => o !== d);
   worker?.postMessage({ forget: d.id });
   if (!docs.length) { clear(); return home(); }
-  arranged = arranged && docs.length > 1;
+  if (docs.length < 2) layout = 'home';
   placeDocs();
   describeDocs();
   visibilityChanged();
@@ -690,7 +828,7 @@ function closeDoc(d) {
 function settle() {
   $('busy').hidden = true;
   if (docs.length) {
-    if (arranged) placeDocs(); // yeni eklenen dosya da sıraya girer
+    if (layout !== 'home') placeDocs(); // yeni eklenen dosya da sıraya girer
     measure();
     if (adding) fit(); else look(VIEWS[0][1]);
     describeDocs(performance.now() - batchStart);
@@ -700,12 +838,11 @@ function settle() {
   if (problems.length) fail(docs.length ? 'Bazı şeyler açılamadı' : 'Dosya açılamadı', problems.join(' '));
   problems = [];
 }
-const tmpBox = new THREE.Box3();
 let took = 0;
 function describeDocs(ms) {
   if (ms) took = ms;
   const all = new THREE.Box3(), sum = k => docs.reduce((n, d) => n + d[k], 0);
-  for (const o of model.children) if (o.isMesh && !o.userData.box.isEmpty()) all.union(tmpBox.copy(o.userData.box).translate(tmp.copy(o.userData.shift).negate())); // dizili olsa da orijinal konumdaki ölçü
+  for (const o of model.children) if (o.isMesh && !o.userData.box.isEmpty()) all.union(o.userData.home); // dizili olsa da orijinal konumdaki ölçü
   const s = all.getSize(new THREE.Vector3()), size = `${fmt(s.x)} × ${fmt(s.y)} × ${fmt(s.z)} mm`, parts = sum('parts'), unique = sum('unique'), bytes = sum('bytes');
   $('fname').textContent = docs.length > 1 ? `${docs.length} dosya` : docs[0].name;
   $('fsub').textContent = size;
@@ -726,7 +863,7 @@ function describeDocs(ms) {
 }
 function clear() {
   section.stop();
-  arranged = false;
+  layout = 'home';
   setMode('');
   clearTree();
   $('hiddenNote').hidden = true;
@@ -739,12 +876,15 @@ function clear() {
   box.makeEmpty();
   draw();
 }
-function material(rgb, vertex) {
-  const key = vertex ? 'v' : rgb.map(c => c.toFixed(3)).join();
+const rowMajor = m => new THREE.Matrix4().set(...m, 0, 0, 0, 1);
+// layer: üst üste gelen dosyalarda çakışan yüzeyler titremesin diye her dosya bir tık geriden çizilir, saydam olan önde kalır.
+function material(rgb, vertex, layer, alpha = 1) {
+  const key = [vertex ? 'v' : rgb.map(c => c.toFixed(3)), alpha, layer].join('/'), back = alpha < 1 ? layer * 0.2 : 1 + layer;
   let m = materials.get(key);
   if (!m) {
-    m = new THREE.MeshStandardMaterial({ roughness: 0.62, metalness: 0.05, side: THREE.DoubleSide, vertexColors: vertex, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+    m = new THREE.MeshStandardMaterial({ roughness: 0.62, metalness: 0.05, side: THREE.DoubleSide, vertexColors: vertex, polygonOffset: true, polygonOffsetFactor: back, polygonOffsetUnits: back });
     if (!vertex) m.color.setRGB(...rgb, THREE.SRGBColorSpace);
+    if (alpha < 1) Object.assign(m, { transparent: true, opacity: alpha, depthWrite: false, forceSinglePass: true });
     materials.set(key, m);
   }
   return m;
@@ -768,17 +908,17 @@ function addPart(p) {
   e.setAttribute('position', new THREE.BufferAttribute(p.edgePoints, 3));
   e.setIndex(new THREE.BufferAttribute(p.edgeIndices, 1));
   for (const i of p.instances) {
-    const own = !i.color && p.colors;
-    const mesh = new THREE.Mesh(g, material(i.color || p.color, !!own));
+    const own = !i.color && !!p.colors;
+    const mesh = new THREE.Mesh(g, material(i.color || p.color, own, job.id % 4));
     const lines = new THREE.LineSegments(e, edgeMaterial);
     lines.visible = $('edges').getAttribute('aria-pressed') === 'true';
     const m = i.matrix;
     for (const o of [mesh, lines]) {
       o.matrixAutoUpdate = false;
-      o.matrix.set(m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8], m[9], m[10], m[11], 0, 0, 0, 1);
+      o.matrix.copy(rowMajor(m));
     }
-    const node = job.node + 1 + i.node;
-    mesh.userData = { node, matrix: m, picks: p, lines, shift: job.shift, box: exactBox(p.positions.length ? p.positions : p.edgePoints, mesh.matrix) };
+    const node = job.node + 1 + i.node, home = exactBox(p.positions.length ? p.positions : p.edgePoints, mesh.matrix);
+    mesh.userData = { node, matrix: m, picks: p, lines, move: job.move, home, box: home.clone(), base: { rgb: i.color || p.color, vertex: own }, paint: null, alpha: 1, layer: job.id % 4 };
     tree.meshes[node].push(mesh);
     model.add(mesh, lines);
     job.triangles += p.indices.length / 3;
@@ -792,15 +932,15 @@ function addPart(p) {
 /* ---------- arayüz ---------- */
 // mode: açık kalan çalışma paneli (ölçü, parçalar). sheet: geçici panel (aç, görünüş, bilgi).
 function sheet(id) {
-  for (const [panel, button] of [['opener', 'open'], ['views', 'viewBtn'], ['info', 'infoBtn']]) {
+  for (const [panel, button] of [['opener', 'open'], ['views', 'viewBtn'], ['info', 'infoBtn'], ['paint', 'partsBtn']]) {
     const open = panel === id && $(panel).hidden;
     $(panel).hidden = !open;
     $(button).setAttribute('aria-expanded', open);
     if (open) id = 'open';
   }
-  for (const [panel, button] of [['measure', 'measureBtn'], ['parts', 'partsBtn'], ['section', 'viewBtn']]) {
+  for (const [panel, button] of [['measure', 'measureBtn'], ['parts', 'partsBtn'], ['section', 'viewBtn'], ['align', 'partsBtn']]) {
     $(panel).hidden = mode !== panel || id === 'open';
-    $(button).setAttribute('aria-pressed', mode === panel);
+    if (panel !== 'align' || mode === panel) $(button).setAttribute('aria-pressed', mode === panel);
   }
 }
 function setMode(next) {
@@ -809,6 +949,7 @@ function setMode(next) {
   pickPart(-1);
   sheet();
   if (mode === 'measure') showMeasure();
+  if (mode === 'align') { align.undo = []; align.note = ''; showAlign(); }
   listParts();
   showCut();
   if (fitted) fit(); // panel modelin üstünü kapatmasın

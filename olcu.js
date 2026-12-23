@@ -27,7 +27,7 @@ export function describe(k, shape, kind, hit) {
   if (kind === 'vertex') return { shape, kind, type: 'point', p: arr(k.vertexPosition(shape)) };
   if (kind === 'edge') {
     const c = k.curveData(shape), length = k.curveLength(shape);
-    if (c.kind === 'line') return { shape, kind, type: 'line', p: onEdge(k, shape, hit), d: unit(arr(c.direction)), length };
+    if (c.kind === 'line') return { shape, kind, type: 'line', p: onEdge(k, shape, hit), d: unit(arr(c.direction)), length, mid: arr(k.curvePointAtParam(shape, (c.first + c.last) / 2)) };
     if (c.kind === 'circle') return { shape, kind, type: 'circle', p: arr(c.center), d: unit(arr(c.axis)), r: c.radius, sweep: c.last - c.first, length };
     const fit = fitCircle(k, shape, length);
     if (fit) return { shape, kind, type: 'circle', approx: true, ...fit, length };
@@ -39,7 +39,7 @@ export function describe(k, shape, kind, hit) {
   if (!['cylinder', 'cone', 'sphere', 'torus'].includes(s.kind)) return { ...base, type: 'surface' };
   const uv = k.uvBounds(shape), inner = (k.shapeOrientation(shape) === 'reversed') === s.isDirect;
   Object.assign(base, { p: arr(s.location), d: unit(arr(s.axis)), inner, sweep: uv.uMax - uv.uMin });
-  if (s.kind === 'cylinder') return { ...base, r: s.radius, height: uv.vMax - uv.vMin };
+  if (s.kind === 'cylinder') return { ...base, r: s.radius, height: uv.vMax - uv.vMin, mid: add(base.p, base.d, (uv.vMin + uv.vMax) / 2) };
   if (s.kind === 'cone') return { ...base, angle: Math.abs(s.semiAngle) * 2, radii: [uv.vMin, uv.vMax].map(v => Math.abs(s.refRadius + v * Math.sin(s.semiAngle))).sort((a, b) => b - a) };
   if (s.kind === 'sphere') return { ...base, r: s.radius };
   return { ...base, r: s.minorRadius, major: s.majorRadius };
@@ -84,6 +84,12 @@ export function single(e) {
     case 'torus': return { title: 'Halka yüzey', rows: [{ ...mm('Kesit yarıçapı', e.r), prefix: 'R' }, { ...mm('Halka çapı', e.major * 2), prefix: 'Ø' }, area] };
     default: return { title: 'Serbest yüzey', rows: [area] };
   }
+}
+
+// Hizalama için seçimin yeri ve yönü. Yalnız aynı türden iki yer birbirine oturtulur.
+export function anchor(e) {
+  const kind = isPoint(e) ? 'nokta' : e.type === 'plane' ? 'yüzey' : isAxis(e) ? 'eksen' : '';
+  return { kind, p: e.mid || e.p, d: e.d };
 }
 
 const isPoint = e => e.type === 'point' || e.type === 'sphere';

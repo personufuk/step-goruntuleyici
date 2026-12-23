@@ -43,10 +43,10 @@ p{margin:0;color:var(--soft);max-width:34ch}
 #views button{border-radius:10px;font-size:15px}
 #views button:active{background:var(--line)}
 #opener{display:grid;gap:4px;padding:8px}
-#opener button,#arrange:not([hidden]){display:grid;gap:1px;text-align:left;border-radius:10px;padding:9px 12px}
+#opener button{display:grid;gap:1px;text-align:left;border-radius:10px;padding:9px 12px}
 #opener button:active{background:var(--line)}
-#opener b,#arrange b{color:var(--accent)}
-#opener span,#arrange span{color:var(--soft);font-size:14px}
+#opener b{color:var(--accent)}
+#opener span{color:var(--soft);font-size:14px}
 dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 16px;margin:0;font-size:15px}
 dt{color:var(--soft)}dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 #busy,#fail{z-index:2}
@@ -67,7 +67,10 @@ dt{color:var(--soft)}dd{margin:0;text-align:right;font-variant-numeric:tabular-n
 #parts .row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 6px 6px 16px}
 #showAll{min-height:44px;padding:0 10px;color:var(--accent);font-weight:600}
 #showAll:disabled{opacity:.35}
-#arrange:not([hidden]){flex:none;border-top:1px solid var(--line);border-radius:0;padding:9px 16px}
+#arrange{flex:none;border-top:1px solid var(--line);padding:8px 14px 10px}
+#arrange p{font-size:14px;max-width:none}
+#layouts{margin-top:6px}
+#layouts button{font-size:13px;line-height:1.15;padding:2px}
 #list{list-style:none;margin:0;padding:0;overflow-y:auto;overscroll-behavior:contain;border-top:1px solid var(--line)}
 #list li{display:flex;align-items:center;padding-left:calc(4px + var(--d,0)*14px)}
 #list li[data-on]{background:color-mix(in srgb,var(--accent) 16%,transparent)}
@@ -81,6 +84,21 @@ dt{color:var(--soft)}dd{margin:0;text-align:right;font-variant-numeric:tabular-n
 #list svg{width:22px;height:22px}
 #list .fold svg{width:16px;height:16px;transform:rotate(90deg)}
 #list .fold[aria-expanded=false] svg{transform:none}
+#list .dot{flex:none;width:36px;display:grid;place-content:center}
+.dot i{display:block;width:18px;height:18px;border-radius:50%;border:1px solid color-mix(in srgb,var(--ink) 45%,transparent)}
+#paint .row,#align .row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#paint .row b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#paint .row button,#align .row button,#paintBack{flex:none;min-height:44px;padding:0 8px;color:var(--accent);font-weight:600}
+#paint .row button,#align .row span{margin-right:-8px}
+#align .row span{flex:none}
+#paintBack{padding:0;margin-top:4px}
+button:disabled{opacity:.35}
+#swatches{display:grid;grid-template-columns:repeat(8,minmax(0,1fr))}
+#swatches button{display:grid;place-content:center;min-height:44px}
+#swatches i{width:30px;height:30px;border-radius:50%;border:1px solid color-mix(in srgb,var(--ink) 35%,transparent)}
+#swatches [aria-pressed=true] i{outline:3px solid var(--ink);outline-offset:2px}
+#align,#paint{padding:8px 14px 12px}
+#align p{max-width:none}
 #list .drop{flex:none;width:44px;display:grid;place-content:center;color:var(--soft)}
 #list .file .nm{font-weight:650}
 #hiddenNote{left:max(16px,env(safe-area-inset-left,0px))}
@@ -92,6 +110,7 @@ dt{color:var(--soft)}dd{margin:0;text-align:right;font-variant-numeric:tabular-n
 .kinds{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-top:10px}
 .kinds button{min-height:44px;border:1px solid var(--line);border-radius:10px;font-size:14px}
 .kinds button[aria-pressed=true]{background:var(--ink);color:var(--bar);border-color:var(--ink)}
+#alphas{grid-template-columns:repeat(3,minmax(0,1fr))}
 #section{padding:8px 14px 10px}
 #section .row{display:flex;align-items:center;justify-content:space-between}
 #section .row button{min-height:44px;padding:0 8px;color:var(--accent);font-weight:600;font-size:15px}
@@ -142,8 +161,26 @@ dt{color:var(--soft)}dd{margin:0;text-align:right;font-variant-numeric:tabular-n
 </section>
 <section id="parts" class="sheet" aria-label="Parçalar" hidden>
   <div class="row"><b id="partsTitle"></b><button id="showAll" type="button">Hepsini göster</button></div>
-  <button id="arrange" type="button" hidden><b></b><span></span></button>
+  <div id="arrange" hidden>
+    <p id="arrangeText"></p>
+    <div class="kinds" id="layouts" role="group" aria-label="Dosyaların yerleşimi">
+      <button type="button" data-layout="home">Orijinal konum</button><button type="button" data-layout="row">Yan yana diz</button>
+      <button type="button" data-layout="center">Merkezleri çakıştır</button><button type="button" data-layout="point">Noktadan hizala</button>
+    </div>
+  </div>
   <ul id="list"></ul>
+</section>
+<section id="paint" class="sheet" aria-label="Renk ve saydamlık" hidden>
+  <div class="row"><b id="paintName"></b><button id="paintDone" type="button">Tamam</button></div>
+  <div id="swatches" role="group" aria-label="Renk"></div>
+  <div class="kinds" id="alphas" role="group" aria-label="Saydamlık">
+    <button type="button" data-alpha="1">Opak</button><button type="button" data-alpha="0.45">Yarı saydam</button><button type="button" data-alpha="0.18">Çok saydam</button>
+  </div>
+  <button id="paintBack" type="button">Orijinal renk</button>
+</section>
+<section id="align" class="sheet" aria-label="Noktadan hizala" hidden>
+  <div class="row"><b>Noktadan hizala</b><span><button id="alignBack" type="button">Geri al</button><button id="alignDone" type="button">Bitti</button></span></div>
+  <p id="alignText" role="status"></p>
 </section>
 <button id="hiddenNote" class="note" type="button" hidden><span id="hiddenCount"></span> · <b>Hepsini göster</b></button>
 <section id="opener" class="sheet" aria-label="Dosya aç" hidden>
