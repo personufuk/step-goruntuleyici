@@ -587,7 +587,7 @@ function finish(m) {
   $('fsub').textContent = `${fmt(s.x)} × ${fmt(s.y)} × ${fmt(s.z)} mm`;
   const rows = [
     ['Dış ölçü (yaklaşık)', `${fmt(s.x)} × ${fmt(s.y)} × ${fmt(s.z)} mm`],
-    ['Parça', j.parts === j.unique ? fmt(j.parts) : `${fmt(j.parts)} (${fmt(j.unique)} farklı)`],
+    ['Parça', j.parts === j.unique ? fmt(j.parts) : `${fmt(j.parts)} adet, ${fmt(j.unique)} çeşit`],
     ['Dosya boyutu', j.bytes < 1e6 ? `${fmt(j.bytes / 1e3, 0)} KB` : `${fmt(j.bytes / 1e6)} MB`],
     ['Açılış süresi', sec(total)],
     ['Okuma / çizim', `${sec(m.readMs)} / ${sec(m.meshMs)}`],
