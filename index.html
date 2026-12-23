@@ -80,7 +80,6 @@ dt{color:var(--soft)}dd{margin:0;text-align:right;font-variant-numeric:tabular-n
 #list svg{width:22px;height:22px}
 #list .fold svg{width:16px;height:16px;transform:rotate(90deg)}
 #list .fold[aria-expanded=false] svg{transform:none}
-#addFile{flex:none;border-top:1px solid var(--line);color:var(--accent);font-weight:600}
 #list .drop{flex:none;width:44px;display:grid;place-content:center;color:var(--soft)}
 #list .file .nm{font-weight:650}
 #hiddenNote{position:absolute;top:calc(64px + env(safe-area-inset-top,0px));left:max(16px,env(safe-area-inset-left,0px));min-height:44px;background:var(--bar);border:1px solid var(--line);border-radius:22px;padding:0 16px;font-size:14px}
@@ -133,7 +132,6 @@ dt{color:var(--soft)}dd{margin:0;text-align:right;font-variant-numeric:tabular-n
 <section id="parts" class="sheet" aria-label="Parçalar" hidden>
   <div class="row"><b id="partsTitle"></b><button id="showAll" type="button">Hepsini göster</button></div>
   <ul id="list"></ul>
-  <button id="addFile" type="button">STEP dosyası ekle</button>
 </section>
 <button id="hiddenNote" type="button" hidden><span id="hiddenCount"></span> · <b>Hepsini göster</b></button>
 <section id="opener" class="sheet" aria-label="Dosya aç" hidden>
@@ -156,6 +154,6 @@ dt{color:var(--soft)}dd{margin:0;text-align:right;font-variant-numeric:tabular-n
 <input id="file" type="file" multiple hidden aria-label="STEP dosyası seç">
 
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="./app.js?v=7"></script>
+<script type="module" src="./app.js?v=8"></script>
 </body>
 </html>

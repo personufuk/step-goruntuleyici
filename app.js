@@ -530,7 +530,7 @@ async function openFiles(files, add = false) {
     } catch { bad.push(`“${f.name}” okunamadı. Dosya iCloud veya Drive’daysa önce telefona indir, sonra yeniden dene.`); }
   }
   if (!good.length) return fail('Dosya açılamadı', bad.join(' '));
-  if (job && add) return; // okuma sürerken ekleme düğmesi zaten kapalı
+  if (job && add) return; // okuma sürerken ekleme seçeneği zaten çıkmaz
   add = add && docs.length > 0;
   if (!add) {
     run++;
@@ -732,7 +732,6 @@ $('openNew').onclick = () => { sheet(); $('file').click(); };
 $('openAdd').onclick = () => { sheet(); $('fileAdd').click(); };
 $('file').onchange = e => { openFiles(e.target.files); e.target.value = ''; };
 $('fileAdd').onchange = e => { openFiles(e.target.files, true); e.target.value = ''; };
-$('addFile').onclick = () => $('fileAdd').click();
 $('sample').onclick = async () => {
   try {
     const r = await fetch('./ornek-stp.txt');
