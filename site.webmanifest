@@ -1,6 +1,6 @@
 {
-  "name": "STEP görüntüleyici",
-  "short_name": "STEP",
+  "name": "PartGlance",
+  "short_name": "PartGlance",
   "lang": "tr",
   "start_url": "./",
   "scope": "./",
