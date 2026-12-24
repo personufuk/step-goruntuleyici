@@ -1,5 +1,5 @@
 // Ağırlık ve hacim: hacim okuyucudan kesin geometriyle gelir, malzeme parçaya atanır.
-import { t, LOCALE } from './dil.js?v=3';
+import { t, LOCALE } from './dil.js?v=5';
 
 const $ = id => document.getElementById(id);
 const fmt = (n, d) => n.toLocaleString(LOCALE, { maximumFractionDigits: d });
@@ -53,10 +53,11 @@ export class Weight {
     for (const m of this.app.all()) if (ids.has(m.userData.picks.id)) m.userData.material = { density, name };
     this.show();
   }
-  receive({ id, volume, area, box, round }, visible) { this.known.set(id, { volume, area, box, round }); if (visible) this.show(); }
+  receive({ id, volume, area }, visible) { this.known.set(id, { ...this.known.get(id), volume, area, rough: false }); if (visible) this.show(); }
+  measured({ id, box, round }) { this.known.set(id, { ...this.known.get(id), box, round }); }
   // Yaklaşık değerleri hemen koyar, kesinleri okuyucudan ister.
   prepare(meshes, ids = [...new Set(meshes.map(m => m.userData.picks.id))].filter(id => !this.asked.has(id))) {
-    for (const m of meshes) if (!this.known.has(m.userData.picks.id)) this.known.set(m.userData.picks.id, rough(m));
+    for (const m of meshes) { const { id } = m.userData.picks; if (this.known.get(id)?.volume === undefined) this.known.set(id, { ...rough(m), ...this.known.get(id) }); }
     if (ids.length) { ids.forEach(id => this.asked.add(id)); this.app.request(ids); }
   }
   show() {

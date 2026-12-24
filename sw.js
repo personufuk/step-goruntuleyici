@@ -1,8 +1,8 @@
 // İnternetsiz kullanım: sayfanın dosyalarını cihazda saklar.
 // Büyük okuyucu dosyasını (.wasm) worker.js kendi önbelleğinde tutar.
-const CACHE = 'step-sayfa-15';
-const FILES = ['./', './app.js?v=19', './worker.js?v=15', './tasi.js?v=1', './dil.js?v=3', './yon.js?v=1', './olcu.js?v=5', './kesit.js?v=1', './cizim.js?v=6', './paylas.js?v=2', './uygulama.js?v=1', './agirlik.js?v=5', './liste.js?v=5', './excel.js?v=1', './notlar.js?v=4', './resim.js?v=5', './resim-yazi.js?v=1', './resim-worker.js?v=5', './site.webmanifest', './simge-180.png', './simge-192.png',
-  './vendor/three-LICENSE.txt', './vendor/liberation-OFL.txt', './vendor/occt/LICENSE_LGPL_21.txt', './vendor/occt/OCCT_LGPL_EXCEPTION.txt', './vendor/occt/SOURCE.txt', './vendor/occt/LICENSE-MIT.txt', './vendor/occt/LICENSE_RAPIDJSON.txt',
+const CACHE = 'step-sayfa-17';
+const FILES = ['./', './app.js?v=21', './worker.js?v=16', './tasi.js?v=1', './dil.js?v=5', './yon.js?v=2', './olcu.js?v=5', './kesit.js?v=2', './cizim.js?v=8', './paylas.js?v=2', './uygulama.js?v=1', './agirlik.js?v=7', './liste.js?v=7', './excel.js?v=1', './notlar.js?v=6', './resim.js?v=7', './resim-yazi.js?v=1', './resim-worker.js?v=7', './antet.css?v=2', './vendor/sofia-latin.woff2', './vendor/sofia-latin-ext.woff2', './site.webmanifest', './simge-180.png', './simge-192.png',
+  './vendor/three-LICENSE.txt', './vendor/liberation-OFL.txt', './vendor/sofia-OFL.txt', './vendor/occt/LICENSE_LGPL_21.txt', './vendor/occt/OCCT_LGPL_EXCEPTION.txt', './vendor/occt/SOURCE.txt', './vendor/occt/LICENSE-MIT.txt', './vendor/occt/LICENSE_RAPIDJSON.txt',
   './vendor/three.module.min.js', './vendor/three.core.min.js',
   ...['index', 'occt-wasm', 'png', 'svg', 'types', 'views', 'xcaf-document', 'font5x7'].map(f => `./vendor/occt/${f}.js`)];
 

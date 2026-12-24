@@ -10,7 +10,7 @@ export ANAHTAR_SIFRE
 CODE=${SURUM_NO:-1} NAME=${SURUM:-1.0-deneme1}
 w=$(mktemp -d); trap 'rm -rf "$w"' EXIT
 mkdir -p "$w"/{assets/site,gen,classes,dex}
-( cd $site && cp --parents index.html ./*.js site.webmanifest simge-180.png simge-192.png simge-512.png LICENSE $(find vendor -type f) "$w/assets/site/" )
+( cd $site && cp --parents index.html ./*.js antet.css site.webmanifest simge-180.png simge-192.png simge-512.png LICENSE $(find vendor -type f) "$w/assets/site/" )
 rm "$w/assets/site/sw.js" # internetsiz kullanım için gerekmez, her şey pakettedir
 aapt2 compile --dir res -o "$w/res.zip"
 aapt2 link -o "$w/a.apk" -I "$ANDROID_JAR" --manifest AndroidManifest.xml --java "$w/gen" --custom-package io.github.personufuk.step \

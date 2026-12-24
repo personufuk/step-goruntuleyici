@@ -1,9 +1,9 @@
 // Not ve işaretleme: modelin üstüne ok, yazı ve ölçü. Notlar modele bağlıdır, model dönünce birlikte döner.
 import * as THREE from 'three';
-import { t } from './dil.js?v=3';
+import { t } from './dil.js?v=5';
 
 const $ = id => document.getElementById(id);
-const RED = '#d0021b', FONT = '600 15px system-ui,-apple-system,sans-serif';
+const RED = '#d0021b', FONT = '600 17px Sofia,system-ui,-apple-system,sans-serif';
 const HINTS = { '': 'Önce modeli istediğin gibi çevir, sonra Ok, Yazı ya da Ölçü seç.', arrow: 'Parmağını sürükle: ok, parmağını kaldırdığın yeri gösterir.', text: 'Yazının göstereceği yere dokun.', dim: 'Bir delik, kenar ya da iki yer seç.' };
 const near = ([x, y], [ax, ay], [bx, by]) => { // noktanın doğru parçasına uzaklığı
   const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));

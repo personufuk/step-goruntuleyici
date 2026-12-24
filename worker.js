@@ -1,6 +1,6 @@
 // STEP okuma işi burada, ana ekranı dondurmadan yapılır.
 import { OcctKernel } from './vendor/occt/index.js';
-import { orient } from './yon.js?v=1';
+import { orient, boxOf } from './yon.js?v=2';
 import { describe, single, pair, anchor } from './olcu.js?v=5';
 
 const WASM = new URL('./vendor/occt/occt-wasm.wasm', import.meta.url);
@@ -196,7 +196,6 @@ function areasOf({ positions: p, indices: t, faceGroups, faceGroupsIndexed }, co
 // Dokunarak seçim için: hangi üçgen hangi yüzeyin, hangi çizgi hangi kenarın.
 function pickData(id, shape, mesh, wire) {
   const face = kernel.getSubShapes(shape, 'face'), edge = kernel.getSubShapes(shape, 'edge'), vertex = kernel.getSubShapes(shape, 'vertex');
-  shapes.set(id, { face, edge, vertex });
   protoShapes.set(id, shape);
   faceAreas.set(id, areasOf(mesh, face.length));
   const faceRanges = new Int32Array(mesh.faceGroupsIndexed.length * 3);
@@ -219,7 +218,9 @@ function pickData(id, shape, mesh, wire) {
     ranges.push(start, count, e);
     if (!kernel.curveIsClosed(edge[e])) real.add(e);
   });
-  const around = kernel.ancestorsIndexed(shape, 'vertex', 'edge'), points = [], ids = [];
+  const around = kernel.ancestorsIndexed(shape, 'vertex', 'edge'), alone = ({ offsets }) => offsets.some((v, i) => i && v === offsets[i - 1]);
+  shapes.set(id, { face, edge, vertex, loose: alone(holders) || alone(around) });
+  const points = [], ids = [];
   vertex.forEach((v, i) => {
     for (let j = around.offsets[i]; j < around.offsets[i + 1]; j++) if (real.has(around.values[j])) {
       const p = kernel.vertexPosition(v);
@@ -254,9 +255,9 @@ function measure({ ask, items }) {
 }
 
 // Mil olabilecek parçalar için en büyük dış silindirler: { p, d, r }.
-function turned(shape) {
+function turned(id) {
   const found = new Map(), arr = v => Array.isArray(v) ? v : [v.x, v.y, v.z];
-  for (const f of kernel.getSubShapes(shape, 'face')) {
+  for (const f of shapes.get(id).face) {
     if (kernel.surfaceType(f) === 'cylinder') {
       const s = kernel.surfaceData(f), uv = kernel.uvBounds(f);
       if ((kernel.shapeOrientation(f) === 'reversed') !== s.isDirect) { // delik değil, dış yüzey
@@ -269,41 +270,62 @@ function turned(shape) {
         found.set(key, h);
       }
     }
-    kernel.release(f);
   }
   return [...found.values()].filter(h => h.sweep > Math.PI * 0.95).sort((a, b) => b.r - a.r).slice(0, 4);
 }
-// Hacimler ve yönler tek tek hesaplanır, araya giren ölçü istekleri beklemez. Son istenen parça öne geçer.
-let waiting = [], counting = false;
+// Ölçüler, yönler ve hacimler arkada tek tek hesaplanır, araya giren ölçü istekleri beklemez. Son istenen öne geçer.
+let waiting = [], busy = null, rested = 0, asked = -Infinity;
+async function rest() {
+  do await new Promise(next => setTimeout(next, Math.max(0, asked + 1200 - performance.now()))); while (performance.now() < asked + 1200); // ölçü alınırken hesap durur
+  rested = performance.now();
+}
+const alive = (id, shape) => protoShapes.get(id) === shape; // dosya bu arada kapatılmış olabilir
 async function volumes(ids) {
+  ids = ids.filter(id => id !== busy);
   waiting = [...ids, ...waiting.filter(id => !ids.includes(id))];
-  if (counting) return;
-  counting = true;
+  if (busy) return;
   while (waiting.length) {
-    const id = waiting.shift();
-    if (id.unit) { // bir ürünün bütün gövdeleri birlikte: { unit, ids }
-      if (!id.ids.every(i => protoShapes.has(i))) continue;
-      const bodies = id.ids.map(i => ({ shape: protoShapes.get(i), box: boxes.get(i), faces: shapes.get(i).face.map((face, n) => ({ face, area: faceAreas.get(i)[n] })) }));
-      let turn = { failed: true };
-      try { turn = orient(kernel, bodies); } catch (e) { console.warn('yön', e); }
-      postMessage({ type: 'oriented', unit: id.unit, ...turn });
-      await new Promise(next => setTimeout(next));
-      continue;
-    }
-    const s = protoShapes.get(id);
-    if (!s) continue; // dosya bu arada kapatıldı
-    let volume = 0, area = 0, box = null, round = [];
-    try { volume = closed(s) ? Math.abs(kernel.getVolume(s)) : 0; area = kernel.getSurfaceArea(s); } catch (e) { console.warn('hacim', e); }
-    try { const b = kernel.getBoundingBox(s, { precise: true }); box = [b.xmin, b.ymin, b.zmin, b.xmax, b.ymax, b.zmax]; boxes.set(id, box); round = turned(s); } catch (e) { console.warn('dış ölçü', e); }
-    postMessage({ type: 'volume', id, volume, area, box, round });
-    await new Promise(next => setTimeout(next));
+    busy = waiting.shift();
+    try { await (busy.unit ? sizes(busy) : mass(busy)); } catch (e) { console.warn('hesap', e); }
+    await rest();
   }
-  counting = false;
+  busy = null;
+}
+const bodyOf = id => ({ shape: protoShapes.get(id), box: boxes.get(id), loose: shapes.get(id).loose, faces: shapes.get(id).face.map((face, n) => ({ face, area: faceAreas.get(id)[n] })) });
+// Bir ürünün bütün gövdeleri birlikte: { unit, ids }. Önce gövdelerin dış ölçüsü, sonra ürünün yönü.
+async function sizes({ unit, ids }) {
+  for (const id of ids) {
+    const shape = protoShapes.get(id);
+    if (!shape) return;
+    if (boxes.has(id)) continue;
+    let box = null, round = [];
+    try { box = boxOf(kernel, [bodyOf(id)]); boxes.set(id, box); round = turned(id); } catch (e) { console.warn('dış ölçü', e); }
+    postMessage({ type: 'size', id, box, round });
+    await rest();
+  }
+  if (!ids.every(id => protoShapes.has(id))) return;
+  let turn = { failed: true };
+  try { turn = orient(kernel, ids.map(bodyOf)); } catch (e) { console.warn('yön', e); }
+  postMessage({ type: 'oriented', unit, ...turn });
+}
+// Hacim ve alan. Büyük parçada saniyeler sürer: gövde gövde ve yüzey yüzey toplanır, arada beklenir.
+async function mass(id) {
+  const shape = protoShapes.get(id);
+  if (!shape) return;
+  let volume = 0, area = 0;
+  const pause = async () => { if (performance.now() - rested > 60) await rest(); return alive(id, shape); };
+  try {
+    for (const face of shapes.get(id).face) { area += kernel.getSurfaceArea(face); if (!await pause()) return; }
+    if (closed(shape)) {
+      for (const body of bodies(shape)) { volume += kernel.getVolume(body); if (!await pause()) return; }
+    }
+  } catch (e) { console.warn('hacim', e); }
+  postMessage({ type: 'volume', id, volume: Math.abs(volume), area });
 }
 
 onmessage = async ({ data }) => {
   try { await ready; } catch { return; }
-  if (data.ask) return measure(data);
+  if (data.ask) { measure(data); asked = performance.now(); return; }
   if (data.brep) { // teknik resim için parçanın kopyası
     try { const brep = new Uint8Array(kernel.toBREPBinary(protoShapes.get(data.brep))); postMessage({ type: 'brep', brep }, [brep.buffer]); }
     catch (e) { postMessage({ type: 'brep', detail: String(e?.message || e) }); }

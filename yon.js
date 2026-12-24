@@ -8,15 +8,31 @@ const volume = b => (b[3] - b[0]) * (b[4] - b[1]) * (b[5] - b[2]);
 
 // axes: parçanın X, Y, Z yönleri (dosyanın eksenlerinde). Nokta kutunun eksenlerine böyle geçer: [p·X, p·Y, p·Z]
 export const matrix = axes => axes.flatMap(a => [...a, 0]);
-export function boxOf(kernel, shapes, axes = null, precise = true) {
-  const out = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
-  for (const s of shapes) {
-    const placed = axes ? kernel.located(s, matrix(axes)) : s, b = kernel.getBoundingBox(placed, { precise });
-    [b.xmin, b.ymin, b.zmin].forEach((v, i) => { out[i] = Math.min(out[i], v); });
-    [b.xmax, b.ymax, b.zmax].forEach((v, i) => { out[i + 3] = Math.max(out[i + 3], v); });
-    if (axes) kernel.release(placed);
+const EMPTY = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
+export const join = (a, b) => a.map((v, i) => i < 3 ? Math.min(v, b[i]) : Math.max(v, b[i]));
+const inside = (a, b, slack) => a.every((v, i) => i < 3 ? v - slack >= b[i] : v + slack <= b[i]);
+function measured(kernel, shape, axes, options) {
+  const placed = axes ? kernel.located(shape, matrix(axes)) : shape, b = kernel.getBoundingBox(placed, options);
+  if (axes) kernel.release(placed);
+  return [b.xmin, b.ymin, b.zmin, b.xmax, b.ymax, b.zmax];
+}
+// Kesin kutu yüzey yüzey bulunur. Eğri yüzeylerin kesin kutusu uzun sürer: üçgenlerine göre kutunun iyice içinde kalanlar atlanır.
+const QUICK = new Set(['plane', 'cylinder', 'cone', 'extrusion']);
+function exactBox(kernel, { shape, faces, loose }, axes) {
+  if (!faces?.length || loose) return measured(kernel, shape, axes, { precise: true });
+  const curved = [];
+  let out = EMPTY, seen = EMPTY;
+  for (const { face } of faces) {
+    const near = measured(kernel, face, axes, { precise: false, useTriangulation: true });
+    seen = join(seen, near);
+    if (QUICK.has(kernel.surfaceType(face))) out = join(out, measured(kernel, face, axes, { precise: true })); else curved.push({ face, near });
   }
+  const slack = Math.hypot(...[0, 1, 2].map(i => seen[i + 3] - seen[i])) * 0.01; // üçgenlerin yüzeyden sapma payının beş katı
+  for (const { face, near } of curved) if (!inside(near, out, slack)) out = join(out, measured(kernel, face, axes, { precise: true }));
   return out;
+}
+export function boxOf(kernel, bodies, axes = null, precise = true) {
+  return bodies.map(b => precise ? exactBox(kernel, b, axes) : measured(kernel, b.shape, axes, { precise })).reduce(join, EMPTY);
 }
 // Düz yüzeylerin dik yönleri ve silindirlerin eksenleri, alanlarıyla. Büyükten küçüğe.
 function directions(kernel, bodies) {
@@ -77,14 +93,15 @@ function smallest(points) {
   return best.axes;
 }
 
-// bodies: [{ shape, box?, faces?: [{ face, area }] }]; box ve faces önceden biliniyorsa yeniden hesaplanmaz.
+// bodies: [{ shape, box?, faces?: [{ face, area }], loose? }]; box ve faces önceden biliniyorsa yeniden hesaplanmaz.
+// loose: şekilde hiçbir yüzeye ait olmayan çizgi ya da nokta var.
 // { axes, box, turned: dosya eksenlerinden farklı mı, sure: yön yüzeylerden mi bulundu }
 export function orient(kernel, bodies) {
-  const shapes = bodies.map(b => b.shape), known = bodies.every(b => b.box) && bodies.map(b => b.box).reduce((a, b) => a.map((v, i) => i < 3 ? Math.min(v, b[i]) : Math.max(v, b[i])));
-  const plain = { axes: STRAIGHT, box: known || boxOf(kernel, shapes), turned: false, sure: true }, { found, total } = directions(kernel, bodies);
+  const shapes = bodies.map(b => b.shape), known = bodies.every(b => b.box) && bodies.map(b => b.box).reduce(join);
+  const plain = { axes: STRAIGHT, box: known || boxOf(kernel, bodies), turned: false, sure: true }, { found, total } = directions(kernel, bodies);
   const along = axes => found.filter(o => axes.some(a => Math.abs(dot(a, o.d)) > SAME)), sum = list => list.reduce((n, o) => n + o.area, 0);
-  const use = (axes, sure) => { const settled = settle(axes); return { axes: settled, box: boxOf(kernel, shapes, settled), turned: true, sure }; };
-  const smaller = (axes, ratio) => volume(boxOf(kernel, shapes, axes, false)) < volume(boxOf(kernel, shapes, null, false)) * (ratio + 0.01); // kesin kutu uzun sürer, önce kabaca bakılır
+  const use = (axes, sure) => { const settled = settle(axes); return { axes: settled, box: boxOf(kernel, bodies, settled), turned: true, sure }; };
+  const smaller = (axes, ratio) => volume(boxOf(kernel, bodies, axes, false)) < volume(boxOf(kernel, bodies, null, false)) * (ratio + 0.01); // kesin kutu uzun sürer, önce kabaca bakılır
   let best = null;
   for (const a of found.slice(0, 6)) for (const b of found.filter(o => Math.abs(dot(o.d, a.d)) < SQUARE).slice(0, 12)) {
     const y = unit(b.d.map((v, i) => v - a.d[i] * dot(a.d, b.d))), axes = [a.d, y, cross(a.d, y)], area = sum(along(axes));

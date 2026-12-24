@@ -41,7 +41,7 @@ const EN = {
   'Okuyucu başlatılamadı. Uygulamayı kapatıp yeniden aç. Düzelmezse Play Store’dan “Android System WebView”i güncelle.': 'The reader could not start. Close and reopen the app. If that does not help, update “Android System WebView” in the Play Store.',
 
   // bilgi
-  'Model bilgisi': 'Model info', 'Dosya#adet': 'Files', 'Dış ölçü (yaklaşık)': 'Overall size (approx.)', 'Parça': 'Parts',
+  'Model bilgisi': 'Model info', 'Dosya#adet': 'Files', 'Dış ölçü': 'Overall size', 'Dosya türü': 'File type', 'Dış ölçü (yaklaşık)': 'Overall size (approx.)', 'Parça': 'Parts',
   'Dosya boyutu': 'File size', 'Açılış süresi': 'Open time', 'Son açılış süresi': 'Last open time', 'Okuma / çizim': 'Read / draw', 'Üçgen': 'Triangles', '{n} sn': '{n} s', 'Ağırlık hesapla': 'Calculate weight',
 
   // görünüşler ve kesit
@@ -114,7 +114,7 @@ const EN = {
   'Toplam pay, mm': 'Total allowance, mm', 'Blok X': 'Block X', 'Blok Y': 'Block Y', 'Blok Z': 'Block Z', 'Mil çap': 'Bar dia.', 'Mil boy': 'Bar length', 'Parça ayarı': 'Part settings', 'Yoğunluk, g/cm³': 'Density, g/cm³', 'Hammadde türü': 'Stock type', 'Blok': 'Block', 'Mil': 'Round bar',
   'X payı': 'X allow.', 'Y payı': 'Y allow.', 'Z payı': 'Z allow.', 'Çap payı': 'Dia. allow.', 'Boy payı': 'Length allow.', 'Genel paya dön': 'Reset allowance',
   '{n} adet': 'Qty {n}', 'hacim yok': 'no volume', 'Hammadde: {olcu} mm': 'Stock: {olcu} mm', 'özel pay': 'custom', 'Malzemesi girilmiş parça yok. “Tüm liste”de bir parçaya dokunup malzemesini seç.': 'No parts with a material. Tap a part in “All parts” and select its material.',
-  'Kesin ölçüler hesaplanıyor: {biten} / {toplam}.': 'Calculating exact sizes: {biten} / {toplam}.', '{cesit} çeşit, {adet} adet': '{cesit} unique, {adet} total', 'hammadde {kg} kg': 'stock {kg} kg',
+  'Kesin ölçüler hesaplanıyor: {biten} / {toplam}.': 'Calculating exact sizes: {biten} / {toplam}.', 'Ölçüler hazır. Kesin ağırlıklar hesaplanıyor: {biten} / {toplam}.': 'Sizes are ready. Calculating exact weights: {biten} / {toplam}.', '{cesit} çeşit, {adet} adet': '{cesit} unique, {adet} total', 'hammadde {kg} kg': 'stock {kg} kg',
   '{parca} mm parça için en az {ham} mm': 'Min. {ham} mm for a {parca} mm part', 'Eğik modellenmiş parça düz çizildi.': 'The part is modeled at an angle and is drawn straight.', 'Yönü kesin bulunamadı, dış ölçü parçayı saran en küçük kutudur.': 'Orientation unclear. Overall size is the smallest box around the part.',
   'No': 'No.', 'Adet': 'Qty', 'Dış ölçü (mm)\nX × Y × Z ya da Ø × boy': 'Overall size (mm)\nX × Y × Z or Ø × length', 'Ağırlık\n(kg / adet)': 'Weight\n(kg / pc)', 'Toplam\nağırlık (kg)': 'Total\nweight (kg)', 'Yüzey alanı\n(cm² / adet)': 'Surface area\n(cm² / pc)', 'Hacim\n(cm³ / adet)': 'Volume\n(cm³ / pc)',
   'Min. hammadde\nölçüsü (mm)': 'Min. stock\nsize (mm)', 'Hammadde\n(kg / adet)': 'Stock\n(kg / pc)',

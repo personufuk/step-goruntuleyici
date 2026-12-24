@@ -1,8 +1,8 @@
 // Parça listesi: aynı parçaları toplar, hammadde ölçüsünü hesaplar, PDF ve Excel tablosu yazar.
 import { share, safeName } from './paylas.js?v=2';
-import { materialButtons } from './agirlik.js?v=5';
-import { pdf, width, clip } from './resim.js?v=5';
-import { t, today, LOCALE } from './dil.js?v=3';
+import { materialButtons } from './agirlik.js?v=7';
+import { pdf, width, clip } from './resim.js?v=7';
+import { t, today, LOCALE } from './dil.js?v=5';
 import { xlsx, STYLE, column } from './excel.js?v=1';
 
 const $ = id => document.getElementById(id);
@@ -87,9 +87,27 @@ export class PartList {
 
   // Bir parçanın gövdeleri; yönü bilinmiyorsa okuyucudan ister.
   turnOf(meshes) {
-    const unit = this.app.group(meshes[0]);
-    if (!this.asked.has(unit)) { this.asked.add(unit); this.app.request([{ unit, ids: [...new Set(meshes.map(m => m.userData.picks.id))] }]); }
-    return this.turns.get(unit);
+    this.ask(meshes);
+    return this.turns.get(this.app.group(meshes[0]));
+  }
+  ask(meshes) {
+    const units = new Map();
+    for (const m of meshes) {
+      const unit = this.app.group(m);
+      if (this.asked.has(unit)) continue;
+      const u = units.get(unit) || { ids: new Set(), load: 0 };
+      if (!u.ids.has(m.userData.picks.id)) { u.ids.add(m.userData.picks.id); u.load += m.geometry.index.count; }
+      units.set(unit, u);
+    }
+    if (!units.size) return;
+    for (const unit of units.keys()) this.asked.add(unit);
+    this.app.request([...units].sort((a, b) => a[1].load - b[1].load).map(([unit, { ids }]) => ({ unit, ids: [...ids] }))); // hafif parçalar önce
+  }
+  // Dosya açılınca hesap arkada başlar: ağırlıklar sıraya girer, ölçüler onların önüne geçer.
+  prepare() {
+    const parts = this.app.parts();
+    this.app.weight.prepare([...parts].sort((a, b) => a.geometry.index.count - b.geometry.index.count));
+    this.ask(parts);
   }
   learn(turn) { if (this.asked.has(turn.unit)) this.turns.set(turn.unit, turn); }
   // Verilen gövdeler listede kaç adet parça eder. Çok gövdeli parça bir sayılır.
@@ -110,15 +128,15 @@ export class PartList {
     const rows = new Map();
     this.units = { all: units.size, waiting: 0 };
     for (const u of units.values()) {
-      const meshes = [...u.bodies.values()], infos = [...u.bodies.keys()].map(id => weight.known.get(id)), turn = this.turnOf(meshes), ready = !!turn && infos.every(k => !k.rough);
+      const meshes = [...u.bodies.values()], infos = [...u.bodies.keys()].map(id => weight.known.get(id)), turn = this.turnOf(meshes), sized = !!turn, ready = sized && infos.every(k => !k.rough);
       if (!turn) this.units.waiting++;
-      const saved = this.sizes.get(u.key), shape = saved?.ready === ready ? saved.shape : measureUnit(meshes, infos, turn);
-      this.sizes.set(u.key, { ready, shape });
+      const saved = this.sizes.get(u.key), shape = saved?.sized === sized ? saved.shape : measureUnit(meshes, infos, turn);
+      this.sizes.set(u.key, { sized, shape });
       const own = this.own.get(u.key) || {}, type = own.type || shape.guess, solid = meshes.every(m => m.userData.picks.solid) && infos.every(k => k.volume > 0);
       const materials = meshes.map(m => m.userData.material), first = materials[0], same = materials.every(m => m?.density === first?.density && m?.name === first?.name);
       const sum = f => infos.reduce((n, k, i) => n + f(k, i), 0), volume = solid ? sum(k => k.volume) : null, count = Math.max(...u.count.values());
       const row = {
-        name: u.name, count, type, ready, volume, area: sum(k => k.area), size: shape.size, bar: shape.bar, loose: shape.loose && type === 'block',
+        name: u.name, count, type, sized, ready, volume, area: sum(k => k.area), size: shape.size, bar: shape.bar, loose: shape.loose && type === 'block',
         material: same ? first || null : { name: 'Karışık', mixed: true },
         grams: solid && materials.every(Boolean) ? sum((k, i) => k.volume / 1000 * materials[i].density) : null,
         pads: own[type] || this.raw[type], special: !!own[type], units: [{ key: u.key, ids: [...u.bodies.keys()] }],
@@ -135,8 +153,8 @@ export class PartList {
   show() {
     if ($('bom').hidden) return;
     const { parts, weight, title } = this.app;
-    weight.prepare(parts());
-    const all = this.collect(), ids = new Set(parts().map(m => m.userData.picks.id)), left = [...ids].filter(id => weight.known.get(id).rough).length + this.units.waiting, steps = ids.size + this.units.all;
+    this.prepare();
+    const all = this.collect(), ids = new Set(parts().map(m => m.userData.picks.id)), unweighed = [...ids].filter(id => weight.known.get(id).rough).length, unsized = this.units.waiting, left = unweighed + unsized;
     this.rows = this.only ? all.filter(r => r.material) : all;
     const sum = f => this.rows.reduce((n, r) => n + (f(r) || 0) * r.count, 0), count = sum(() => 1);
     this.total = { count, grams: sum(r => r.grams), stock: sum(r => r.stockGrams), weighed: this.rows.filter(r => r.grams !== null).length, stocked: this.rows.filter(r => r.stockGrams !== null).length };
@@ -150,13 +168,13 @@ export class PartList {
       const b = el('button', '', ''), head = el('span', 'top', '');
       b.type = 'button'; b.dataset.i = i;
       head.append(el('b', '', r.name), el('span', '', t('{n} adet', { n: r.count })));
-      b.append(head, el('span', 'soft', `${dims(r)} mm${r.loose ? ' *' : ''}`), el('span', r.material ? 'soft' : 'soft none', `${materialName(r.material) || t('Malzeme seç')}${r.grams !== null ? ` · ${r.ready ? '' : '≈ '}${kg(r.grams)} kg` : r.material && r.volume === null ? ` · ${t('hacim yok')}` : ''}`));
+      b.append(head, el('span', 'soft', `${r.sized ? '' : '≈ '}${dims(r)} mm${r.loose ? ' *' : ''}`), el('span', r.material ? 'soft' : 'soft none', `${materialName(r.material) || t('Malzeme seç')}${r.grams !== null ? ` · ${r.ready ? '' : '≈ '}${kg(r.grams)} kg` : r.material && r.volume === null ? ` · ${t('hacim yok')}` : ''}`));
       if (this.raw.on) b.append(el('span', 'soft', [t('Hammadde: {olcu} mm', { olcu: stock(r) }), r.stockGrams !== null && `${kg(r.stockGrams)} kg`, r.special && t('özel pay')].filter(Boolean).join(' · ')));
       return b;
     }));
     if (!this.rows.length) $('bomRows').append(el('p', 'empty', t('Malzemesi girilmiş parça yok. “Tüm liste”de bir parçaya dokunup malzemesini seç.')));
     $('bomRows').scrollTop = y;
-    const notes = [left ? t('Kesin ölçüler hesaplanıyor: {biten} / {toplam}.', { biten: steps - left, toplam: steps }) : [t('{cesit} çeşit, {adet} adet', { cesit: this.rows.length, adet: count }), this.total.weighed && `${kg(this.total.grams)} kg`, this.raw.on && this.total.stocked && t('hammadde {kg} kg', { kg: kg(this.total.stock) })].filter(Boolean).join(', ') + '.'];
+    const notes = [unsized ? t('Kesin ölçüler hesaplanıyor: {biten} / {toplam}.', { biten: this.units.all - unsized, toplam: this.units.all }) : unweighed ? t('Ölçüler hazır. Kesin ağırlıklar hesaplanıyor: {biten} / {toplam}.', { biten: ids.size - unweighed, toplam: ids.size }) : [t('{cesit} çeşit, {adet} adet', { cesit: this.rows.length, adet: count }), this.total.weighed && `${kg(this.total.grams)} kg`, this.raw.on && this.total.stocked && t('hammadde {kg} kg', { kg: kg(this.total.stock) })].filter(Boolean).join(', ') + '.'];
     if (this.rows.some(r => r.loose)) notes.push('* ' + t(LOOSE));
     $('bomNote').textContent = notes.join(' ');
     this.edit(all);

@@ -1,13 +1,13 @@
 import * as THREE from 'three';
-import { Section } from './kesit.js?v=1';
-import { openDrawing } from './cizim.js?v=6';
-import { Weight } from './agirlik.js?v=5';
-import { PartList } from './liste.js?v=5';
-import { Notes } from './notlar.js?v=4';
+import { Section } from './kesit.js?v=2';
+import { openDrawing } from './cizim.js?v=8';
+import { Weight } from './agirlik.js?v=7';
+import { PartList } from './liste.js?v=7';
+import { Notes } from './notlar.js?v=6';
 import { share, safeName } from './paylas.js?v=2';
 import { native, weak, connect } from './uygulama.js?v=1';
 import { remember, forget, unfinished } from './tasi.js?v=1';
-import { t, today, translatePage, setLanguage, language, LOCALE } from './dil.js?v=3';
+import { t, today, translatePage, setLanguage, language, LOCALE } from './dil.js?v=5';
 
 const $ = id => document.getElementById(id);
 const canvas = $('view');
@@ -104,6 +104,13 @@ function look([x, y, z]) {
   cam.q.setFromRotationMatrix(new THREE.Matrix4().lookAt(eye, new THREE.Vector3(), up));
   fit();
 }
+// Modelin görünebildiği alan: çerçevenin içi, antetin ve açık panelin dışı. Antet sağdaysa yatık ekranda soluna, dik ekranda (tablet) üstüne bakılır.
+function clearArea() {
+  const f = $('frame'), left = f.offsetLeft, top = f.offsetTop, right = left + f.offsetWidth, bottom = top + f.offsetHeight;
+  const a = [mode && $(mode), $('name')].find(e => e && e.offsetHeight);
+  if (!a) return { left, top, right, bottom };
+  return a.offsetLeft > left + f.offsetWidth * 0.3 && f.offsetWidth > f.offsetHeight ? { left, top, right: a.offsetLeft, bottom } : { left, top, right, bottom: a.offsetTop };
+}
 function fit() {
   if (box.isEmpty()) return;
   fitted = true;
@@ -113,11 +120,10 @@ function fit() {
     b.expandByPoint(v);
   }
   const s = b.getSize(v), w = canvas.clientWidth, h = canvas.clientHeight;
-  const panel = mode && $(mode), beside = panel && h <= 480 && panel.offsetLeft > w * 0.3; // yatay telefonda panel sağdadır
-  const top = 72, bottom = 84 + (panel && !beside ? panel.offsetHeight + 8 : 0), side = beside ? w - panel.offsetLeft : 0; // başlık, araç çubuğu, açık panel
-  const px = Math.max(s.x / Math.max(w - side - 40, 50), s.y / Math.max(h - top - bottom - 24, 50), 1e-6);
+  const r = clearArea();
+  const px = Math.max(s.x / Math.max(r.right - r.left - 28, 50), s.y / Math.max(r.bottom - r.top - 48, 50), 1e-6);
   cam.scale = px * Math.min(w, h);
-  cam.c.copy(mid).add(new THREE.Vector3(side / 2 * px, (top - bottom) / 2 * px, 0).applyQuaternion(cam.q));
+  cam.c.copy(mid).add(new THREE.Vector3((w - r.left - r.right) / 2 * px, (r.top + r.bottom - h) / 2 * px, 0).applyQuaternion(cam.q));
   draw();
 }
 $('views').prepend(...VIEWS.map(([label, dir]) => {
@@ -129,7 +135,7 @@ $('views').prepend(...VIEWS.map(([label, dir]) => {
 }));
 
 /* ---------- ölçü ---------- */
-const COLORS = ['#0a6cff', '#d6006c'];
+const COLORS = ['#c2186b', '#0a6cff'];
 const marks = $('marks'), pen = marks.getContext('2d');
 const tool = { kind: '', picks: [], result: null, ask: 0, seen: false }; // seen: ölçü dosyaların ekrandaki yerleriyle alındı
 
@@ -320,9 +326,9 @@ function drawMarks() {
   if (m.pair ? !line : m.singles[0].title === 'Nokta') return;
   const [x, y] = line ? [(line[0][0] + line[1][0]) / 2, (line[0][1] + line[1][1]) / 2] : toScreen(tool.picks[0].at.clone());
   const text = say((m.pair || m.singles[0]).rows[0]);
-  pen.font = '600 15px system-ui,-apple-system,sans-serif';
+  pen.font = '600 17px Sofia,system-ui,-apple-system,sans-serif';
   const tw = pen.measureText(text).width + 16, bx = Math.max(6, Math.min(w - tw - 6, x - tw / 2)), by = Math.max(6, y - 44);
-  pen.fillStyle = '#17191b'; pen.beginPath(); pen.roundRect(bx, by, tw, 28, 8); pen.fill();
+  pen.fillStyle = '#fff'; pen.fillRect(bx - 1.5, by - 1.5, tw + 3, 31); pen.fillStyle = '#a3195b'; pen.fillRect(bx, by, tw, 28);
   pen.fillStyle = '#fff'; pen.textBaseline = 'middle'; pen.fillText(text, bx + 8, by + 14.5);
 }
 
@@ -363,7 +369,7 @@ function visibilityChanged() {
   listParts();
   draw();
 }
-const ICON = { on: '<path d="M2 12s4-6.5 10-6.5S22 12 22 12s-4 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>', off: '<path d="M3 3l18 18M10 5.7A9.6 9.6 0 0 1 12 5.500c6 0 10 6.500 10 6.500a17 17 0 0 1-3.300 3.900M6.200 7.300A17 17 0 0 0 2 12s4 6.500 10 6.500a9.500 9.500 0 0 0 4-.900"/>', fold: '<path d="m9 5 7 7-7 7"/>', drop: '<path d="M6 6l12 12M18 6 6 18"/>' };
+const ICON = { on: '<path d="M2 12 7 6.5h10l5 5.5-5 5.5H7ZM9.5 9.5h5v5h-5Z"/>', off: '<path d="M2 12 7 6.5h10l5 5.5-5 5.5H7ZM4 21 20 3"/>', fold: '<path d="m9 5 7 7-7 7"/>', drop: '<path d="M6 6l12 12M18 6 6 18"/>' };
 function listParts() {
   const all = model.children.filter(o => o.isMesh), hidden = all.filter(m => !m.visible).length;
   const count = all.length ? counted(all) : '', single = !count.includes(',');
@@ -546,7 +552,7 @@ $('noteShare').onclick = () => {
   drawMarks();
   // Başlığın altından panelin üstüne kadar olan bölüm paylaşılır; dışarıda kalan etiket varsa genişler.
   const k = canvas.width / canvas.clientWidth, labels = notes.items.filter(i => i.text).map(i => notes.box(i)),
-    top = Math.max(0, Math.min($('name').offsetHeight, ...labels.map(b => b[1] - 10))), height = Math.min(canvas.clientHeight, Math.max($('note').offsetTop - 8, ...labels.map(b => b[1] + b[3] + 10))) - top, head = 44, w = canvas.clientWidth;
+    free = clearArea(), top = Math.max(0, Math.min(free.top + 4, ...labels.map(b => b[1] - 10))), height = Math.min(canvas.clientHeight, Math.max(free.bottom - 4, ...labels.map(b => b[1] + b[3] + 10))) - top, head = 44, w = canvas.clientWidth;
   const out = document.createElement('canvas'), ink = out.getContext('2d');
   out.width = canvas.width; out.height = Math.round((height + head) * k);
   ink.fillStyle = '#fff'; ink.fillRect(0, 0, out.width, out.height);
@@ -554,12 +560,12 @@ $('noteShare').onclick = () => {
   ink.scale(k, k);
   ink.fillStyle = '#fff'; ink.fillRect(0, 0, w, head);
   ink.fillStyle = '#17191b'; ink.textBaseline = 'middle';
-  ink.font = '600 14px system-ui,-apple-system,sans-serif';
+  ink.font = '600 14px Sofia,system-ui,-apple-system,sans-serif';
   const date = today(), title = docs.map(d => d.name).join(', '), room = w - 32 - ink.measureText(date).width - 12;
   let shownTitle = title;
   while (shownTitle.length > 4 && ink.measureText(shownTitle).width > room) shownTitle = shownTitle.slice(0, -2).trimEnd() + '…';
   ink.fillText(shownTitle, 16, head / 2);
-  ink.font = '14px system-ui,-apple-system,sans-serif'; ink.fillStyle = '#5b6064';
+  ink.font = '14px Sofia,system-ui,-apple-system,sans-serif'; ink.fillStyle = '#5b6064';
   ink.fillText(date, w - 16 - ink.measureText(date).width, head / 2);
   // Paylaşma, dokunuşun hemen ardından açılmalı; resim bu yüzden beklemeden hazırlanır.
   const bytes = Uint8Array.from(atob(out.toDataURL('image/png').split(',')[1]), c => c.charCodeAt(0));
@@ -612,6 +618,7 @@ function showCut() {
   const long = section.max - section.min;
   for (const b of $('cutAxis').querySelectorAll('[data-axis]')) b.setAttribute('aria-pressed', b.dataset.axis === section.axis);
   $('cutAt').value = long ? (section.at - section.min) / long : 0;
+  $('cutAt').style.setProperty('--p', `${$('cutAt').value * 100}%`);
   $('cutText').textContent = `${fmt(section.at - section.min, 1)} / ${fmt(long, 1)} mm`;
 }
 const eye = () => new THREE.Vector3(0, 0, 1).applyQuaternion(cam.q);
@@ -870,7 +877,7 @@ let lastId = 0, run = 0, batchStart = 0, adding = false;
 function startWorker() {
   worker?.terminate();
   engineReady = false; engineRatio = 0; usedMB = 0; working = 0;
-  worker = new Worker(new URL('./worker.js?v=15', import.meta.url), { type: 'module', name: `${native ? 'uygulama' : ''} ${weak ? 'zayif' : ''}` });
+  worker = new Worker(new URL('./worker.js?v=16', import.meta.url), { type: 'module', name: `${native ? 'uygulama' : ''} ${weak ? 'zayif' : ''}` });
   worker.onmessage = ({ data }) => onWorker(data);
   worker.onerror = e => onWorker({ type: 'error', code: 'motor', detail: e.message || '' });
 }
@@ -891,6 +898,7 @@ function onWorker(m) {
   }
   if (m.type === 'measured') return onMeasured(m);
   if (m.type === 'oriented') { partList.learn(m); if (docs.length && allParts().length === 1) describeDocs(); return listSoon(); }
+  if (m.type === 'size') return weight.measured(m);
   if (m.type === 'volume') { weight.receive(m, mode === 'weight'); return listSoon(); }
   if (m.type === 'brep') { m.brep ? copying?.resolve(m.brep) : copying?.reject(m.detail); copying = null; return; }
   if (m.type === 'done' || m.type === 'error') working = 0;
@@ -959,7 +967,7 @@ async function openFiles(files, add = false, again = false) {
   const mine = run;
   await remember(good, { add, again });
   if (mine !== run) return;
-  if (!add) { $('fname').textContent = good.length > 1 ? t('{n} dosya', { n: good.length }) : good[0].name; $('fsub').textContent = ''; }
+  if (!add) { $('fname').textContent = good.length > 1 ? t('{n} dosya', { n: good.length }) : good[0].name; $('fsub').textContent = $('fcount').textContent = ''; }
   next();
 }
 async function next() {
@@ -1024,6 +1032,7 @@ function settle() {
     describeDocs(performance.now() - batchStart);
     ready(true);
     if (docs.length > 1) setMode('parts');
+    partList.prepare();
   } else { clear(); home(); }
   if (problems.length) fail(docs.length ? t('Bazı şeyler açılamadı') : t('Dosya açılamadı'), problems.join(' '));
   problems = [];
@@ -1038,6 +1047,7 @@ function describeDocs(ms) {
   const s = turn?.turned ? new THREE.Vector3(...[0, 1, 2].map(i => turn.box[i + 3] - turn.box[i])) : all.getSize(new THREE.Vector3()), size = `${fmt(s.x)} × ${fmt(s.y)} × ${fmt(s.z)}\u00a0mm`, bytes = sum('bytes');
   $('fname').textContent = docs.length > 1 ? t('{n} dosya', { n: docs.length }) : docs[0].name;
   $('fsub').textContent = size;
+  $('fcount').textContent = fmt(partList.quantity(allParts().filter(drawable)) || allParts().length);
   const rows = [
     ...(docs.length > 1 ? [[t('Dosya#adet'), fmt(docs.length)]] : []),
     [t('Dış ölçü (yaklaşık)'), size],
