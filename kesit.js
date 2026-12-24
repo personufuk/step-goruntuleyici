@@ -11,8 +11,8 @@ const count = (side, op) => new THREE.MeshBasicMaterial({
 function hatch() {
   const c = document.createElement('canvas'), p = c.getContext('2d');
   c.width = c.height = 64;
-  p.fillStyle = '#ffd9a8'; p.fillRect(0, 0, 64, 64);
-  p.strokeStyle = '#c2410c'; p.lineWidth = 7;
+  p.fillStyle = '#f4dbe7'; p.fillRect(0, 0, 64, 64);
+  p.strokeStyle = '#a3195b'; p.lineWidth = 7;
   for (const x of [-64, 0, 64]) { p.beginPath(); p.moveTo(x - 8, 72); p.lineTo(x + 72, -8); p.stroke(); }
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;

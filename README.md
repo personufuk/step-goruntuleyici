@@ -9,6 +9,7 @@ Dosya cihazda işlenir, hiçbir sunucuya yüklenmez.
 ## Yapı
 
 - `index.html`, `app.js`: ekran, kamera ve dokunma
+- `antet.css`: görünüm (teknik resim paftası: çerçeve, antet, tarama), açık ve koyu tema
 - `worker.js`: STEP okuma, arka planda çalışır
 - `olcu.js`: ölçü hesapları (mesafe, çap, yarıçap, açı), kesin geometriden
 - `kesit.js`: kesit görünüşü (düzlemle kesme, taralı dolgu)
@@ -29,6 +30,7 @@ Yerelde denemek için: `python3 -m http.server`
 - RapidJSON (okuyucunun içinde): MIT
 - [three.js](https://threejs.org): MIT
 - Liberation Sans (PDF yazı tipi): SIL OFL 1.1
+- Sofia Sans Semi Condensed (ekran yazı tipi): SIL OFL 1.1
 
 ## Telif hakkı
 
