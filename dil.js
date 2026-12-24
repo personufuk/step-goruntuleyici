@@ -3,7 +3,7 @@
 // {n} yerine değer gelir. İki seçenekli karşılıklarda ilki n = 1 içindir. # işaretinden sonrası yalnız anahtarı ayırır, yazılmaz.
 const EN = {
   // araç çubuğu ve başlangıç
-  'PartGlance: STEP görüntüleyici': 'PartGlance: STEP viewer',
+  'CADStep: STEP 3D Viewer': 'CADStep: STEP 3D Viewer',
   'Telefonda STEP (.stp, .step) dosyası açan 3B CAD görüntüleyici. Dosya cihazdan seçilir; model parmakla döndürülür, yakınlaştırılır; mesafe, çap ve açı ölçülür. Tam ekran model alanı, altta araç çubuğu. 3D STEP viewer, CAD viewer.': '3D CAD viewer that opens STEP files (.stp, .step) on a phone. Rotate, zoom, and measure distances, diameters and angles.',
   '3B model. Tek parmakla döndür, iki parmakla yakınlaştır ve kaydır. Ölç açıkken dokunarak seç.': '3D model. Rotate with one finger, zoom and pan with two. Tap to select while measuring.',
   'Telefonundaki .stp veya .step dosyalarını aç. Dosyalar cihazında kalır, hiçbir yere yüklenmez.': 'Open .stp or .step files on your phone. Files stay on your device and are never uploaded.',

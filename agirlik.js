@@ -1,5 +1,5 @@
 // Ağırlık ve hacim: hacim okuyucudan kesin geometriyle gelir, malzeme parçaya atanır.
-import { t, LOCALE } from './dil.js?v=6';
+import { t, LOCALE } from './dil.js?v=7';
 
 const $ = id => document.getElementById(id);
 const fmt = (n, d) => n.toLocaleString(LOCALE, { maximumFractionDigits: d });

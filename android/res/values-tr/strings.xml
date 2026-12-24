@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">PartGlance</string>
+    <string name="app_name">CADStep</string>
     <string name="old_title">Telefonda bir güncelleme gerekiyor</string>
     <string name="old_text">Uygulama, Android System WebView bileşenini kullanır. Bu telefondaki sürüm eksik ya da çok eski (100 veya üstü gerekir). Play Store’dan “Android System WebView” ve “Google Chrome”u güncelle, sonra uygulamayı yeniden aç.</string>
     <string name="old_button">Güncelle</string>

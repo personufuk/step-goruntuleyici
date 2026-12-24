@@ -251,7 +251,7 @@ def main():
         shot('10-dosyalar')
         if re.search('resolver', top(), re.I): # aynı türü açan başka uygulama varsa telefon hangisiyle açılacağını sorar
             time.sleep(2); shot('10-hangisiyle')
-            say(tap_text('.*PartGlance.*', 15), '“Birlikte aç” listesinde görünüyor')
+            say(tap_text('.*CADStep.*', 15), '“Birlikte aç” listesinde görünüyor')
             time.sleep(1)
             if PKG not in top(): tap_text('just once|yalnızca bir defa', 8)
         say(wait(lambda: js(OPEN), 60), 'Dosyalar uygulamasından açıldı', wait(facts, 5) or top())
