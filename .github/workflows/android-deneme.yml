@@ -19,10 +19,6 @@ jobs:
           - { api: 24, image: default, ram: 2048 }
           - { api: 29, image: default, ram: 2048 }
           - { api: 33, image: google_apis, ram: 3072 }
-          - { api: 33, image: google_apis, ram: 3072, tekrar: 2 }
-          - { api: 33, image: google_apis, ram: 3072, tekrar: 3 }
-          - { api: 33, image: google_apis, ram: 3072, tekrar: 4 }
-          - { api: 33, image: google_apis, ram: 3072, tekrar: 5 }
           - { api: 34, image: default, ram: 2048 }
           - { api: 36, image: google_apis, ram: 4096 }
     steps:
@@ -51,4 +47,4 @@ jobs:
           python3 android/deneme/dene.py $RUNNER_TEMP/step.apk $RUNNER_TEMP/ornek sonuc '${{ matrix.api }}' '${{ matrix.image }}' '${{ matrix.ram }}'
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: 'sonuc-${{ matrix.api }}-${{ matrix.tekrar || 1 }}', path: sonuc }
+        with: { name: 'sonuc-${{ matrix.api }}', path: sonuc }
