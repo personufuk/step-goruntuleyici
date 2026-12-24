@@ -1,6 +1,6 @@
 {
-  "name": "PartGlance",
-  "short_name": "PartGlance",
+  "name": "CADStep: STEP 3D Viewer",
+  "short_name": "CADStep",
   "lang": "tr",
   "start_url": "./",
   "scope": "./",

@@ -1,6 +1,6 @@
 // Not ve işaretleme: modelin üstüne ok, yazı ve ölçü. Notlar modele bağlıdır, model dönünce birlikte döner.
 import * as THREE from 'three';
-import { t } from './dil.js?v=6';
+import { t } from './dil.js?v=7';
 
 const $ = id => document.getElementById(id);
 const RED = '#d0021b', FONT = '600 17px Sofia,system-ui,-apple-system,sans-serif';

@@ -1,13 +1,13 @@
 import * as THREE from 'three';
 import { Section } from './kesit.js?v=2';
-import { openDrawing } from './cizim.js?v=9';
-import { Weight } from './agirlik.js?v=8';
-import { PartList } from './liste.js?v=8';
-import { Notes } from './notlar.js?v=7';
-import { share, safeName } from './paylas.js?v=2';
-import { native, weak, connect } from './uygulama.js?v=1';
+import { openDrawing } from './cizim.js?v=10';
+import { Weight } from './agirlik.js?v=9';
+import { PartList } from './liste.js?v=9';
+import { Notes } from './notlar.js?v=8';
+import { share, safeName } from './paylas.js?v=3';
+import { native, weak, connect } from './uygulama.js?v=2';
 import { remember, forget, unfinished } from './tasi.js?v=1';
-import { t, today, translatePage, setLanguage, language, LOCALE } from './dil.js?v=6';
+import { t, today, translatePage, setLanguage, language, LOCALE } from './dil.js?v=7';
 
 const $ = id => document.getElementById(id);
 const canvas = $('view');

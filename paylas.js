@@ -1,5 +1,5 @@
 // Dosyayı telefonun paylaşma ekranına verir; desteklenmiyorsa indirir. Android uygulamasında paylaşmayı uygulama yapar.
-import { native, offer } from './uygulama.js?v=1';
+import { native, offer } from './uygulama.js?v=2';
 
 export const safeName = s => s.replace(/[\\/:*?"<>|]+/g, '-');
 export async function share(file) {

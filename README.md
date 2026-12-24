@@ -1,4 +1,4 @@
-# PartGlance: STEP görüntüleyici
+# CADStep: STEP 3D Viewer
 
 Telefonda ve bilgisayarda STEP (.stp, .step) dosyası açan web sayfası. Kurulum gerekmez: bağlantıyı aç, dosyanı seç.
 Dosya cihazda işlenir, hiçbir sunucuya yüklenmez.
