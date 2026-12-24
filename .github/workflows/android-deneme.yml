@@ -34,7 +34,7 @@ jobs:
           S=$ANDROID_HOME/cmdline-tools/latest/bin
           yes | $S/sdkmanager --licenses >/dev/null || true
           $S/sdkmanager 'platforms;android-36' 'build-tools;36.0.0' emulator platform-tools 'system-images;android-${{ matrix.api }};${{ matrix.image }};x86_64' | tail -1
-          pip install -q websockets
+          pip install -q websockets pillow
       - name: Paket (deneme anahtarıyla)
         run: |
           export ANAHTAR=$RUNNER_TEMP/a.p12 ANAHTAR_SIFRE=yalniz-deneme

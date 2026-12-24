@@ -101,6 +101,13 @@ def facts(): return js("document.getElementById('fname').textContent+' | '+[...d
 def shown(i): return js(f"!document.getElementById('{i}').hidden")
 
 
+def kill_page():
+    """WebView'in görüntü sürecini kapatır: bellek bitince Android'in yaptığı."""
+    pids = [l.split()[0] for l in sh('ps -A -o PID,NAME').splitlines() if 'sandboxed_process' in l and 'webview' in l]
+    print('kapatılan süreç', pids, flush=True)
+    for p in pids: sh(f'kill -9 {p}')
+
+
 def boot():
     avd = f'{SDK}/cmdline-tools/latest/bin/avdmanager'
     subprocess.run([avd, 'create', 'avd', '-n', 'd', '-k', f'system-images;android-{API};{IMAGE};x86_64', '-d', 'pixel_5', '--force'], input=b'no\n', check=True, capture_output=True)
@@ -168,7 +175,7 @@ def main():
         wait(lambda: 'documentsui' in top().lower(), 20)
         ok = tap_text('save|kaydet', 20)
         wait(lambda: PKG in top(), 15); time.sleep(2)
-        files = sh('find /sdcard -type f -newer /sdcard/Download/ornek-montaj.stp 2>/dev/null').splitlines()
+        files = sh('find /sdcard/ -type f -newer /sdcard/Download/ornek-montaj.stp 2>/dev/null').splitlines()
         hit = [f for f in files if f.endswith(name)]
         data = adb('exec-out', 'cat', f'"{hit[0]}"' if hit else '/yok', binary=True)
         say(ok and data.startswith(magic) and len(data) > 5000, f'telefona kaydedildi ({name})', f'{hit} {len(data)} bayt')
@@ -210,16 +217,27 @@ def main():
     # Başka uygulamadan gelen dosya (dosya yöneticisi, WhatsApp)
     found = re.search(r'_id=(\d+)', sh("content query --uri content://media/external/file --projection _id --where \"_display_name='ornek-parca.stp'\""))
     if found:
-        r = sh(f'am start -a android.intent.action.VIEW -t application/octet-stream --grant-read-uri-permission -d content://media/external/file/{found.group(1)} -n {ACT}')
+        r = sh(f'su shell am start -a android.intent.action.VIEW -t application/octet-stream --grant-read-uri-permission -d content://media/external/file/{found.group(1)} -n {ACT}')
         ok = wait(lambda: js("!document.getElementById('opener').hidden && !document.getElementById('openerName').hidden"), 20)
         shot('10-gelen')
         say(ok, 'gelen dosya soruldu', js("document.getElementById('openerName').textContent") or r)
         if ok:
             tap('#openAdd'); time.sleep(1)
             say(wait(lambda: js(OPEN) and js("/^2/.test(document.getElementById('fname').textContent)"), 40), 'gelen dosya yanına eklendi')
+            shot('10-eklendi')
     else: say(True, 'gelen dosya denenemedi', 'emülatörde dosya kaydı yok')
 
-    # Uygulama kapalıyken gelen büyük montaj
+    # Uygulama kapalıyken telefonun kendi Dosyalar uygulamasından açma
+    sh(f'am force-stop {PKG}')
+    sh("am start -W -a android.intent.action.VIEW -d content://com.android.externalstorage.documents/document/primary%3ADownload -t vnd.android.document/directory")
+    time.sleep(3)
+    if tap_text(r'ornek-parca\.stp', 15):
+        wait(lambda: PKG in top() or re.search('resolver', top(), re.I), 15)
+        shot('10-dosyalar')
+        say(wait(lambda: js(OPEN), 60), 'Dosyalar uygulamasından açıldı', wait(facts, 5) or top())
+    else: say(True, 'Dosyalar uygulaması denenemedi', top()); shot('10-dosyalar')
+
+    # Büyük montaj
     sh(f'am force-stop {PKG}'); sh(f'am start -W -n {ACT}'); wait(lambda: js('!!window.uygulama'), 60); time.sleep(2)
     tap('#openBig'); wait(lambda: 'documentsui' in top().lower(), 25)
     say(choose('ornek-montaj.stp'), 'montaj seçildi')
@@ -228,7 +246,7 @@ def main():
     shot('11-montaj')
 
     # Android görüntü sürecini kapatırsa uygulama ayakta kalmalı
-    sh("kill -9 $(ps -A -o PID,NAME | grep -i 'webview.*sandboxed\\|webview_service\\|sandboxed_process' | awk '{print $1}')")
+    kill_page()
     ok = wait(lambda: js('!!window.uygulama') and shown('fail') and shown('start'), 60)
     shot('12-bellek')
     say(ok, 'görüntü süreci kapanınca sayfa yeniden açıldı', wait(lambda: js("document.getElementById('failText').textContent"), 10))
@@ -239,7 +257,7 @@ def main():
     if wait(lambda: not js("document.getElementById('busy').hidden"), 20, 0.3):
         time.sleep(2)
         busy = not js("document.getElementById('busy').hidden")
-        sh("kill -9 $(ps -A -o PID,NAME | grep -i 'sandboxed_process' | awk '{print $1}')"); time.sleep(3)
+        kill_page(); time.sleep(3)
         say(not busy or wait(lambda: js(OPEN), 240, 2), 'yarım kalan montaj kendiliğinden açıldı', f'açılırken kapatıldı: {busy}')
     log = adb('logcat', '-d', timeout=60)
     crash = [l for l in log.splitlines() if 'FATAL EXCEPTION' in l or f'ANR in {PKG}' in l]
@@ -252,5 +270,15 @@ except Exception as e:
     import traceback; traceback.print_exc()
 open(f'{OUT}/{API}-sonuc.txt', 'w', encoding='utf8').write('\n'.join(lines))
 open(f'{OUT}/{API}-log.txt', 'wb').write(adb('logcat', '-d', timeout=60, binary=True))
+for l in adb('logcat', '-d', '-s', 'STEP:*', 'AndroidRuntime:E', timeout=60).splitlines()[-60:]: print('GUNLUK', l[:300])
 adb('emu', 'kill')
+# Ekran görüntülerinin küçük hâli iş günlüğüne de yazılır
+import base64, glob, io
+from PIL import Image
+for p in sorted(glob.glob(f'{OUT}/*.png')):
+    if 'kaydedilen' in p: continue
+    try: im = Image.open(p).convert('RGB')
+    except OSError: continue
+    im.thumbnail((780, 780)); b = io.BytesIO(); im.save(b, 'JPEG', quality=60)
+    print('RESIM', os.path.basename(p)[:-4], base64.b64encode(b.getvalue()).decode())
 sys.exit(1 if failed else 0)
