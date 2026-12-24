@@ -15,6 +15,10 @@ function write(name, parts) {
 }
 fs.mkdirSync(out, { recursive: true });
 write('ornek-parca.stp', [[plate(120, 80, 20, 4, 3, 6), 'Taban plakası', [0.6, 0.65, 0.7]]]);
+// 24 ayrı parça, her biri iki yerde
 const many = [];
-for (let i = 0; i < 60; i++) many.push([k.translate(plate(100 + i, 100, 10, 12, 12, 2 + i * 0.02), 0, 0, i * 15), `Plaka ${i + 1}`, [(i % 5) / 5, 0.5, 0.7]]);
+for (let i = 0; i < 24; i++) {
+  const p = plate(100 + i, 100, 10, 6, 6, 4 + i * 0.05);
+  for (const x of [0, 160]) many.push([k.translate(p, x, 0, i * 15), `Plaka ${i + 1}`, [(i % 5) / 5, 0.5, 0.7]]);
+}
 write('ornek-montaj.stp', many);
