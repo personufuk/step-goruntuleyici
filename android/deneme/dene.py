@@ -128,6 +128,15 @@ def main():
     engine = re.search(r'versionName=(\S+)', sh('dumpsys package com.google.android.webview') + sh('dumpsys package com.android.webview') + sh('dumpsys package com.android.chrome'))
     engine = engine.group(1) if engine else '?'
     say(True, 'WebView', engine)
+    # Yeni açılan emülatörde Google Play Hizmetleri ilk ayarlarını alınca kendini kapatır; Android onun yazı tipi
+    # sağlayıcısını kullanan bütün WebView uygulamalarını da birlikte kapatır. Deneme bu ilk kurulum durulunca başlar.
+    gms, since, end = None, time.time(), time.time() + 360
+    while time.time() < end:
+        now = sh('pidof com.google.android.gms.persistent')
+        if now != gms: gms, since = now, time.time()
+        if time.time() - since > (75 if gms else 15): break
+        time.sleep(3)
+    print('Google Play Hizmetleri', gms or 'yok', f'{time.time() - since:.0f} sn durağan', flush=True)
     adb('logcat', '-c')
     sh(f'am start -W -n {ACT}')
 
