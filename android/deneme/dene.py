@@ -11,6 +11,7 @@ PKG = 'io.github.personufuk.step.deneme'
 ACT = PKG + '/io.github.personufuk.step.MainActivity'
 SDK = os.environ['ANDROID_HOME']
 os.environ['ANDROID_AVD_HOME'] = os.path.expanduser('~/avd')
+os.environ['PATH'] = f"{SDK}/platform-tools:{os.environ['PATH']}"
 os.makedirs(os.environ['ANDROID_AVD_HOME'], exist_ok=True)
 failed, lines = [], []
 
