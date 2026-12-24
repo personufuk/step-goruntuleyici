@@ -2,13 +2,13 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
-<title>STEP görüntüleyici</title>
+<title>PartGlance: STEP görüntüleyici</title>
 <meta name="description" content="Telefonda STEP (.stp, .step) dosyası açan 3B CAD görüntüleyici. Dosya cihazdan seçilir; model parmakla döndürülür, yakınlaştırılır; mesafe, çap ve açı ölçülür. Tam ekran model alanı, altta araç çubuğu. 3D STEP viewer, CAD viewer.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="site.webmanifest">
 <link rel="icon" href="simge-192.png">
 <link rel="apple-touch-icon" href="simge-180.png">
-<meta name="apple-mobile-web-app-title" content="STEP">
+<meta name="apple-mobile-web-app-title" content="PartGlance">
 <meta name="theme-color" content="#e4eae9" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#142022" media="(prefers-color-scheme: dark)">
 <style>
@@ -235,7 +235,7 @@ button:disabled{opacity:.35}
 <main id="start">
   <div id="hero">
   <svg viewBox="0 0 298 236" aria-hidden="true"><defs><pattern id="tarama" width="13" height="13" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="2.2" height="13" fill="var(--accent)"/></pattern></defs><g fill="url(#tarama)" stroke="var(--ink)" stroke-width="3"><path d="M20 92V62h70V22h188v70zM20 144v30h70v40h188v-70z"/></g><path d="M20 92v52M278 92v52" stroke="var(--ink)" stroke-width="3"/><path d="M0 118h110M122 118h12M146 118h152" stroke="var(--accent)" stroke-width="1.8"/></svg>
-  <h1>STEP görüntüleyici</h1>
+  <h1>PartGlance</h1>
   <p>Telefonundaki .stp veya .step dosyalarını aç. Dosyalar cihazında kalır, hiçbir yere yüklenmez.</p>
   </div>
   <div id="entry">
@@ -253,7 +253,7 @@ button:disabled{opacity:.35}
   <header><b>Yasal bilgiler ve lisanslar</b><button id="legalClose" type="button">Kapat</button></header>
   <article lang="tr">
     <h2>1. Hak sahipliği</h2>
-    <p>STEP görüntüleyici adlı bu yazılımın yapımı ve geliştirilmesi personufuk’a aittir. Yazılımın özgün kaynak kodu, ekran tasarımı, metinleri ve görselleri üzerindeki, 5846 sayılı Fikir ve Sanat Eserleri Kanunu ile ilgili mevzuattan doğan haklar saklıdır.</p>
+    <p>PartGlance adlı bu yazılımın yapımı ve geliştirilmesi personufuk’a aittir. Yazılımın özgün kaynak kodu, ekran tasarımı, metinleri ve görselleri üzerindeki, 5846 sayılı Fikir ve Sanat Eserleri Kanunu ile ilgili mevzuattan doğan haklar saklıdır.</p>
     <h2>2. İzin gerektiren kullanımlar</h2>
     <p>Hak sahibinin önceden verilmiş yazılı izni olmadan yazılımın tamamı ya da bir bölümü çoğaltılamaz, değiştirilemez, işlenemez, yayılamaz, kiralanamaz, satılamaz ve başka bir adreste ya da uygulamada umuma sunulamaz. İzinsiz kullanım hâlinde kanundan doğan hukuki ve cezai yollara başvurma hakkı saklıdır.</p>
     <h2>3. Serbest kullanım</h2>
@@ -275,7 +275,7 @@ button:disabled{opacity:.35}
   </article>
   <article lang="en">
     <h2>1. Ownership</h2>
-    <p>This software, STEP viewer, was created and developed by personufuk. All rights in its original source code, screen design, texts and graphics arising from Law No. 5846 on Intellectual and Artistic Works of the Republic of Türkiye and related legislation are reserved.</p>
+    <p>This software, PartGlance, was created and developed by personufuk. All rights in its original source code, screen design, texts and graphics arising from Law No. 5846 on Intellectual and Artistic Works of the Republic of Türkiye and related legislation are reserved.</p>
     <h2>2. Uses that require permission</h2>
     <p>Without the prior written permission of the rights holder, the software may not, in whole or in part, be reproduced, modified, adapted, distributed, rented, sold, or made available to the public at another address or in another application. The right to pursue civil and criminal remedies provided by law against unauthorized use is reserved.</p>
     <h2>3. Permitted use</h2>
@@ -442,6 +442,6 @@ button:disabled{opacity:.35}
 <input id="file" type="file" multiple hidden aria-label="STEP dosyası seç">
 
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="./app.js?v=20"></script>
+<script type="module" src="./app.js?v=21"></script>
 </body>
 </html>

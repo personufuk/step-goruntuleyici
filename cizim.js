@@ -1,7 +1,7 @@
 // Teknik resim ekranı: önizleme, kâğıt, ölçek ve görünüş seçimi, PDF paylaşma.
 import { share, safeName } from './paylas.js?v=1';
-import { ALL, SCALES, unmarked, layout, svg, pdf, fontFace } from './resim.js?v=6';
-import { t, today } from './dil.js?v=4';
+import { ALL, SCALES, unmarked, layout, svg, pdf, fontFace } from './resim.js?v=7';
+import { t, today } from './dil.js?v=5';
 
 const $ = id => document.getElementById(id);
 const STEPS = { front: 'Ön görünüş', top: 'Üst görünüş', left: 'Soldan görünüş', iso: 'İzometrik' };
@@ -45,7 +45,7 @@ export async function openDrawing({ name, file, brep }) {
   let data;
   try { data = await brep; } catch (e) { if (mine === turn) failed(e); return; }
   if (mine !== turn) return;
-  worker = new Worker(new URL('./resim-worker.js?v=6', import.meta.url), { type: 'module' });
+  worker = new Worker(new URL('./resim-worker.js?v=7', import.meta.url), { type: 'module' });
   worker.onerror = e => failed(e.message);
   worker.onmessage = ({ data: m }) => {
     if (m.type === 'step') { nth = m.nth; tick(); }
