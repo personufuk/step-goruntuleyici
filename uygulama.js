@@ -1,0 +1,80 @@
+// Android uygulaması: bu sayfa uygulamanın içinde açıldıysa telefonla konuşan bölüm. Tarayıcıda hiçbir şey yapmaz.
+// Karşı tarafı: android/src/.../MainActivity.java (globalThis.Android).
+import { t } from './dil.js?v=3';
+
+export const native = globalThis.Android || null;
+const $ = id => document.getElementById(id);
+// Zayıf telefon: 3 GB ve altı bellek. Ekran çözünürlüğü ve yüzey ayrıntısı biraz azaltılır.
+export const weak = (native ? native.bellek() : (navigator.deviceMemory || 8) * 1024) <= 3072;
+
+/* ---------- paylaşma ---------- */
+// Dosya uygulamaya parça parça verilir; sonra paylaşılır, telefona kaydedilir ya da başka uygulamada açılır.
+let sending = null;
+export function offer(file) {
+  sending = file;
+  $('sendName').textContent = file.name;
+  $('send').hidden = false;
+}
+async function send(what) {
+  const file = sending;
+  $('send').hidden = true;
+  sending = null;
+  if (!file) return;
+  const bytes = new Uint8Array(await file.arrayBuffer()), STEP = 393216; // 3'ün katı: base64 parçaları uç uca eklenebilir
+  for (let i = 0; i === 0 || i < bytes.length; i += STEP) {
+    let s = '';
+    for (let j = i; j < Math.min(i + STEP, bytes.length); j += 8192) s += String.fromCharCode(...bytes.subarray(j, Math.min(j + 8192, i + STEP)));
+    if (!native.parca(btoa(s), i === 0)) return native.bildir(t('Dosya hazırlanamadı. Telefonda boş yer kalmamış olabilir.'));
+  }
+  native.bitir(what, file.name, file.type);
+}
+
+/* ---------- lisans metinleri ve dış bağlantılar ---------- */
+async function follow(e) {
+  const a = e.target.closest('a[href]');
+  if (!a) return;
+  e.preventDefault();
+  const url = new URL(a.href);
+  if (url.origin !== location.origin) return native.baglanti(url.href);
+  const text = await (await fetch(url)).text();
+  $('licenseName').textContent = a.textContent;
+  $('licenseText').textContent = text;
+  $('license').hidden = false;
+  $('license').scrollTop = 0;
+}
+
+/* ---------- geri tuşu ---------- */
+// En üstte ne açıksa onu kapatır. Kapatacak bir şey yoksa false döner, uygulama arka plana geçer; model açık kalır.
+const CLOSERS = [['send', 'sendClose'], ['license', 'licenseClose'], ['legal', 'legalClose'], ['bomEdit', 'bomDone'], ['bom', 'bomClose'], ['draw', 'drawClose'], ['noteForm', 'noteCancel'], ['fail', 'failClose']];
+function back(leave) {
+  for (const [panel, button] of CLOSERS) if (!$(panel).hidden && !$(panel).parentElement.closest('[hidden]')) { $(button).click(); return true; }
+  return leave();
+}
+
+// arrived: başka uygulamadan gelen dosyalar. leave: açık paneli kapatır, kapattıysa true döner.
+export function connect({ arrived, leave }) {
+  if (!native) return;
+  document.documentElement.dataset.app = '';
+  $('sendShare').onclick = () => send('paylas');
+  $('sendSave').onclick = () => send('kaydet');
+  $('sendOpen').onclick = () => send('ac');
+  $('sendClose').onclick = () => { $('send').hidden = true; sending = null; };
+  $('send').onclick = e => { if (e.target === $('send')) $('sendClose').click(); };
+  $('licenseClose').onclick = () => { $('license').hidden = true; };
+  $('legal').addEventListener('click', follow);
+  const receive = async list => {
+    const files = [];
+    for (const { id, name } of list) {
+      try { files.push(new File([await (await fetch(`./gelen/${id}`)).blob()], name)); }
+      catch (e) { console.warn(e); files.push(new File([], name)); } // okunamadığını açma adımı söyler
+    }
+    if (files.length) arrived(files);
+  };
+  globalThis.uygulama = {
+    geri: () => back(leave),
+    gelen: receive,
+    kaydedildi: ok => native.bildir(ok ? t('Dosya kaydedildi.') : t('Dosya kaydedilemedi. Başka bir klasör seçip yeniden dene.')),
+    acilamadi: () => native.bildir(t('Bu dosyayı açabilen bir uygulama yok. Paylaş ya da telefona kaydet.')),
+  };
+  return JSON.parse(native.basla());
+}

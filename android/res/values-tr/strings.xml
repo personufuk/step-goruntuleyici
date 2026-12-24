@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">STEP görüntüleyici</string>
+    <string name="old_title">Telefonda bir güncelleme gerekiyor</string>
+    <string name="old_text">Uygulama, Android System WebView bileşenini kullanır. Bu telefondaki sürüm eksik ya da çok eski (100 veya üstü gerekir). Play Store’dan “Android System WebView” ve “Google Chrome”u güncelle, sonra uygulamayı yeniden aç.</string>
+    <string name="old_button">Güncelle</string>
+    <string name="crash_title">Uygulama devam edemedi</string>
+    <string name="crash_text">3B görüntü art arda birkaç kez kapandı. Telefonun belleği yetmiyor olabilir. Diğer uygulamaları kapatıp yeniden dene.</string>
+    <string name="crash_button">Yeniden dene</string>
+</resources>

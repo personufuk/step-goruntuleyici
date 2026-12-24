@@ -1,8 +1,8 @@
 // Parça listesi: aynı parçaları toplar, hammadde ölçüsünü hesaplar, PDF ve Excel tablosu yazar.
-import { share, safeName } from './paylas.js?v=1';
-import { materialButtons } from './agirlik.js?v=4';
-import { pdf, width, clip } from './resim.js?v=4';
-import { t, today, LOCALE } from './dil.js?v=2';
+import { share, safeName } from './paylas.js?v=2';
+import { materialButtons } from './agirlik.js?v=5';
+import { pdf, width, clip } from './resim.js?v=5';
+import { t, today, LOCALE } from './dil.js?v=3';
 import { xlsx, STYLE, column } from './excel.js?v=1';
 
 const $ = id => document.getElementById(id);
