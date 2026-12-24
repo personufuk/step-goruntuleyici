@@ -32,6 +32,14 @@ const EN = {
   'Telefonun belleği “{ad}” için yetmedi, sayfa yeniden başladı. Açık diğer uygulamaları ve sekmeleri kapatıp yalnız bu dosyayı açmayı dene.': 'Your phone ran out of memory for “{ad}” and the page restarted. Close other apps and tabs, then try opening only this file.',
   'Dosya açılamadı': 'Could not open file', 'Bazı şeyler açılamadı': 'Some items could not be opened',
 
+  // Android uygulaması
+  'Dosyayı gönder': 'Send file', 'Paylaş': 'Share', 'WhatsApp, e-posta ve diğer uygulamalar': 'WhatsApp, email and other apps', 'Telefona kaydet': 'Save to phone', 'Klasörü sen seçersin': 'You choose the folder',
+  'Aç#dosya': 'Open', 'Telefondaki bir uygulamada görüntüle': 'View in an app on this phone', 'Lisans metni': 'License text',
+  'Dosya hazırlanamadı. Telefonda boş yer kalmamış olabilir.': 'Could not prepare the file. The phone may be out of storage.', 'Dosya kaydedildi.': 'File saved.', 'Dosya kaydedilemedi. Başka bir klasör seçip yeniden dene.': 'Could not save the file. Choose another folder and try again.',
+  'Bu dosyayı açabilen bir uygulama yok. Paylaş ya da telefona kaydet.': 'No app can open this file. Share it or save it to the phone.',
+  'Model kapandı': 'Model closed', 'Android belleği boşaltmak için modeli kapattı. Dosyayı yeniden aç.': 'Android closed the model to free memory. Open the file again.',
+  'Okuyucu başlatılamadı. Uygulamayı kapatıp yeniden aç. Düzelmezse Play Store’dan “Android System WebView”i güncelle.': 'The reader could not start. Close and reopen the app. If that does not help, update “Android System WebView” in the Play Store.',
+
   // bilgi
   'Model bilgisi': 'Model info', 'Dosya#adet': 'Files', 'Dış ölçü': 'Overall size', 'Dosya türü': 'File type', 'Dış ölçü (yaklaşık)': 'Overall size (approx.)', 'Parça': 'Parts',
   'Dosya boyutu': 'File size', 'Açılış süresi': 'Open time', 'Son açılış süresi': 'Last open time', 'Okuma / çizim': 'Read / draw', 'Üçgen': 'Triangles', '{n} sn': '{n} s', 'Ağırlık hesapla': 'Calculate weight',

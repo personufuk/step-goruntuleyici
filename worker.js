@@ -5,6 +5,7 @@ import { describe, single, pair, anchor } from './olcu.js?v=5';
 
 const WASM = new URL('./vendor/occt/occt-wasm.wasm', import.meta.url);
 const WASM_BYTES = 21533730;
+const APP = self.name.includes('uygulama'), WEAK = self.name.includes('zayif'); // zayif: az bellekli telefon
 let kernel;
 const shapes = new Map(); // parça no -> { face, edge, vertex }
 const protoShapes = new Map(); // parça no -> şekil
@@ -13,6 +14,7 @@ const docs = new Map(); // dosya no -> açık STEP belgesi
 
 // Motor bir adres olarak verilir: baytların kopyası bellekte kalmaz.
 async function engine() {
+  if (APP) return WASM.href; // motor uygulamanın içindedir: saklamaya ve bellekte biriktirmeye gerek yok
   let cache = null;
   try { cache = await caches.open('step-motor-1'); } catch {}
   const hit = await cache?.match(WASM.href).catch(() => null);
@@ -109,7 +111,7 @@ function load(buffer, file, fresh) {
     kernel.releaseAll();
   }
   const bytes = buffer.byteLength, doc = kernel.importXCAFFromSTEP(decode(buffer));
-  structuredClone(buffer, { transfer: [buffer] }); // dosyanın kopyası artık gerekmez
+  if (self.structuredClone) structuredClone(buffer, { transfer: [buffer] }); // dosyanın kopyası artık gerekmez
   docs.set(file, doc);
   const readMs = performance.now() - t0;
 
@@ -144,7 +146,7 @@ function load(buffer, file, fresh) {
   for (const i of instances) users.set(i.proto, [...(users.get(i.proto) || []), i]);
 
   const t1 = performance.now();
-  const angular = bytes > 12e6 ? 0.55 : 0.4;
+  const angular = bytes > 12e6 || WEAK ? 0.55 : 0.4, linear = WEAK ? 0.003 : 0.002;
   let done = 0, failed = 0;
   for (const [id, p] of protos) {
     done++;
@@ -154,7 +156,7 @@ function load(buffer, file, fresh) {
       if (solid) {
         const b = kernel.getBoundingBox(p.shape, { precise: false }); // kesin kutu büyük montajda saniyeler alır
         const diag = Math.hypot(b.xmax - b.xmin, b.ymax - b.ymin, b.zmax - b.zmin) || 1;
-        mesh = kernel.meshShape(p.shape, { linearDeflection: diag * 0.002, angularDeflection: angular });
+        mesh = kernel.meshShape(p.shape, { linearDeflection: diag * linear, angularDeflection: angular });
       }
       const wire = kernel.wireframe(p.shape, solid ? { source: 'triangulation' } : { source: 'curve', deflection: 0.05 });
       const picks = pickData(id, p.shape, mesh, wire);

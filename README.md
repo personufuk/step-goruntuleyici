@@ -4,7 +4,7 @@ Telefonda ve bilgisayarda STEP (.stp, .step) dosyası açan web sayfası. Kurulu
 Dosya cihazda işlenir, hiçbir sunucuya yüklenmez.
 
 - iPhone/iPad: iOS 17.2 veya üstü, Safari
-- Android: güncel Chrome
+- Android: güncel Chrome (100 ve üstünde denendi) ya da `android/` klasöründeki uygulama
 
 ## Yapı
 
@@ -20,6 +20,8 @@ Dosya cihazda işlenir, hiçbir sunucuya yüklenmez.
 - `tools/dil-denetim.mjs`: iki dilde eksik metin denetimi, her değişiklikten sonra çalıştırılır (`node tools/dil-denetim.mjs`)
 - `tasi.js`: bellek yetmeyip sayfa yeniden başlarsa yarım kalan büyük dosyayı bir kez daha açar
 - `sw.js`: internetsiz kullanım
+- `uygulama.js`: sayfa Android uygulamasının içindeyken telefonla konuşan bölüm (paylaşma, kaydetme, gelen dosya, geri tuşu); tarayıcıda çalışmaz
+- `android/`: Android uygulaması. Aynı sayfayı paketin içinden açar, internet izni yoktur. `android/paketle.sh cikti.apk` ile hazırlanır, gerekenler dosyanın başında yazar
 - `vendor/`: değiştirilmeden kullanılan kütüphaneler
 
 Yerelde denemek için: `python3 -m http.server`

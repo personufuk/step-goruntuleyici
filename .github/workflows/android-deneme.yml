@@ -1,0 +1,50 @@
+# Android paketini hazırlar ve emülatörlerde dener. Yalnız android dalında ya da elle çalışır; sayfayı yayına almaz.
+name: Android denemesi
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/**']
+    paths: ['android/**', '*.js', 'index.html', '.github/workflows/android-deneme.yml']
+permissions:
+  contents: read
+concurrency: { group: 'android-${{ github.ref }}', cancel-in-progress: true }
+jobs:
+  deneme:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { api: 24, image: default, ram: 2048 }
+          - { api: 29, image: default, ram: 2048 }
+          - { api: 33, image: google_apis, ram: 3072 }
+          - { api: 34, image: default, ram: 2048 }
+          - { api: 36, image: google_apis, ram: 4096 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - name: Emülatör için donanım hızlandırma
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Android araçları
+        run: |
+          S=$ANDROID_HOME/cmdline-tools/latest/bin
+          yes | $S/sdkmanager --licenses >/dev/null || true
+          $S/sdkmanager 'platforms;android-36' 'build-tools;36.0.0' emulator platform-tools 'system-images;android-${{ matrix.api }};${{ matrix.image }};x86_64' | tail -1
+          pip install -q websockets pillow
+      - name: Paket (deneme anahtarıyla)
+        run: |
+          export ANAHTAR=$RUNNER_TEMP/a.p12 ANAHTAR_SIFRE=yalniz-deneme
+          keytool -genkeypair -keystore $ANAHTAR -storetype PKCS12 -storepass $ANAHTAR_SIFRE -alias a -keyalg RSA -validity 30 -dname CN=deneme
+          android/paketle.sh $RUNNER_TEMP/step.apk
+          node android/deneme/ornek.mjs $RUNNER_TEMP/ornek
+      - name: Emülatörde dene
+        run: |
+          mkdir -p sonuc
+          python3 android/deneme/dene.py $RUNNER_TEMP/step.apk $RUNNER_TEMP/ornek sonuc '${{ matrix.api }}' '${{ matrix.image }}' '${{ matrix.ram }}'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'sonuc-${{ matrix.api }}', path: sonuc }

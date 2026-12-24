@@ -12,7 +12,7 @@ Hak sahibinin önceden verilmiş yazılı izni olmadan yazılımın tamamı ya d
 
 3. Serbest kullanım
 
-Yazılımı resmî adresinden açmak ve olağan amacıyla kullanmak serbesttir. Açtığınız dosyalar ile bunlardan ürettiğiniz ölçü, resim, PDF ve Excel dosyaları üzerinde hak ileri sürülmez.
+Yazılımı resmî adresinden açmak ya da hak sahibinin yayımladığı uygulama paketini kurmak ve olağan amacıyla kullanmak serbesttir. Açtığınız dosyalar ile bunlardan ürettiğiniz ölçü, resim, PDF ve Excel dosyaları üzerinde hak ileri sürülmez.
 Kanunun, sözleşmeyle kaldırılamayan kullanıcı haklarına ilişkin hükümleri (özellikle 38. madde) saklıdır.
 
 4. Açık kaynak bileşenler
@@ -27,7 +27,16 @@ Aşağıdaki bileşenler personufuk’a ait değildir. Hakları kendi sahiplerin
 
 LGPL 2.1 uyarınca, Open CASCADE Technology’nin değiştirilmiş bir sürümünü kullanabilmek için yazılımı kendi kullanımınız amacıyla değiştirebilir ve bu değişikliklerin hatalarını ayıklamak için tersine mühendislik yapabilirsiniz. 2. bölüm bu hakları sınırlamaz.
 
-5. İzin ve iletişim
+5. Gizlilik
+
+Açtığınız dosyalar yalnız cihazınızda işlenir; personufuk’a ya da başka birine gönderilmez. Hesap, reklam, izleme ve kullanım ölçümü yoktur, kişisel veri toplanmaz. Bir dosya yalnız siz “Paylaş” dediğinizde ve seçtiğiniz uygulama üzerinden cihazınızdan çıkar.
+Cihazda yalnız dil seçiminiz ile dosya açma ve paylaşma sırasında oluşan geçici kopyalar tutulur. Web sayfasında çevrimdışı kullanım için uygulamanın kendi dosyaları da saklanır; bunları tarayıcınızın site verilerini silerek kaldırabilirsiniz. Web sayfası GitHub Pages üzerinde barındırılır; GitHub, her barındırma hizmeti gibi ziyaretçilerin IP adresini kendi gizlilik bildirimine göre kaydedebilir. Android uygulamasında bunların tümü uygulama kaldırılınca silinir. Android uygulamasının internet izni yoktur.
+
+6. Ölçüler ve sorumluluk
+
+Ölçü, ağırlık, teknik resim ve parça listesi bilgi amaçlıdır. İmalattan, siparişten ya da güvenlikle ilgili bir karardan önce resmî teknik resimle doğrulayın. Yazılım olduğu gibi sunulur; kanunun izin verdiği ölçüde, kullanımından doğan zararlardan sorumluluk kabul edilmez. Tüketicinin kanundan doğan hakları ile kast ve ağır kusur hâlleri saklıdır.
+
+7. İzin ve iletişim
 
 İzin talepleri için: github.com/personufuk
 
@@ -46,7 +55,7 @@ Without the prior written permission of the rights holder, the software may not,
 
 3. Permitted use
 
-You may open the software at its official address and use it for its ordinary purpose. No rights are claimed in the files you open or in the measurements, images, PDF and Excel files you produce from them.
+You may open the software at its official address, or install the application package published by the rights holder, and use it for its ordinary purpose. No rights are claimed in the files you open or in the measurements, images, PDF and Excel files you produce from them.
 Statutory user rights that cannot be excluded by contract, in particular under Article 38 of the Law, remain unaffected.
 
 4. Open source components
@@ -61,6 +70,15 @@ The components below do not belong to personufuk. They belong to their respectiv
 
 As required by LGPL 2.1, you may modify the software for your own use in order to use it with a modified version of Open CASCADE Technology, and you may reverse engineer it to debug such modifications. Section 2 does not limit these rights.
 
-5. Permission and contact
+5. Privacy
+
+The files you open are processed only on your device and are not sent to personufuk or anyone else. There are no accounts, ads, tracking or usage analytics, and no personal data is collected. A file leaves your device only when you choose to share it, through the app you select.
+Only your language choice and the temporary copies made while opening and sharing files are kept on the device. On the web page, the software’s own files are also stored for offline use; you can remove them by clearing the site data in your browser. The web page is hosted on GitHub Pages; like any hosting service, GitHub may log visitors’ IP addresses under its own privacy statement. In the Android app, all of it is deleted when the app is uninstalled. The Android app has no internet permission.
+
+6. Measurements and liability
+
+Measurements, weights, drawings and parts lists are for information only. Verify them against the official drawing before manufacturing, ordering or any safety-related decision. The software is provided as is; to the extent permitted by law, no liability is accepted for damage arising from its use. Statutory consumer rights and cases of intent and gross negligence remain unaffected.
+
+7. Permission and contact
 
 For permission requests: github.com/personufuk

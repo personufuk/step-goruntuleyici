@@ -22,15 +22,15 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-ap
 #view{position:absolute;inset:0;width:100%;height:100%;touch-action:none;outline:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 button{font:inherit;color:inherit;background:none;border:0;min-height:48px;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 button:focus-visible,#view:focus-visible{outline:3px solid var(--accent);outline-offset:-3px}
-#name{position:absolute;top:0;left:0;right:0;padding:calc(12px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 12px max(16px,env(safe-area-inset-left,0px));pointer-events:none}
+#name{position:absolute;top:0;left:0;right:0;padding:calc(12px + var(--st)) max(16px,var(--sr)) 12px max(16px,var(--sl));pointer-events:none}
 #name b,#name span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #name span{color:var(--soft);font-size:14px}
-#tools{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:center;background:var(--bar);border-top:1px solid var(--line);padding:4px max(8px,env(safe-area-inset-right,0px)) calc(4px + env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px))}
-#tools button{flex:1;max-width:120px;min-height:56px;font-size:13px;display:grid;justify-items:center;align-content:center;gap:3px;border-radius:10px;padding:0}
+#tools{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:center;background:var(--bar);border-top:1px solid var(--line);padding:4px max(8px,var(--sr)) calc(4px + var(--sb)) max(8px,var(--sl))}
+#tools button{flex:1;max-width:120px;min-height:56px;font-size:clamp(11px,3.6vw,13px);display:grid;justify-items:center;align-content:center;gap:3px;border-radius:10px;padding:0}
 #tools svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
 #tools button[aria-pressed=true],#tools button[aria-expanded=true]{color:var(--accent)}
 #tools button:disabled{opacity:.35}
-#start{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;text-align:center;gap:20px;overflow:auto;padding:calc(20px + env(safe-area-inset-top,0px)) 20px calc(8px + env(safe-area-inset-bottom,0px));background:var(--bg)}
+#start{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;text-align:center;gap:20px;overflow:auto;padding:calc(20px + var(--st)) 20px calc(8px + var(--sb));background:var(--bg)}
 #start>div:not(.lang){margin:auto;display:grid;justify-items:center;gap:14px}
 #start footer p{max-width:48ch;font-size:12px;line-height:1.45;text-wrap:balance}
 #start footer p+p{margin-top:4px}
@@ -38,12 +38,12 @@ button:focus-visible,#view:focus-visible{outline:3px solid var(--accent);outline
 .lang{display:inline-flex;border:1px solid var(--line);border-radius:12px;background:var(--bar);padding:3px}
 .lang button{min-width:44px;min-height:38px;padding:0 10px;border-radius:9px;font-size:14px;font-weight:600;color:var(--soft)}
 .lang button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
-@media (max-width:360px),(max-height:380px){#start{padding-top:calc(68px + env(safe-area-inset-top,0px))}}
+@media (max-width:360px),(max-height:380px){#start{padding-top:calc(68px + var(--st))}}
 #showAll{white-space:nowrap}
-#start .lang{position:absolute;z-index:1;top:calc(12px + env(safe-area-inset-top,0px));right:calc(16px + env(safe-area-inset-right,0px))}
+#start .lang{position:absolute;z-index:1;top:calc(12px + var(--st));right:calc(16px + var(--sr))}
 #info .row{display:flex;align-items:center;justify-content:space-between;padding-bottom:10px;margin-bottom:10px;border-bottom:1px solid var(--line)}
 :root[lang=tr] #legal article[lang=en],:root[lang=en] #legal article[lang=tr]{display:none}
-#legal{position:absolute;inset:0;z-index:3;overflow:auto;background:var(--bg);padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+#legal{position:absolute;inset:0;z-index:3;overflow:auto;background:var(--bg);padding:var(--st) var(--sr) var(--sb) var(--sl)}
 #legal header{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 16px;background:var(--bg);border-bottom:1px solid var(--line)}
 #legal header button{color:var(--accent);font-weight:600;padding:0 8px;margin-right:-8px}
 #legal article{max-width:68ch;margin:auto;padding:8px 16px 32px;font-size:15px;line-height:1.5}
@@ -59,7 +59,9 @@ h1{font-size:32px;line-height:1.08;margin:0;letter-spacing:-.02em;text-wrap:bala
 p{margin:0;color:var(--soft);max-width:34ch}
 .main{background:var(--accent);color:var(--on);font-weight:650;border-radius:12px;padding:0 28px;min-height:54px}
 .plain{text-decoration:underline;text-underline-offset:4px;padding:0 16px}
-.sheet{position:absolute;left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));bottom:calc(78px + env(safe-area-inset-bottom,0px));max-width:420px;margin:auto;background:var(--bar);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.sheet{position:absolute;left:max(12px,var(--sl));right:max(12px,var(--sr));bottom:calc(78px + var(--sb));max-width:420px;margin:auto;background:var(--bar);border:1px solid var(--line);border-radius:14px;padding:14px 16px;max-height:calc(100% - 86px - var(--sb) - var(--st));overflow:auto;overscroll-behavior:contain}
+/* Yatay telefonda paneller sağda durur, model solda görünür kalır. */
+@media (max-height:480px) and (min-width:520px){#bom{overflow:auto;scroll-padding-bottom:70px}#bomMain{height:auto;min-height:100%}#bomRows{overflow:visible;flex:1 0 auto}}
 #offline{font-size:14px}
 #offline::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#2e9e5b;margin-right:8px}
 #views{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:8px}
@@ -96,7 +98,7 @@ dt{color:var(--soft)}dd{margin:0;text-align:right;font-variant-numeric:tabular-n
 #layouts button{font-size:13px;line-height:1.15;padding:2px}
 #list{list-style:none;margin:0;padding:0;overflow-y:auto;overscroll-behavior:contain;border-top:1px solid var(--line)}
 #list li{display:flex;align-items:center;padding-left:calc(4px + var(--d,0)*14px)}
-#list li[data-on]{background:color-mix(in srgb,var(--accent) 16%,transparent)}
+#list li[data-on]{background:var(--line);background:color-mix(in srgb,var(--accent) 16%,transparent)}
 #list li[data-off] .nm{color:var(--soft);text-decoration:line-through}
 #list button{min-height:46px}
 #list .eye,#list .fold{flex:none;width:44px;display:grid;place-content:center}
@@ -108,7 +110,7 @@ dt{color:var(--soft)}dd{margin:0;text-align:right;font-variant-numeric:tabular-n
 #list .fold svg{width:16px;height:16px;transform:rotate(90deg)}
 #list .fold[aria-expanded=false] svg{transform:none}
 #list .dot{flex:none;width:36px;display:grid;place-content:center}
-.dot i{display:block;width:18px;height:18px;border-radius:50%;border:1px solid color-mix(in srgb,var(--ink) 45%,transparent)}
+.dot i{display:block;width:18px;height:18px;border-radius:50%;border:1px solid var(--soft)}
 #paint .row,#align .row{display:flex;align-items:center;justify-content:space-between;gap:12px}
 #paint .row b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #paint .row button,#align .row button,#paintBack{flex:none;min-height:44px;padding:0 8px;color:var(--accent);font-weight:600}
@@ -118,15 +120,15 @@ dt{color:var(--soft)}dd{margin:0;text-align:right;font-variant-numeric:tabular-n
 button:disabled{opacity:.35}
 #swatches{display:grid;grid-template-columns:repeat(8,minmax(0,1fr))}
 #swatches button{display:grid;place-content:center;min-height:44px}
-#swatches i{width:30px;height:30px;border-radius:50%;border:1px solid color-mix(in srgb,var(--ink) 35%,transparent)}
+#swatches i{width:30px;height:30px;border-radius:50%;border:1px solid var(--soft)}
 #swatches [aria-pressed=true] i{outline:3px solid var(--ink);outline-offset:2px}
 #align,#paint{padding:8px 14px 12px}
 #align p{max-width:none}
 #list .drop{flex:none;width:44px;display:grid;place-content:center;color:var(--soft)}
 #list .file .nm{font-weight:650}
-#hiddenNote{left:max(16px,env(safe-area-inset-left,0px))}
-#cutNote{right:max(16px,env(safe-area-inset-right,0px))}
-.note{position:absolute;top:calc(64px + env(safe-area-inset-top,0px));min-height:44px;background:var(--bar);border:1px solid var(--line);border-radius:22px;padding:0 16px;font-size:14px}
+#hiddenNote{left:max(16px,var(--sl))}
+#cutNote{right:max(16px,var(--sr))}
+.note{position:absolute;top:calc(64px + var(--st));min-height:44px;background:var(--bar);border:1px solid var(--line);border-radius:22px;padding:0 16px;font-size:14px}
 .note b{color:var(--accent)}
 #views .act{grid-column:span 2;border-top:1px solid var(--line);border-radius:0}
 #weightBtn{width:100%;margin-top:10px;border-top:1px solid var(--line);color:var(--accent);font-weight:600}
@@ -148,7 +150,7 @@ button:disabled{opacity:.35}
 #draft .row{display:flex;align-items:center;justify-content:space-between;gap:12px}
 #draftOff{min-height:44px;margin-right:-8px;padding:0 8px;color:var(--accent);font-weight:600}
 #draftText{max-width:none;overflow-wrap:anywhere}
-#draw{position:absolute;inset:0;z-index:3;display:flex;flex-direction:column;background:var(--bg);padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+#draw{position:absolute;inset:0;z-index:3;display:flex;flex-direction:column;background:var(--bg);padding:var(--st) var(--sr) var(--sb) var(--sl)}
 #draw header{display:flex;align-items:center;justify-content:space-between;padding:4px 16px}
 #drawClose{color:var(--accent);font-weight:600;padding:0 8px;margin-right:-8px}
 #drawBody{flex:1;min-height:0;position:relative}
@@ -161,14 +163,14 @@ button:disabled{opacity:.35}
 #drawSet{background:var(--bar);border-top:1px solid var(--line);padding:10px 16px 12px;display:grid;gap:10px}
 #drawSet>*{width:100%;max-width:560px;margin:0 auto}
 #drawNote{font-size:14px;min-height:1.45em}
-#drawSet .kinds button{font-size:13px;padding:0 2px}
+#drawSet .kinds button{font-size:12.5px;padding:0}
 #drawSet .row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:center}
 #drawPaper{grid-template-columns:repeat(2,minmax(0,1fr));margin:0}
 #drawScale{width:100%;min-height:44px;font:inherit;color:inherit;background:var(--bar);border:1px solid var(--line);border-radius:10px;padding:0 10px}
 #drawSet label.check{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px}
 #drawDims{width:22px;height:22px;margin:0;accent-color:var(--accent)}
 #drawShare{padding:0 12px}
-@media(min-width:700px) and (max-height:520px){#draw{display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr) 300px}#draw header{grid-column:1/-1}#drawSet{border-top:0;border-left:1px solid var(--line);overflow:auto;align-content:start}}
+@media(min-width:560px) and (max-height:520px){#draw{display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr) min(300px,50%)}#draw header{grid-column:1/-1}#drawSet{border-top:0;border-left:1px solid var(--line);overflow:auto;align-content:start}}
 #weight,#note{padding:8px 14px 12px}
 #weight .row,#note .row{display:flex;align-items:center;justify-content:space-between;gap:12px}
 #weight .row b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -184,11 +186,11 @@ button:disabled{opacity:.35}
 #density{width:84px;min-height:44px;margin-right:6px;font:inherit;color:var(--ink);text-align:right;background:var(--bar);border:1px solid var(--line);border-radius:10px;padding:0 10px}
 #noteDim,#noteShare{width:100%;margin-top:10px}
 #noteDim{border:1px solid var(--accent);border-radius:12px;color:var(--accent);font-weight:650}
-#noteForm{position:absolute;z-index:3;top:calc(8px + env(safe-area-inset-top,0px));left:12px;right:12px;max-width:420px;margin:auto;display:flex;gap:4px;align-items:center;background:var(--bar);border:1px solid var(--line);border-radius:14px;padding:8px}
+#noteForm{position:absolute;z-index:3;top:calc(8px + var(--st));left:12px;right:12px;max-width:420px;margin:auto;display:flex;gap:4px;align-items:center;background:var(--bar);border:1px solid var(--line);border-radius:14px;padding:8px}
 #noteText{flex:1;min-height:48px;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:0 12px}
 #noteForm button{flex:none;padding:0 10px;color:var(--accent);font-weight:600}
 #bomBtn{flex:none;border-top:1px solid var(--line);color:var(--accent);font-weight:600}
-#bom{position:absolute;inset:0;z-index:3;background:var(--bg);padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+#bom{position:absolute;inset:0;z-index:3;background:var(--bg);padding:var(--st) var(--sr) var(--sb) var(--sl)}
 #bomMain{height:100%;display:flex;flex-direction:column;max-width:720px;margin:0 auto}
 #bom header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 16px}
 #bom header b{overflow-wrap:anywhere}
@@ -212,7 +214,7 @@ button:disabled{opacity:.35}
 #bomFoot .main{padding:0 8px}
 #bomFoot{background:var(--bar);border-top:1px solid var(--line);padding:10px 16px 12px;display:grid;gap:10px}
 #bomNote{font-size:14px;max-width:none}
-#bomEdit{position:absolute;left:0;right:0;bottom:0;max-height:92%;overflow-y:auto;background:var(--bar);border-top:1px solid var(--line);border-radius:16px 16px 0 0;box-shadow:0 0 0 100vh rgb(0 0 0/.35);padding:4px 0 calc(16px + env(safe-area-inset-bottom,0px))}
+#bomEdit{position:absolute;left:0;right:0;bottom:0;max-height:92%;overflow-y:auto;background:var(--bar);border-top:1px solid var(--line);border-radius:16px 16px 0 0;box-shadow:0 0 0 100vh rgb(0 0 0/.35);padding:4px 0 calc(16px + var(--sb))}
 #bomEdit>div:not(:empty){padding:0 16px;max-width:720px;margin:0 auto}
 #bomMaterials button{font-size:13px;padding:0 2px;line-height:1.15}
 #bomEdit label.wide{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:8px 0 0;font-size:15px;color:var(--soft)}
@@ -221,9 +223,28 @@ button:disabled{opacity:.35}
 #bomOwn{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:10px}
 #bomResult{margin-top:10px;font-size:14px;max-width:none}
 #bomReset{color:var(--accent);font-weight:600}
+#send{position:absolute;inset:0;z-index:4;display:flex;align-items:flex-end;background:rgb(0 0 0/.35)}
+#send>div{width:100%;max-width:560px;margin:0 auto;max-height:100%;overflow:auto;background:var(--bar);border-radius:16px 16px 0 0;padding:14px max(8px,var(--sr)) calc(8px + var(--sb)) max(8px,var(--sl));display:grid;gap:4px}
+#sendName{padding:0 12px 6px;overflow-wrap:anywhere}
+#send button{display:grid;gap:1px;text-align:left;border-radius:10px;padding:9px 12px}
+#send button:active{background:var(--line)}
+#send b{color:var(--accent)}
+#send #sendName{color:var(--ink)}
+#send span{color:var(--soft);font-size:14px}
+#send #sendClose{text-align:center;font-weight:600}
+#license{position:absolute;inset:0;z-index:4;overflow:auto;background:var(--bg);padding:var(--st) var(--sr) var(--sb) var(--sl)}
+#license header{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 16px;background:var(--bg);border-bottom:1px solid var(--line)}
+#license header button{color:var(--accent);font-weight:600;padding:0 8px;margin-right:-8px}
+#licenseText{margin:0;padding:12px 16px 32px;font:13px/1.5 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+#openerName{max-width:none;padding:4px 12px;overflow-wrap:anywhere;font-size:14px}
+:root:not([data-app]) .app-only,:root[data-app] .web-only{display:none}
+/* Dar ve yatay ekranlar: yazılar düğmelere sığsın. */
+#materials,#bomMaterials{grid-template-columns:repeat(auto-fit,minmax(84px,1fr))}
+@media (max-width:374px),(max-height:480px){.kinds button,#views button{font-size:13px;padding:0 1px}#layouts button{font-size:11.5px}}
+@media (max-height:480px) and (min-width:520px){#drawViews{grid-template-columns:repeat(2,minmax(0,1fr))}#bomFoot{position:sticky;bottom:0;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);align-items:center;padding:6px 16px}#bomFoot .main{min-height:46px}#bomNote{font-size:13px}}
 #drop{position:absolute;inset:12px;border:3px dashed var(--accent);border-radius:18px;pointer-events:none}
 </style>
-<link rel="stylesheet" href="antet.css?v=1">
+<link rel="stylesheet" href="antet.css?v=2">
 </head>
 <body>
 <script>try{if(localStorage.getItem('yarim'))document.documentElement.dataset.yarim=''}catch{}</script>
@@ -257,7 +278,7 @@ button:disabled{opacity:.35}
     <h2>2. İzin gerektiren kullanımlar</h2>
     <p>Hak sahibinin önceden verilmiş yazılı izni olmadan yazılımın tamamı ya da bir bölümü çoğaltılamaz, değiştirilemez, işlenemez, yayılamaz, kiralanamaz, satılamaz ve başka bir adreste ya da uygulamada umuma sunulamaz. İzinsiz kullanım hâlinde kanundan doğan hukuki ve cezai yollara başvurma hakkı saklıdır.</p>
     <h2>3. Serbest kullanım</h2>
-    <p>Yazılımı resmî adresinden açmak ve olağan amacıyla kullanmak serbesttir. Açtığınız dosyalar ile bunlardan ürettiğiniz ölçü, resim, PDF ve Excel dosyaları üzerinde hak ileri sürülmez.</p>
+    <p>Yazılımı resmî adresinden açmak ya da hak sahibinin yayımladığı uygulama paketini kurmak ve olağan amacıyla kullanmak serbesttir. Açtığınız dosyalar ile bunlardan ürettiğiniz ölçü, resim, PDF ve Excel dosyaları üzerinde hak ileri sürülmez.</p>
     <p>Kanunun, sözleşmeyle kaldırılamayan kullanıcı haklarına ilişkin hükümleri (özellikle 38. madde) saklıdır.</p>
     <h2>4. Açık kaynak bileşenler</h2>
     <p>Aşağıdaki bileşenler personufuk’a ait değildir. Hakları kendi sahiplerine aittir ve yalnız kendi lisanslarına tabidir. 1. ve 2. bölümler bu bileşenleri kapsamaz.</p>
@@ -270,7 +291,12 @@ button:disabled{opacity:.35}
       <li><b>Sofia Sans Semi Condensed</b> (ekran yazı tipi), © 2019 The Sofia Sans Project Authors. Lisans: <a href="./vendor/sofia-OFL.txt" target="_blank" rel="noopener">SIL OFL 1.1</a></li>
     </ul>
     <p>LGPL 2.1 uyarınca, Open CASCADE Technology’nin değiştirilmiş bir sürümünü kullanabilmek için yazılımı kendi kullanımınız amacıyla değiştirebilir ve bu değişikliklerin hatalarını ayıklamak için tersine mühendislik yapabilirsiniz. 2. bölüm bu hakları sınırlamaz.</p>
-    <h2>5. İzin ve iletişim</h2>
+    <h2>5. Gizlilik</h2>
+    <p>Açtığınız dosyalar yalnız cihazınızda işlenir; personufuk’a ya da başka birine gönderilmez. Hesap, reklam, izleme ve kullanım ölçümü yoktur, kişisel veri toplanmaz. Bir dosya yalnız siz “Paylaş” dediğinizde ve seçtiğiniz uygulama üzerinden cihazınızdan çıkar.</p>
+    <p>Cihazda yalnız dil seçiminiz ile dosya açma ve paylaşma sırasında oluşan geçici kopyalar tutulur.<span class="web-only"> Çevrimdışı kullanım için uygulamanın kendi dosyaları da saklanır; bunları tarayıcınızın site verilerini silerek kaldırabilirsiniz. Web sayfası GitHub Pages üzerinde barındırılır; GitHub, her barındırma hizmeti gibi ziyaretçilerin IP adresini kendi gizlilik bildirimine göre kaydedebilir.</span><span class="app-only"> Bunların tümü uygulama kaldırılınca silinir. Uygulamanın internet izni yoktur.</span></p>
+    <h2>6. Ölçüler ve sorumluluk</h2>
+    <p>Ölçü, ağırlık, teknik resim ve parça listesi bilgi amaçlıdır. İmalattan, siparişten ya da güvenlikle ilgili bir karardan önce resmî teknik resimle doğrulayın. Yazılım olduğu gibi sunulur; kanunun izin verdiği ölçüde, kullanımından doğan zararlardan sorumluluk kabul edilmez. Tüketicinin kanundan doğan hakları ile kast ve ağır kusur hâlleri saklıdır.</p>
+    <h2>7. İzin ve iletişim</h2>
     <p>İzin talepleri için: <a href="https://github.com/personufuk" target="_blank" rel="noopener">github.com/personufuk</a></p>
   </article>
   <article lang="en">
@@ -279,7 +305,7 @@ button:disabled{opacity:.35}
     <h2>2. Uses that require permission</h2>
     <p>Without the prior written permission of the rights holder, the software may not, in whole or in part, be reproduced, modified, adapted, distributed, rented, sold, or made available to the public at another address or in another application. The right to pursue civil and criminal remedies provided by law against unauthorized use is reserved.</p>
     <h2>3. Permitted use</h2>
-    <p>You may open the software at its official address and use it for its ordinary purpose. No rights are claimed in the files you open or in the measurements, images, PDF and Excel files you produce from them.</p>
+    <p>You may open the software at its official address, or install the application package published by the rights holder, and use it for its ordinary purpose. No rights are claimed in the files you open or in the measurements, images, PDF and Excel files you produce from them.</p>
     <p>Statutory user rights that cannot be excluded by contract, in particular under Article 38 of the Law, remain unaffected.</p>
     <h2>4. Open source components</h2>
     <p>The components below do not belong to personufuk. They belong to their respective owners and are governed solely by their own licenses. Sections 1 and 2 do not apply to them.</p>
@@ -292,7 +318,12 @@ button:disabled{opacity:.35}
       <li><b>Sofia Sans Semi Condensed</b> (screen font), © 2019 The Sofia Sans Project Authors. License: <a href="./vendor/sofia-OFL.txt" target="_blank" rel="noopener">SIL OFL 1.1</a></li>
     </ul>
     <p>As required by LGPL 2.1, you may modify the software for your own use in order to use it with a modified version of Open CASCADE Technology, and you may reverse engineer it to debug such modifications. Section 2 does not limit these rights.</p>
-    <h2>5. Permission and contact</h2>
+    <h2>5. Privacy</h2>
+    <p>The files you open are processed only on your device and are not sent to personufuk or anyone else. There are no accounts, ads, tracking or usage analytics, and no personal data is collected. A file leaves your device only when you choose to share it, through the app you select.</p>
+    <p>Only your language choice and the temporary copies made while opening and sharing files are kept on the device.<span class="web-only"> The software’s own files are also stored for offline use; you can remove them by clearing the site data in your browser. The web page is hosted on GitHub Pages; like any hosting service, GitHub may log visitors’ IP addresses under its own privacy statement.</span><span class="app-only"> All of it is deleted when the app is uninstalled. The app has no internet permission.</span></p>
+    <h2>6. Measurements and liability</h2>
+    <p>Measurements, weights, drawings and parts lists are for information only. Verify them against the official drawing before manufacturing, ordering or any safety-related decision. The software is provided as is; to the extent permitted by law, no liability is accepted for damage arising from its use. Statutory consumer rights and cases of intent and gross negligence remain unaffected.</p>
+    <h2>7. Permission and contact</h2>
     <p>For permission requests: <a href="https://github.com/personufuk" target="_blank" rel="noopener">github.com/personufuk</a></p>
     <p>This is a translation. If the two texts differ, the Turkish text prevails.</p>
   </article>
@@ -344,6 +375,7 @@ button:disabled{opacity:.35}
 </section>
 <button id="hiddenNote" class="note" type="button" hidden><span id="hiddenCount"></span> · <b>Hepsini göster</b></button>
 <section id="opener" class="sheet" aria-label="Dosya aç" hidden>
+  <p id="openerName" hidden></p>
   <button id="openAdd" type="button"><b>Yanına ekle</b><span>Açık olan kalır, yeni dosya onunla birlikte görünür</span></button>
   <button id="openNew" type="button"><b>Yerine aç</b><span>Açık olan kapanır, yalnız yeni dosya görünür</span></button>
 </section>
@@ -437,11 +469,19 @@ button:disabled{opacity:.35}
     </div>
   </div>
 </section>
+<section id="send" role="dialog" aria-label="Dosyayı gönder" hidden><div>
+  <b id="sendName"></b>
+  <button id="sendShare" type="button"><b>Paylaş</b><span>WhatsApp, e-posta ve diğer uygulamalar</span></button>
+  <button id="sendSave" type="button"><b>Telefona kaydet</b><span>Klasörü sen seçersin</span></button>
+  <button id="sendOpen" type="button"><b>Aç#dosya</b><span>Telefondaki bir uygulamada görüntüle</span></button>
+  <button id="sendClose" type="button">Vazgeç</button>
+</div></section>
+<section id="license" role="dialog" aria-label="Lisans metni" hidden><header><b id="licenseName"></b><button id="licenseClose" type="button">Kapat</button></header><pre id="licenseText"></pre></section>
 <div id="drop" hidden></div>
 <input id="fileAdd" type="file" multiple hidden aria-label="Eklenecek STEP dosyalarını seç">
 <input id="file" type="file" multiple hidden aria-label="STEP dosyası seç">
 
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="./app.js?v=21"></script>
+<script type="module" src="./app.js?v=22"></script>
 </body>
 </html>

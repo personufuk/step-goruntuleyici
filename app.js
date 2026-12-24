@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { Section } from './kesit.js?v=2';
-import { openDrawing } from './cizim.js?v=8';
-import { Weight } from './agirlik.js?v=7';
-import { PartList } from './liste.js?v=7';
-import { Notes } from './notlar.js?v=6';
-import { share, safeName } from './paylas.js?v=1';
+import { openDrawing } from './cizim.js?v=9';
+import { Weight } from './agirlik.js?v=8';
+import { PartList } from './liste.js?v=8';
+import { Notes } from './notlar.js?v=7';
+import { share, safeName } from './paylas.js?v=2';
+import { native, weak, connect } from './uygulama.js?v=1';
 import { remember, forget, unfinished } from './tasi.js?v=1';
-import { t, today, translatePage, setLanguage, language, LOCALE } from './dil.js?v=5';
+import { t, today, translatePage, setLanguage, language, LOCALE } from './dil.js?v=6';
 
 const $ = id => document.getElementById(id);
 const canvas = $('view');
@@ -45,7 +46,22 @@ let queued = false;
 function draw() {
   if (queued || !renderer) return;
   queued = true;
-  requestAnimationFrame(() => { queued = false; place(); renderer.render(scene, camera); drawMarks(); });
+  asked = performance.now();
+  requestAnimationFrame(() => { queued = false; pace(); place(); renderer.render(scene, camera); drawMarks(); });
+}
+// Telefon çizime yetişemiyorsa hareket boyunca daha az nokta çizilir; durunca görüntü yeniden netleşir.
+let rough = false, slow = 0, asked = 0, calm = 0;
+const ratio = () => rough ? Math.min(devicePixelRatio, 1) * 0.75 : Math.min(devicePixelRatio, weak ? 1.5 : 2);
+function setRough(on) {
+  if (rough === on) return;
+  rough = on;
+  renderer.setPixelRatio(ratio());
+}
+function pace() { // istenen kare ne kadar geç geldi
+  if (!fingers.size && !cutting) { slow = 0; return; }
+  slow = slow * 0.7 + (performance.now() - asked) * 0.3;
+  if (slow > 40) setRough(true);
+  if (rough) { clearTimeout(calm); calm = setTimeout(() => { slow = 0; setRough(false); draw(); }, 250); }
 }
 function place() {
   const w = canvas.clientWidth || 1, h = canvas.clientHeight || 1, px = pixel();
@@ -63,7 +79,7 @@ const pixel = () => cam.scale / Math.min(canvas.clientWidth || 1, canvas.clientH
 
 const size = new ResizeObserver(() => {
   if (!renderer) return;
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setPixelRatio(ratio());
   renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
   draw();
 });
@@ -88,12 +104,12 @@ function look([x, y, z]) {
   cam.q.setFromRotationMatrix(new THREE.Matrix4().lookAt(eye, new THREE.Vector3(), up));
   fit();
 }
-// Modelin görünebildiği alan: çerçevenin içi, antetin ve açık panelin dışı. Geniş ekranda antet sağdadır.
+// Modelin görünebildiği alan: çerçevenin içi, antetin ve açık panelin dışı. Antet sağdaysa yatık ekranda soluna, dik ekranda (tablet) üstüne bakılır.
 function clearArea() {
   const f = $('frame'), left = f.offsetLeft, top = f.offsetTop, right = left + f.offsetWidth, bottom = top + f.offsetHeight;
   const a = [mode && $(mode), $('name')].find(e => e && e.offsetHeight);
   if (!a) return { left, top, right, bottom };
-  return a.offsetLeft > left + f.offsetWidth * 0.3 ? { left, top, right: a.offsetLeft, bottom } : { left, top, right, bottom: a.offsetTop };
+  return a.offsetLeft > left + f.offsetWidth * 0.3 && f.offsetWidth > f.offsetHeight ? { left, top, right: a.offsetLeft, bottom } : { left, top, right, bottom: a.offsetTop };
 }
 function fit() {
   if (box.isEmpty()) return;
@@ -530,6 +546,7 @@ $('noteClose').onclick = leave;
 $('noteShare').onclick = () => {
   notes.chosen = null;
   notes.use('');
+  setRough(false);
   place();
   renderer.render(scene, camera);
   drawMarks();
@@ -860,7 +877,7 @@ let lastId = 0, run = 0, batchStart = 0, adding = false;
 function startWorker() {
   worker?.terminate();
   engineReady = false; engineRatio = 0; usedMB = 0; working = 0;
-  worker = new Worker(new URL('./worker.js?v=15', import.meta.url), { type: 'module' });
+  worker = new Worker(new URL('./worker.js?v=16', import.meta.url), { type: 'module', name: `${native ? 'uygulama' : ''} ${weak ? 'zayif' : ''}` });
   worker.onmessage = ({ data }) => onWorker(data);
   worker.onerror = e => onWorker({ type: 'error', code: 'motor', detail: e.message || '' });
 }
@@ -874,7 +891,7 @@ function onWorker(m) {
     working = 0;
     const waiting = job;
     if (!waiting) return;
-    problems.push(t('Okuyucu başlatılamadı. İnternet bağlantını kontrol edip yeniden dene. iPhone’da iOS 17.2 veya üstü gerekir.'));
+    problems.push(native ? t('Okuyucu başlatılamadı. Uygulamayı kapatıp yeniden aç. Düzelmezse Play Store’dan “Android System WebView”i güncelle.') : t('Okuyucu başlatılamadı. İnternet bağlantını kontrol edip yeniden dene. iPhone’da iOS 17.2 veya üstü gerekir.'));
     queue = [];
     dropJob();
     return settle();
@@ -1019,6 +1036,7 @@ function settle() {
   } else { clear(); home(); }
   if (problems.length) fail(docs.length ? t('Bazı şeyler açılamadı') : t('Dosya açılamadı'), problems.join(' '));
   problems = [];
+  if (arrived) offerArrived();
 }
 let took = 0;
 function describeDocs(ms) {
@@ -1147,10 +1165,20 @@ function home() { $('start').hidden = false; $('tools').hidden = $('name').hidde
 function fail(title, text) { $('failTitle').textContent = title; $('failText').textContent = text; $('fail').hidden = false; }
 $('failClose').onclick = () => { $('fail').hidden = true; };
 // Açık dosya varsa önce sorulur; okuma sürerken ekleme yapılamadığı için doğrudan dosya seçilir.
-$('open').onclick = () => { if (docs.length && !job) sheet('opener'); else $('file').click(); };
+$('open').onclick = () => { forgetArrived(); if (docs.length && !job) sheet('opener'); else $('file').click(); };
 $('openBig').onclick = () => $('file').click();
-$('openNew').onclick = () => { sheet(); $('file').click(); };
-$('openAdd').onclick = () => { sheet(); $('fileAdd').click(); };
+$('openNew').onclick = () => { sheet(); const files = forgetArrived(); files ? openFiles(files) : $('file').click(); };
+$('openAdd').onclick = () => { sheet(); const files = forgetArrived(); files ? openFiles(files, true) : $('fileAdd').click(); };
+// Android'de başka uygulamadan gelen dosya: model açıksa aynı soru sorulur, okuma sürüyorsa bitmesi beklenir.
+let arrived = null;
+function forgetArrived() { const files = arrived; arrived = null; $('openerName').hidden = true; return files; }
+function offerArrived() {
+  if (job || queue.length) return;
+  if (!docs.length) return openFiles(forgetArrived());
+  $('openerName').textContent = arrived.map(f => f.name).join(', ');
+  $('openerName').hidden = false;
+  if ($('opener').hidden) sheet('opener');
+}
 $('file').onchange = e => { openFiles(e.target.files); e.target.value = ''; };
 $('fileAdd').onchange = e => { openFiles(e.target.files, true); e.target.value = ''; };
 // Dil değişince açık dosya ve paneller yerinde kalır, yalnız yazılar yenilenir.
@@ -1208,7 +1236,8 @@ async function offlineReady() { // hem sayfa hem okuyucu cihazdaysa söyle
   if (!pageSaved || !engineReady) return;
   try { $('offline').hidden = !(await (await caches.open('step-motor-1')).keys()).length; } catch {}
 }
-if ('serviceWorker' in navigator) {
+if (native) $('offline').hidden = false; // her şey uygulamanın içinde
+else if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js').then(() => navigator.serviceWorker.ready).then(() => {
     pageSaved = true;
     navigator.storage?.persist?.().catch(() => {});
@@ -1218,7 +1247,18 @@ if ('serviceWorker' in navigator) {
 
 relabel();
 startWorker(); // dosya seçilirken okuyucu arka planda hazırlanır
+const app = connect({
+  arrived: files => { arrived = files; offerArrived(); },
+  leave() { // açık paneli kapatır
+    if (['opener', 'views', 'info', 'paint'].some(id => !$(id).hidden)) { forgetArrived(); sheet(); return true; }
+    if (!mode) return false;
+    leave();
+    return true;
+  },
+});
 const left = await unfinished();
 if (left?.files.length) openFiles(left.files, false, true);
 else if (left) fail(t('Dosya açılamadı'), t('Telefonun belleği “{ad}” için yetmedi, sayfa yeniden başladı. Açık diğer uygulamaları ve sekmeleri kapatıp yalnız bu dosyayı açmayı dene.', { ad: left.names.join(', ') }));
+else if (app?.oldu) fail(t('Model kapandı'), t('Android belleği boşaltmak için modeli kapattı. Dosyayı yeniden aç.'));
 delete document.documentElement.dataset.yarim;
+if (app?.gelen.length) uygulama.gelen(app.gelen);
