@@ -10,6 +10,8 @@ API = int(API)
 PKG = 'io.github.personufuk.step.deneme'
 ACT = PKG + '/io.github.personufuk.step.MainActivity'
 SDK = os.environ['ANDROID_HOME']
+os.environ['ANDROID_AVD_HOME'] = os.path.expanduser('~/avd')
+os.makedirs(os.environ['ANDROID_AVD_HOME'], exist_ok=True)
 failed, lines = [], []
 
 
@@ -101,7 +103,7 @@ def shown(i): return js(f"!document.getElementById('{i}').hidden")
 def boot():
     avd = f'{SDK}/cmdline-tools/latest/bin/avdmanager'
     subprocess.run([avd, 'create', 'avd', '-n', 'd', '-k', f'system-images;android-{API};{IMAGE};x86_64', '-d', 'pixel_5', '--force'], input=b'no\n', check=True, capture_output=True)
-    subprocess.Popen([f'{SDK}/emulator/emulator', '-avd', 'd', '-no-window', '-no-audio', '-no-boot-anim', '-no-snapshot', '-no-metrics', '-gpu', 'swiftshader_indirect', '-memory', RAM, '-cores', '3', '-skin', '720x1560', '-prop', 'qemu.sf.lcd_density=320'], stdout=open(f'{OUT}/{API}-emulator.txt', 'w'), stderr=subprocess.STDOUT)
+    subprocess.Popen([f'{SDK}/emulator/emulator', '-avd', 'd', '-no-window', '-no-audio', '-no-boot-anim', '-no-snapshot', '-no-metrics', '-gpu', 'swiftshader_indirect', '-memory', RAM, '-cores', '3', '-skin', '720x1560', '-accel', 'on'], stdout=open(f'{OUT}/{API}-emulator.txt', 'w'), stderr=subprocess.STDOUT)
     ok = wait(lambda: adb('shell', 'getprop sys.boot_completed') == '1', 420, 4)
     time.sleep(10)
     return ok
@@ -247,7 +249,7 @@ try: main()
 except Exception as e:
     say(False, 'deneme yarıda kaldı', repr(e)); shot('yarida')
     import traceback; traceback.print_exc()
-open(f'{OUT}/{API}-log.txt', 'w').write(adb('logcat', '-d', timeout=60))
-open(f'{OUT}/{API}-sonuc.txt', 'w').write('\n'.join(lines))
+open(f'{OUT}/{API}-sonuc.txt', 'w', encoding='utf8').write('\n'.join(lines))
+open(f'{OUT}/{API}-log.txt', 'wb').write(adb('logcat', '-d', timeout=60, binary=True))
 adb('emu', 'kill')
 sys.exit(1 if failed else 0)
