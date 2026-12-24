@@ -81,9 +81,13 @@ def nodes():
 
 
 def tap_text(pattern, seconds=25):
+    last = [None]
     def once():
         for n in nodes():
             if re.fullmatch(pattern, n.get('text') or n.get('content-desc') or '', re.I):
+                if n.get('bounds') != last[0]: # liste hâlâ yerleşiyor: iki bakışta aynı yerdeyse dokun
+                    last[0] = n.get('bounds')
+                    return None
                 x0, y0, x1, y1 = map(int, re.findall(r'\d+', n.get('bounds')))
                 sh(f'input tap {(x0 + x1) // 2} {(y0 + y1) // 2}')
                 return True
