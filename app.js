@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { Section } from './kesit.js?v=1';
-import { openDrawing } from './cizim.js?v=5';
-import { Weight } from './agirlik.js?v=4';
-import { PartList } from './liste.js?v=4';
-import { Notes } from './notlar.js?v=3';
+import { openDrawing } from './cizim.js?v=6';
+import { Weight } from './agirlik.js?v=5';
+import { PartList } from './liste.js?v=5';
+import { Notes } from './notlar.js?v=4';
 import { share, safeName } from './paylas.js?v=1';
 import { remember, forget, unfinished } from './tasi.js?v=1';
-import { t, today, translatePage, setLanguage, language, LOCALE } from './dil.js?v=2';
+import { t, today, translatePage, setLanguage, language, LOCALE } from './dil.js?v=3';
 
 const $ = id => document.getElementById(id);
 const canvas = $('view');
@@ -852,7 +852,7 @@ let lastId = 0, run = 0, batchStart = 0, adding = false;
 function startWorker() {
   worker?.terminate();
   engineReady = false; engineRatio = 0; usedMB = 0; working = 0;
-  worker = new Worker(new URL('./worker.js?v=14', import.meta.url), { type: 'module' });
+  worker = new Worker(new URL('./worker.js?v=15', import.meta.url), { type: 'module' });
   worker.onmessage = ({ data }) => onWorker(data);
   worker.onerror = e => onWorker({ type: 'error', code: 'motor', detail: e.message || '' });
 }
@@ -873,6 +873,7 @@ function onWorker(m) {
   }
   if (m.type === 'measured') return onMeasured(m);
   if (m.type === 'oriented') { partList.learn(m); if (docs.length && allParts().length === 1) describeDocs(); return listSoon(); }
+  if (m.type === 'size') return weight.measured(m);
   if (m.type === 'volume') { weight.receive(m, mode === 'weight'); return listSoon(); }
   if (m.type === 'brep') { m.brep ? copying?.resolve(m.brep) : copying?.reject(m.detail); copying = null; return; }
   if (m.type === 'done' || m.type === 'error') working = 0;
@@ -1006,6 +1007,7 @@ function settle() {
     describeDocs(performance.now() - batchStart);
     ready(true);
     if (docs.length > 1) setMode('parts');
+    partList.prepare();
   } else { clear(); home(); }
   if (problems.length) fail(docs.length ? t('Bazı şeyler açılamadı') : t('Dosya açılamadı'), problems.join(' '));
   problems = [];

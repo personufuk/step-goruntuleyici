@@ -1,7 +1,7 @@
 // İnternetsiz kullanım: sayfanın dosyalarını cihazda saklar.
 // Büyük okuyucu dosyasını (.wasm) worker.js kendi önbelleğinde tutar.
-const CACHE = 'step-sayfa-14';
-const FILES = ['./', './app.js?v=18', './worker.js?v=14', './tasi.js?v=1', './dil.js?v=2', './yon.js?v=1', './olcu.js?v=5', './kesit.js?v=1', './cizim.js?v=5', './paylas.js?v=1', './agirlik.js?v=4', './liste.js?v=4', './excel.js?v=1', './notlar.js?v=3', './resim.js?v=4', './resim-yazi.js?v=1', './resim-worker.js?v=4', './site.webmanifest', './simge-180.png', './simge-192.png',
+const CACHE = 'step-sayfa-15';
+const FILES = ['./', './app.js?v=19', './worker.js?v=15', './tasi.js?v=1', './dil.js?v=3', './yon.js?v=2', './olcu.js?v=5', './kesit.js?v=1', './cizim.js?v=6', './paylas.js?v=1', './agirlik.js?v=5', './liste.js?v=5', './excel.js?v=1', './notlar.js?v=4', './resim.js?v=5', './resim-yazi.js?v=1', './resim-worker.js?v=5', './site.webmanifest', './simge-180.png', './simge-192.png',
   './vendor/three-LICENSE.txt', './vendor/liberation-OFL.txt', './vendor/occt/LICENSE_LGPL_21.txt', './vendor/occt/OCCT_LGPL_EXCEPTION.txt', './vendor/occt/SOURCE.txt', './vendor/occt/LICENSE-MIT.txt', './vendor/occt/LICENSE_RAPIDJSON.txt',
   './vendor/three.module.min.js', './vendor/three.core.min.js',
   ...['index', 'occt-wasm', 'png', 'svg', 'types', 'views', 'xcaf-document', 'font5x7'].map(f => `./vendor/occt/${f}.js`)];
