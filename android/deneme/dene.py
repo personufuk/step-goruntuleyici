@@ -273,6 +273,11 @@ except Exception as e:
 open(f'{OUT}/{API}-sonuc.txt', 'w', encoding='utf8').write('\n'.join(lines))
 open(f'{OUT}/{API}-log.txt', 'wb').write(adb('logcat', '-d', timeout=60, binary=True))
 for l in adb('logcat', '-d', '-s', 'STEP:*', 'AndroidRuntime:E', timeout=60).splitlines()[-60:]: print('GUNLUK', l[:300])
+if failed: # uygulama kapandıysa nedeni
+    print('acilis suresi', sh('uptime'))
+    for l in sh(f'dumpsys activity exit-info {PKG}').splitlines()[:40]: print('KAPANMA', l[:300])
+    why = re.compile(rf'{re.escape(PKG)}|FATAL|Fatal signal|libc *:|DEBUG *:|lowmemorykiller|lmkd|Killing|has died|system_server|WebViewUpdate|installd|ActivityManager: Force', re.I)
+    for l in [l for l in adb('logcat', '-d', '-b', 'all', timeout=60).splitlines() if why.search(l)][-150:]: print('NEDEN', l[:260])
 adb('emu', 'kill')
 # Ekran görüntülerinin küçük hâli iş günlüğüne de yazılır
 import base64, glob, io
