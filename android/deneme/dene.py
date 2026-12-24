@@ -177,9 +177,10 @@ def main():
         wait(lambda: PKG in top(), 15); time.sleep(2)
         files = sh('find /sdcard/ -type f -newer /sdcard/Download/ornek-montaj.stp 2>/dev/null').splitlines()
         hit = [f for f in files if f.endswith(name)]
-        data = adb('exec-out', 'cat', f'"{hit[0]}"' if hit else '/yok', binary=True)
+        local = f'{OUT}/{API}-kaydedilen{name}'
+        if hit: adb('pull', hit[0], local)
+        data = open(local, 'rb').read() if os.path.exists(local) else b''
         say(ok and data.startswith(magic) and len(data) > 5000, f'telefona kaydedildi ({name})', f'{hit} {len(data)} bayt')
-        open(f'{OUT}/{API}-kaydedilen{name}', 'wb').write(data)
         if PKG not in top(): shot('kaydetme' + name); sh('input keyevent 4')
     keep('#drawShare', b'%PDF', '.pdf')
     sh('input keyevent 4'); time.sleep(1)
@@ -229,6 +230,7 @@ def main():
 
     # Uygulama kapalıyken telefonun kendi Dosyalar uygulamasından açma
     sh(f'am force-stop {PKG}')
+    sh('rm -f /sdcard/Download/ornek-parca-*') # az önce kaydedilenler; aranan dosya listenin altında kalmasın
     sh("am start -W -a android.intent.action.VIEW -d content://com.android.externalstorage.documents/document/primary%3ADownload -t vnd.android.document/directory")
     time.sleep(3)
     if tap_text(r'ornek-parca\.stp', 15):
