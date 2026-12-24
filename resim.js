@@ -1,7 +1,7 @@
 // Teknik resim: görünüşleri çıkarır, sayfaya yerleştirir, PDF yazar.
 // Görünüş düzeni ISO birinci açı (E): üst görünüş önün altında, soldan görünüş önün sağında.
 import FONT from './resim-yazi.js?v=1';
-import { t, LOCALE } from './dil.js?v=5';
+import { t, LOCALE } from './dil.js?v=6';
 
 const R2 = Math.SQRT1_2, R3 = 1 / Math.sqrt(3);
 // to: parçadan bakana doğru yön, right: ekranda sağ

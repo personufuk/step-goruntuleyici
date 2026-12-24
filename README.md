@@ -1,4 +1,4 @@
-# STEP görüntüleyici
+# PartGlance: STEP görüntüleyici
 
 Telefonda ve bilgisayarda STEP (.stp, .step) dosyası açan web sayfası. Kurulum gerekmez: bağlantıyı aç, dosyanı seç.
 Dosya cihazda işlenir, hiçbir sunucuya yüklenmez.

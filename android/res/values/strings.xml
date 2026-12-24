@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">STEP viewer</string>
+    <string name="app_name">PartGlance</string>
     <string name="old_title">This phone needs an update</string>
     <string name="old_text">The app uses Android System WebView, and the version on this phone is missing or too old (version 100 or later is needed). Update “Android System WebView” and “Google Chrome” in the Play Store, then open the app again.</string>
     <string name="old_button">Update</string>
