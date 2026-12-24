@@ -33,7 +33,7 @@ const EN = {
   'Dosya açılamadı': 'Could not open file', 'Bazı şeyler açılamadı': 'Some items could not be opened',
 
   // bilgi
-  'Model bilgisi': 'Model info', 'Dosya#adet': 'Files', 'Dış ölçü (yaklaşık)': 'Overall size (approx.)', 'Parça': 'Parts',
+  'Model bilgisi': 'Model info', 'Dosya#adet': 'Files', 'Dış ölçü': 'Overall size', 'Dosya türü': 'File type', 'Dış ölçü (yaklaşık)': 'Overall size (approx.)', 'Parça': 'Parts',
   'Dosya boyutu': 'File size', 'Açılış süresi': 'Open time', 'Son açılış süresi': 'Last open time', 'Okuma / çizim': 'Read / draw', 'Üçgen': 'Triangles', '{n} sn': '{n} s', 'Ağırlık hesapla': 'Calculate weight',
 
   // görünüşler ve kesit
