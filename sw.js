@@ -1,6 +1,6 @@
 // İnternetsiz kullanım: sayfanın dosyalarını cihazda saklar.
 // Büyük okuyucu dosyasını (.wasm) worker.js kendi önbelleğinde tutar.
-const CACHE = 'step-sayfa-19';
+const CACHE = 'step-sayfa-20';
 const FILES = ['./', './app.js?v=23', './worker.js?v=16', './tasi.js?v=1', './dil.js?v=7', './yon.js?v=2', './olcu.js?v=5', './kesit.js?v=2', './cizim.js?v=10', './paylas.js?v=3', './uygulama.js?v=2', './agirlik.js?v=9', './liste.js?v=9', './excel.js?v=1', './notlar.js?v=8', './resim.js?v=9', './resim-yazi.js?v=1', './resim-worker.js?v=9', './antet.css?v=2', './vendor/sofia-latin.woff2', './vendor/sofia-latin-ext.woff2', './site.webmanifest', './simge-180.png', './simge-192.png',
   './vendor/three-LICENSE.txt', './vendor/liberation-OFL.txt', './vendor/sofia-OFL.txt', './vendor/occt/LICENSE_LGPL_21.txt', './vendor/occt/OCCT_LGPL_EXCEPTION.txt', './vendor/occt/SOURCE.txt', './vendor/occt/LICENSE-MIT.txt', './vendor/occt/LICENSE_RAPIDJSON.txt',
   './vendor/three.module.min.js', './vendor/three.core.min.js',
