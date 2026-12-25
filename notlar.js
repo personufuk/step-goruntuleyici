@@ -1,6 +1,6 @@
 // Not ve işaretleme: modelin üstüne ok, yazı ve ölçü. Notlar modele bağlıdır, model dönünce birlikte döner.
 import * as THREE from 'three';
-import { t } from './dil.js?v=7';
+import { t } from './dil.js?v=8';
 
 const $ = id => document.getElementById(id);
 const RED = '#d0021b', FONT = '600 17px Sofia,system-ui,-apple-system,sans-serif';
@@ -26,8 +26,8 @@ export class Notes {
   }
   use(tool) { this.tool = tool; this.chosen = this.writing = null; this.app.clearDim(); this.show(); }
   clear() { this.items = []; this.use(''); }
-  forget(move) { this.items = this.items.filter(i => ![i.from, i.to, i.at, i.point, ...(i.line || [])].some(p => p?.move === move)); }
-  moved() { this.items = this.items.filter(i => !i.line || i.line[0].move === i.line[1].move); } // dosyalar arası ölçü, yerleşim değişince geçersizdir
+  forget(move) { this.items = this.items.filter(i => ![i.from, i.to, i.at, i.point, ...(i.line || [])].some(p => p?.move?.file === move)); }
+  moved() { this.items = this.items.filter(i => !i.line || i.line[0].move.file === i.line[1].move.file); } // dosyalar arası ölçü, yerleşim değişince geçersizdir
   show(message = '') {
     for (const b of $('noteTools').children) b.setAttribute('aria-pressed', b.dataset.tool === this.tool);
     const dim = this.tool === 'dim' ? this.app.dim() : null;
@@ -40,7 +40,7 @@ export class Notes {
     $('notes').textContent = this.items.length ? t('Notlar ({n})', { n: this.items.length }) : t('Not ekle');
     this.app.draw();
   }
-  // Nokta, bağlı olduğu dosyanın kendi konumunda saklanır; dosya taşınınca not da taşınır.
+  // Nokta, bağlı olduğu parçanın kendi konumunda saklanır; parça ya da dosya taşınınca not da taşınır.
   pin(v, move) { return { v: move ? v.clone().applyMatrix4(move.clone().invert()) : v.clone(), move: move || null }; }
   world(p) { return p.move ? p.v.clone().applyMatrix4(p.move) : p.v.clone(); }
   screen(p) { return this.app.toScreen(this.world(p)); }

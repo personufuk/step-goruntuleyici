@@ -1,13 +1,14 @@
 import * as THREE from 'three';
 import { Section } from './kesit.js?v=2';
-import { openDrawing } from './cizim.js?v=10';
-import { Weight } from './agirlik.js?v=9';
-import { PartList } from './liste.js?v=9';
-import { Notes } from './notlar.js?v=8';
-import { share, safeName } from './paylas.js?v=3';
-import { native, weak, connect } from './uygulama.js?v=2';
+import { openDrawing } from './cizim.js?v=11';
+import { Weight } from './agirlik.js?v=10';
+import { PartList } from './liste.js?v=10';
+import { spread } from './ayir.js?v=1';
+import { Notes } from './notlar.js?v=9';
+import { share, safeName } from './paylas.js?v=4';
+import { native, weak, connect } from './uygulama.js?v=3';
 import { remember, forget, unfinished } from './tasi.js?v=1';
-import { t, today, translatePage, setLanguage, language, LOCALE } from './dil.js?v=7';
+import { t, today, translatePage, setLanguage, language, LOCALE } from './dil.js?v=8';
 
 const $ = id => document.getElementById(id);
 const canvas = $('view');
@@ -107,7 +108,7 @@ function look([x, y, z]) {
 // Modelin görünebildiği alan: çerçevenin içi, antetin ve açık panelin dışı. Antet sağdaysa yatık ekranda soluna, dik ekranda (tablet) üstüne bakılır.
 function clearArea() {
   const f = $('frame'), left = f.offsetLeft, top = f.offsetTop, right = left + f.offsetWidth, bottom = top + f.offsetHeight;
-  const a = [mode && $(mode), $('name')].find(e => e && e.offsetHeight);
+  const a = [mode && $(mode), $('tapped'), $('name')].find(e => e && e.offsetHeight);
   if (!a) return { left, top, right, bottom };
   return a.offsetLeft > left + f.offsetWidth * 0.3 && f.offsetWidth > f.offsetHeight ? { left, top, right: a.offsetLeft, bottom } : { left, top, right, bottom: a.offsetTop };
 }
@@ -260,8 +261,8 @@ function ask() {
   if (tool.picks.length && !worker) startWorker();
   if (tool.picks.length) worker.postMessage({ ask: id, items: tool.picks.map(p => ({
     part: p.mesh.userData.picks.id, kind: p.kind, index: p.index,
-    matrix: tool.seen ? p.mesh.matrix.clone().transpose().elements.slice(0, 12) : p.mesh.userData.matrix,
-    hit: (tool.seen ? p.at : p.at.clone().applyMatrix4(p.mesh.userData.move.clone().invert())).toArray(),
+    matrix: tool.seen ? p.mesh.userData.move.clone().multiply(rowMajor(p.mesh.userData.matrix)).transpose().elements.slice(0, 12) : p.mesh.userData.matrix,
+    hit: (tool.seen ? p.at.clone().sub(p.mesh.userData.shift) : p.at.clone().applyMatrix4(p.mesh.userData.place.clone().invert())).toArray(),
   })) });
   showMeasure();
 }
@@ -282,7 +283,7 @@ function showMeasure(note = '') {
   const xyz = one && !m.pair && one.title === 'Nokta';
   $('leadName').textContent = !rows.length ? '' : m.pair ? t(rows[0].label) : (s => one.approx ? t('{ad} (yaklaşık)', { ad: s }) : s)(t(one.title) + (xyz ? '' : ' · ' + t(rows[0].label)));
   $('lead').textContent = !rows.length ? '' : xyz ? rows.map(r => fmt(r.value, 3)).join(' ; ') : say(rows[0]);
-  $('hint').textContent = note || (n === 0 ? t('Bir nokta, kenar, delik ya da yüzeye dokun.') : n === 1 && m ? t('Mesafe veya açı için ikinci yere dokun.') : n && !m ? t('Ölçülüyor…') : m?.pair && layout !== 'home' && tool.picks[0].mesh.userData.move !== tool.picks[1].mesh.userData.move ? (tool.seen ? t('Bu ölçü dosyaların hizalanmış konumuna göredir.') : t('Dosyalar yan yana dizili. Bu ölçü orijinal konumlarına göredir.')) : '');
+  $('hint').textContent = note || (n === 0 ? t('Bir nokta, kenar, delik ya da yüzeye dokun.') : n === 1 && m ? t('Mesafe veya açı için ikinci yere dokun.') : n && !m ? t('Ölçülüyor…') : m?.pair && layout !== 'home' && tool.picks[0].mesh.userData.move !== tool.picks[1].mesh.userData.move ? (tool.seen ? t('Bu ölçü dosyaların hizalanmış konumuna göredir.') : t('Dosyalar yan yana dizili. Bu ölçü orijinal konumlarına göredir.')) : m?.pair && apart.at && tool.picks[0].mesh.userData.place !== tool.picks[1].mesh.userData.place ? t('Parçalar ayrık. Bu ölçü birleşik haldeki yerlerine göredir.') : '');
   $('rows').replaceChildren(...(xyz ? [] : rows.slice(1)).flatMap(r => {
     const a = document.createElement('dt'), b = document.createElement('dd');
     a.textContent = t(r.label); b.textContent = say(r);
@@ -292,6 +293,8 @@ function showMeasure(note = '') {
   if (mode === 'note') notes.show(note);
   draw();
 }
+// Okuyucunun verdiği noktanın ekrandaki yeri: parça taşınmışsa onunla gider.
+const onScreen = (p, c) => { const { place, shift } = p.mesh.userData, v = new THREE.Vector3(...c); return tool.seen ? v.add(shift) : v.applyMatrix4(place); };
 function drawMarks() {
   const w = canvas.clientWidth, h = canvas.clientHeight, dpr = Math.min(devicePixelRatio, 2);
   if (marks.width !== Math.round(w * dpr) || marks.height !== Math.round(h * dpr)) { marks.width = Math.round(w * dpr); marks.height = Math.round(h * dpr); }
@@ -308,7 +311,7 @@ function drawMarks() {
     pen.setLineDash([]);
   };
   const dot = ([x, y], color, r = 6) => { pen.beginPath(); pen.arc(x, y, r, 0, 7); pen.fillStyle = color; pen.fill(); pen.lineWidth = 2; pen.strokeStyle = '#fff'; pen.stroke(); };
-  const seat = (p, c) => { const v = new THREE.Vector3(...c); return toScreen(tool.seen ? v : v.applyMatrix4(p.mesh.userData.move)); };
+  const seat = (p, c) => toScreen(onScreen(p, c));
   tool.picks.forEach((p, i) => {
     if (p.kind === 'vertex') dot(toScreen(p.at.clone()), COLORS[i]);
     if (p.kind === 'edge') {
@@ -333,10 +336,10 @@ function drawMarks() {
 }
 
 /* ---------- parçalar ---------- */
-const tree = { nodes: [], kids: [], meshes: [], folded: new Set(), picked: -1, glow: null };
+const tree = { nodes: [], kids: [], meshes: [], folded: new Set(), picked: -1, tapped: -1, glow: null }; // tapped: panel kapalıyken dokunulan parça
 const shown = () => model.children.filter(o => o.isMesh && o.visible);
 
-function clearTree() { Object.assign(tree, { nodes: [], kids: [], meshes: [], folded: new Set(), picked: -1 }); }
+function clearTree() { Object.assign(tree, { nodes: [], kids: [], meshes: [], folded: new Set(), picked: -1, tapped: -1 }); }
 function growTree(name, nodes) { // her dosya kendi satırının altına eklenir
   const root = tree.nodes.length, first = root + 1;
   for (const n of [{ parent: -1, name }, ...nodes.map(n => ({ body: n.body, name: n.body ? t('Gövde {n}', { n: n.body }) : n.name, part: n.part, parent: n.parent < 0 ? root : n.parent + first }))]) {
@@ -377,6 +380,7 @@ function listParts() {
   $('showAll').disabled = !hidden;
   $('hiddenCount').textContent = hidden === all.length ? (hidden === 1 ? t('Parça gizli') : t('Tüm parçalar gizli')) : single ? t('{n} parça gizli', { n: hidden }) : t('{n} gövde gizli', { n: hidden });
   $('hiddenNote').hidden = !hidden || mode === 'parts';
+  showTapped();
   if (mode !== 'parts') return;
   $('arrange').hidden = docs.length < 2;
   $('arrangeText').textContent = t('Açık {n} farklı STEP dosyası {yer}', { n: docs.length, yer: t(LAYOUT[layout]) });
@@ -451,6 +455,26 @@ function pickPart(i) { // seçilen parçayı modelde parlatır
   }
   draw();
 }
+// Hiç panel açık değilken dokunulan parça için tek satır: gizle, göster, yalnız onu göster.
+// Parça gizlenince satır kalır ki aynı yerden geri getirilebilsin.
+function showTapped() {
+  const i = tree.tapped, open = i >= 0 && !mode && ['opener', 'views', 'info', 'paint'].every(id => $(id).hidden);
+  $('tapped').hidden = !open;
+  if (!open) return;
+  const meshes = under(i), on = meshes.some(m => m.visible);
+  $('tappedState').textContent = on ? t('Seçilen parça') : t('Gizlenen parça');
+  $('tappedName').textContent = partName(meshes[0]);
+  $('tappedEye').textContent = on ? t('Gizle') : t('Göster');
+  $('tappedOnly').hidden = allParts().length === meshes.length;
+  $('tappedOnly').disabled = on && shown().length === meshes.filter(m => m.visible).length;
+}
+$('tappedEye').onclick = () => {
+  const i = tree.tapped, meshes = under(i), on = !meshes.some(m => m.visible);
+  show(meshes, on);
+  if (on) pickPart(i);
+  visibilityChanged();
+};
+$('tappedOnly').onclick = () => { const i = tree.tapped; show(allParts(), false); show(under(i), true); pickPart(i); visibilityChanged(); fit(); };
 function tapPart(clientX, clientY) {
   place();
   const r = canvas.getBoundingClientRect();
@@ -526,7 +550,7 @@ const notes = new Notes({
   draw, toScreen,
   plane: (x, y) => spotAt(x, y),
   shift: (v, dx, dy) => v.clone().addScaledVector(right(), dx * pixel()).addScaledVector(up(), -dy * pixel()),
-  hit(x, y) { place(); const h = firstHit(x, y); return h ? { point: h.point, move: h.object.userData.move } : null; },
+  hit(x, y) { place(); const h = firstHit(x, y); return h ? { point: h.point, move: h.object.userData.place } : null; },
   pickDim(x, y) { const r = canvas.getBoundingClientRect(); tapPick(x + r.left, y + r.top); return $('hint').textContent && !tool.picks.length ? $('hint').textContent : ''; },
   clearDim() { clearPicks(); },
   dim() { // ölçü aracında o an seçili olanın notu
@@ -535,8 +559,8 @@ const notes = new Notes({
     if (!m) return { hint: t('Ölçülüyor…') };
     if (m.failed) return { hint: t('Bu seçim ölçülemedi. Başka bir yer seç.') };
     if (!m.pair && m.singles[0].title === 'Nokta') return { hint: t('Mesafe için ikinci yere dokun.') };
-    const move = p => p.mesh.userData.move;
-    const line = m.pair?.line?.map((c, i) => { const p = tool.picks[m.pair.swapped ? 1 - i : i], v = new THREE.Vector3(...c); return { v: tool.seen ? v : v.applyMatrix4(move(p)), move: move(p) }; });
+    const move = p => p.mesh.userData.place;
+    const line = m.pair?.line?.map((c, i) => { const p = tool.picks[m.pair.swapped ? 1 - i : i], v = onScreen(p, c); return { v, move: move(p) }; });
     const row = (m.pair || m.singles[0]).rows[0];
     return { text: say(row), row, line, point: a.at, move: move(a), hint: b ? t('Yanlış yeri seçtiysen başka bir yere dokun.') : t('Bunu ekle ya da mesafe için ikinci yere dokun.') };
   },
@@ -670,20 +694,83 @@ function placeDocs() {
   });
   applyMoves();
 }
-function applyMoves() {
-  notes.moved();
+function applyMoves(files = true) { // files: dosyaların yeri de değişti
+  if (files) { notes.moved(); planApart(); }
   clearPicks();
   for (const d of docs) {
     const e = d.move.elements, turned = Math.abs(e[0] - 1) + Math.abs(e[5] - 1) + Math.abs(e[10] - 1) > 1e-12;
     for (const mesh of under(d.node)) {
-      const { matrix, home, box, picks, lines } = mesh.userData;
-      for (const o of [mesh, lines]) { o.matrix.multiplyMatrices(d.move, rowMajor(matrix)); o.matrixWorldNeedsUpdate = true; }
-      if (turned) box.copy(exactBox(picks.positions.length ? picks.positions : picks.edgePoints, mesh.matrix));
-      else box.copy(home).translate(tmp.setFromMatrixPosition(d.move));
+      const { matrix, home, box, resting, picks, lines, place, shift } = mesh.userData;
+      if (files) {
+        mesh.matrix.multiplyMatrices(d.move, rowMajor(matrix));
+        if (turned) resting.copy(exactBox(picks.positions.length ? picks.positions : picks.edgePoints, mesh.matrix));
+        else resting.copy(home).translate(tmp.setFromMatrixPosition(d.move));
+      }
+      shift.copy(apart.way.get(mesh) || NOWHERE).multiplyScalar(apart.at);
+      place.makeTranslation(shift).multiply(d.move);
+      for (const o of [mesh, lines]) { o.matrix.multiplyMatrices(place, rowMajor(matrix)); o.matrixWorldNeedsUpdate = true; }
+      box.copy(resting).translate(shift);
     }
   }
   pickPart(tree.picked);
 }
+
+/* ---------- parçaları ayırma ---------- */
+// at: 0 birleşik, 1 tam ayrık. way: parça -> tam ayrıkken gideceği yer. Ölçüler hep birleşik haldeki yerlere göredir.
+const apart = { at: 0, way: new Map() }, NOWHERE = new THREE.Vector3();
+// Bir ürünün gövdeleri birlikte gider; dosyada tek ürün varsa gövdeleri ayrılır.
+function pieces() {
+  const all = new Map();
+  for (const m of allParts()) {
+    if (m.userData.home.isEmpty()) continue;
+    const key = lone(m) ? m.userData.node : m.userData.unit.node, file = m.userData.move;
+    const p = all.get(key) || { file, meshes: [], box: new THREE.Box3() };
+    p.meshes.push(m); p.box.union(m.userData.home);
+    all.set(key, p);
+  }
+  return [...all.values()];
+}
+function planApart() {
+  apart.way.clear();
+  const list = pieces();
+  if (!apart.at) return;
+  // Dosyalar kendi yerindeyse hepsi tek montaj sayılır, dizili ya da çakışıksa her dosya kendi içinde ayrılır.
+  const groups = layout === 'home' ? [list] : docs.map(d => list.filter(p => p.file === d.move));
+  for (const g of groups) spread(g.map(({ box: b }) => [...b.min.toArray(), ...b.max.toArray()])).forEach((d, i) => {
+    const way = new THREE.Vector3(...d), e = g[i].file.elements;
+    way.set(e[0] * way.x + e[4] * way.y + e[8] * way.z, e[1] * way.x + e[5] * way.y + e[9] * way.z, e[2] * way.x + e[6] * way.y + e[10] * way.z); // dosya döndürülmüşse yön de döner
+    for (const m of g[i].meshes) apart.way.set(m, way);
+  });
+}
+function setApart(at) {
+  const plan = !apart.at && at; // yerler ilk ayırmada bulunur
+  apart.at = at;
+  if (plan) planApart();
+  applyMoves(false);
+  measure();
+  fit();
+  showApart();
+}
+function showApart() {
+  const on = apart.at > 0;
+  $('apartNote').hidden = !on || mode === 'apart';
+  $('apartAt').value = apart.at;
+  $('apartAt').style.setProperty('--p', `${apart.at * 100}%`);
+  $('apartText').textContent = on ? `%${fmt(apart.at * 100, 0)}` : t('Birleşik');
+  $('apartOff').disabled = !on;
+  $('cutNote').classList.toggle('second', !$('apartNote').hidden);
+}
+let parting = false;
+$('apartBtn').onclick = () => { setMode('apart'); if (!apart.at) setApart(0.5); };
+$('apartNote').onclick = () => setMode('apart');
+$('apartHide').onclick = leave;
+$('apartOff').onclick = () => { setApart(0); leave(); };
+$('apartAt').oninput = () => { // çubuk sürüklenirken her karede en çok bir kez
+  if (parting) return;
+  parting = true;
+  requestAnimationFrame(() => { parting = false; setApart(+$('apartAt').value); });
+};
+
 $('layouts').onclick = e => {
   const next = e.target.dataset.layout;
   if (next === 'point') { if (layout !== 'point') setLayout('row'); setMode('align'); } // seçerken dosyalar üst üste olmasın
@@ -849,7 +936,14 @@ function lift(e) {
     else if (mode === 'weight') { tapPart(e.clientX, e.clientY); weight.show(); }
     else if (mode === 'parts') tapPart(e.clientX, e.clientY);
     else if (mode === 'draft') { tapPart(e.clientX, e.clientY); showDraft(); }
-    else if (e.timeStamp - lastTap < 320) { fit(); lastTap = 0; } else lastTap = e.timeStamp;
+    else {
+      const twice = e.timeStamp - lastTap < 320;
+      lastTap = twice ? 0 : e.timeStamp;
+      if (twice) pickPart(-1); else if (!job) tapPart(e.clientX, e.clientY);
+      tree.tapped = tree.picked;
+      showTapped();
+      if (twice) fit();
+    }
   }
 }
 canvas.addEventListener('pointerup', lift);
@@ -1009,6 +1103,7 @@ function dropJob() { // yarım kalan dosyayı temizler
 }
 function closeDoc(d) {
   clearPicks();
+  tree.tapped = -1;
   pickPart(-1);
   dropMeshes(d.node);
   docs = docs.filter(o => o !== d);
@@ -1026,7 +1121,7 @@ function settle() {
   forget();
   $('busy').hidden = true;
   if (docs.length) {
-    if (layout !== 'home') placeDocs(); // yeni eklenen dosya da sıraya girer
+    if (layout !== 'home' || apart.at) placeDocs(); // yeni eklenen dosya da sıraya girer
     measure();
     if (adding) fit(); else look(VIEWS[0][1]);
     describeDocs(performance.now() - batchStart);
@@ -1069,6 +1164,7 @@ function clear() {
   weight.clear();
   partList.clear();
   layout = 'home';
+  Object.assign(apart, { at: 0, way: new Map() });
   setMode('');
   clearTree();
   $('hiddenNote').hidden = true;
@@ -1123,7 +1219,7 @@ function addPart(p) {
       o.matrix.copy(rowMajor(m));
     }
     const node = job.node + 1 + i.node, home = exactBox(p.positions.length ? p.positions : p.edgePoints, mesh.matrix);
-    mesh.userData = { node, unit: { id: i.unit.id, node: job.node + 1 + i.unit.node }, matrix: m, picks: p, lines, move: job.move, home, box: home.clone(), base: { rgb: i.color || p.color, vertex: own }, paint: null, alpha: 1, layer: job.id % 4 };
+    mesh.userData = { node, unit: { id: i.unit.id, node: job.node + 1 + i.unit.node }, matrix: m, picks: p, lines, move: job.move, place: Object.assign(new THREE.Matrix4(), { file: job.move }), shift: new THREE.Vector3(), home, resting: home.clone(), box: home.clone(), base: { rgb: i.color || p.color, vertex: own }, paint: null, alpha: 1, layer: job.id % 4 };
     tree.meshes[node].push(mesh);
     model.add(mesh, lines);
     job.triangles += p.indices.length / 3;
@@ -1143,20 +1239,24 @@ function sheet(id) {
     $(button).setAttribute('aria-expanded', open);
     if (open) id = 'open';
   }
-  const PANELS = { measure: 'measureBtn', parts: 'partsBtn', section: 'viewBtn', draft: 'viewBtn', note: 'viewBtn', weight: 'infoBtn', align: 'partsBtn' };
+  const PANELS = { measure: 'measureBtn', parts: 'partsBtn', section: 'viewBtn', draft: 'viewBtn', note: 'viewBtn', weight: 'infoBtn', align: 'partsBtn', apart: 'viewBtn' };
   for (const panel in PANELS) $(panel).hidden = mode !== panel || id === 'open';
   for (const button of new Set(Object.values(PANELS))) $(button).setAttribute('aria-pressed', PANELS[mode] === button);
+  showTapped();
 }
 function setMode(next) {
   mode = next;
+  tree.tapped = -1;
   clearPicks();
   pickPart(-1);
   sheet();
   if (mode === 'measure') showMeasure();
   if (mode === 'note') notes.use('');
+  if (mode === 'align' && apart.at) setApart(0);
   if (mode === 'align') { align.undo = []; align.note = ''; showAlign(); }
   listParts();
   showCut();
+  showApart();
   if (fitted) fit(); // panel modelin üstünü kapatmasın
   draw();
 }
@@ -1190,7 +1290,7 @@ function relabel() {
   if (docs.length) describeDocs();
   align.note = '';
   $('fail').hidden = true; // eski dilde kalmasın
-  showAlign(); showDraft(); showMeasure(); showEdges(); showCut(); notes.show(); listParts(); partList.show();
+  showAlign(); showDraft(); showMeasure(); showEdges(); showCut(); showApart(); notes.show(); listParts(); partList.show();
   if (mode === 'weight') weight.show();
 }
 for (const b of document.querySelectorAll('.lang button')) b.onclick = () => { setLanguage(b.dataset.lang); relabel(); };
@@ -1216,7 +1316,7 @@ $('kinds').onclick = e => {
   for (const o of $('kinds').children) o.setAttribute('aria-pressed', o === b);
 };
 $('fit').onclick = () => { sheet(); fit(); };
-$('viewBtn').onclick = () => sheet('views');
+$('viewBtn').onclick = () => { $('apartBtn').disabled = pieces().length < 2; sheet('views'); };
 $('infoBtn').onclick = () => sheet('info');
 function showEdges() { $('edges').textContent = $('edges').getAttribute('aria-pressed') === 'true' ? t('Kenar çizgilerini gizle') : t('Kenar çizgilerini göster'); }
 $('edges').onclick = e => {
@@ -1251,8 +1351,8 @@ const app = connect({
   arrived: files => { arrived = files; offerArrived(); },
   leave() { // açık paneli kapatır
     if (['opener', 'views', 'info', 'paint'].some(id => !$(id).hidden)) { forgetArrived(); sheet(); return true; }
-    if (!mode) return false;
-    leave();
+    if (!mode && tree.tapped < 0) return false;
+    if (mode) leave(); else { tree.tapped = -1; pickPart(-1); showTapped(); }
     return true;
   },
 });

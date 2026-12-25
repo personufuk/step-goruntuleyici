@@ -13,6 +13,7 @@ Dosya cihazda işlenir, hiçbir sunucuya yüklenmez.
 - `worker.js`: STEP okuma, arka planda çalışır
 - `olcu.js`: ölçü hesapları (mesafe, çap, yarıçap, açı), kesin geometriden
 - `kesit.js`: kesit görünüşü (düzlemle kesme, taralı dolgu)
+- `ayir.js`: patlatılmış görünüm (parçaların ayrılacağı yerler)
 - `dil.js`: bütün yazılar, Türkçe ve İngilizce (açılış ekranındaki ve Bilgi'deki TR | EN düğmesi)
 - `yon.js`: eğik modellenmiş parçanın kendi yönü ve gerçek dış ölçüsü
 - `liste.js`, `excel.js`: parça listesi, PDF ve formüllü Excel

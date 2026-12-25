@@ -127,7 +127,7 @@ button:disabled{opacity:.35}
 #list .drop{flex:none;width:44px;display:grid;place-content:center;color:var(--soft)}
 #list .file .nm{font-weight:650}
 #hiddenNote{left:max(16px,var(--sl))}
-#cutNote{right:max(16px,var(--sr))}
+#cutNote,#apartNote{right:max(16px,var(--sr))}
 .note{position:absolute;top:calc(64px + var(--st));min-height:44px;background:var(--bar);border:1px solid var(--line);border-radius:22px;padding:0 16px;font-size:14px}
 .note b{color:var(--accent)}
 #views .act{grid-column:span 2;border-top:1px solid var(--line);border-radius:0}
@@ -138,14 +138,14 @@ button:disabled{opacity:.35}
 .kinds button{min-height:44px;border:1px solid var(--line);border-radius:10px;font-size:14px}
 .kinds button[aria-pressed=true]{background:var(--ink);color:var(--bar);border-color:var(--ink)}
 #alphas{grid-template-columns:repeat(3,minmax(0,1fr))}
-#section{padding:8px 14px 10px}
-#section .row{display:flex;align-items:center;justify-content:space-between}
-#section .row button{min-height:44px;padding:0 8px;color:var(--accent);font-weight:600;font-size:15px}
-#section .row span{margin-right:-8px}
+#section,#apart{padding:8px 14px 10px}
+#section .row,#apart .row{display:flex;align-items:center;justify-content:space-between}
+#section .row button,#apart .row button{min-height:44px;padding:0 8px;color:var(--accent);font-weight:600;font-size:15px}
+#section .row span,#apart .row span{margin-right:-8px}
 #section .kinds{margin-top:2px}
-#section label{display:flex;justify-content:space-between;margin-top:10px;font-size:15px;color:var(--soft)}
-#section output{color:var(--ink);font-variant-numeric:tabular-nums}
-#cutAt{width:100%;height:44px;margin:0;accent-color:var(--accent);touch-action:none}
+#section label,#apart label{display:flex;justify-content:space-between;margin-top:10px;font-size:15px;color:var(--soft)}
+#section output,#apart output{color:var(--ink);font-variant-numeric:tabular-nums}
+#cutAt,#apartAt{width:100%;height:44px;margin:0;accent-color:var(--accent);touch-action:none}
 #draft{display:grid;gap:8px;padding:10px 14px 14px}
 #draft .row{display:flex;align-items:center;justify-content:space-between;gap:12px}
 #draftOff{min-height:44px;margin-right:-8px;padding:0 8px;color:var(--accent);font-weight:600}
@@ -244,7 +244,7 @@ button:disabled{opacity:.35}
 @media (max-height:480px) and (min-width:520px){#drawViews{grid-template-columns:repeat(2,minmax(0,1fr))}#bomFoot{position:sticky;bottom:0;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);align-items:center;padding:6px 16px}#bomFoot .main{min-height:46px}#bomNote{font-size:13px}}
 #drop{position:absolute;inset:12px;border:3px dashed var(--accent);border-radius:18px;pointer-events:none}
 </style>
-<link rel="stylesheet" href="antet.css?v=2">
+<link rel="stylesheet" href="antet.css?v=3">
 </head>
 <body>
 <script>try{if(localStorage.getItem('yarim'))document.documentElement.dataset.yarim=''}catch{}</script>
@@ -349,6 +349,10 @@ button:disabled{opacity:.35}
     <button type="button" data-kind="face" aria-pressed="false">Yüzey</button>
   </div>
 </section>
+<section id="tapped" class="sheet" aria-label="Seçilen parça" hidden>
+  <div aria-live="polite"><small id="tappedState"></small><b id="tappedName"></b></div>
+  <button id="tappedEye" type="button">Gizle</button><button id="tappedOnly" type="button">Yalnız</button>
+</section>
 <section id="parts" class="sheet" aria-label="Parçalar" hidden>
   <div class="row"><b id="partsTitle"></b><button id="showAll" type="button">Hepsini göster</button></div>
   <div id="arrange" hidden>
@@ -388,6 +392,11 @@ button:disabled{opacity:.35}
   <label for="cutAt"><span>Konum</span><output id="cutText" for="cutAt"></output></label>
   <input id="cutAt" type="range" min="0" max="1" step="any">
 </section>
+<section id="apart" class="sheet" aria-label="Parçaları ayır" hidden>
+  <div class="row"><b>Parçaları ayır</b><span><button id="apartHide" type="button">Paneli gizle</button><button id="apartOff" type="button">Birleştir</button></span></div>
+  <label for="apartAt"><span>Uzaklık</span><output id="apartText" for="apartAt"></output></label>
+  <input id="apartAt" type="range" min="0" max="1" step="any">
+</section>
 <section id="weight" class="sheet" aria-label="Ağırlık ve hacim" hidden>
   <div class="row"><b id="weightName"></b><span><button id="weightAll" type="button">Tümü</button><button id="weightClose" type="button">Kapat</button></span></div>
   <div id="weightLead" aria-live="polite"></div>
@@ -411,8 +420,9 @@ button:disabled{opacity:.35}
   <p id="draftText" role="status"></p>
   <button id="draftGo" class="main" type="button">Resmi hazırla</button>
 </section>
+<button id="apartNote" class="note" type="button" hidden>Parçalar ayrık · <b>Ayarla</b></button>
 <button id="cutNote" class="note" type="button" hidden>Kesit açık · <b>Ayarla</b></button>
-<section id="views" class="sheet" aria-label="Görünüşler" hidden><button id="cut" class="act" type="button">Kesit al</button><button id="drawing" class="act" type="button">Teknik resim</button><button id="notes" class="act" type="button">Not ekle</button><button id="edges" class="act" type="button" aria-pressed="true">Kenar çizgilerini gizle</button></section>
+<section id="views" class="sheet" aria-label="Görünüşler" hidden><button id="cut" class="act" type="button">Kesit al</button><button id="apartBtn" class="act" type="button">Parçaları ayır</button><button id="drawing" class="act" type="button">Teknik resim</button><button id="notes" class="act" type="button">Not ekle</button><button id="edges" class="act" type="button" aria-pressed="true">Kenar çizgilerini gizle</button></section>
 <section id="info" class="sheet" aria-label="Model bilgisi" hidden><div class="row"><b>Dil</b><div class="lang" role="group" aria-label="Dil"><button type="button" data-lang="tr" lang="tr" title="Türkçe">TR</button><button type="button" data-lang="en" lang="en" title="English">EN</button></div></div><dl id="facts"></dl><button id="weightBtn" type="button">Ağırlık hesapla</button></section>
 
 <nav id="tools" aria-label="Araçlar" hidden>
@@ -482,6 +492,6 @@ button:disabled{opacity:.35}
 <input id="file" type="file" multiple hidden aria-label="STEP dosyası seç">
 
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="./app.js?v=23"></script>
+<script type="module" src="./app.js?v=24"></script>
 </body>
 </html>

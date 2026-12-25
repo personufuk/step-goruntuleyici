@@ -69,7 +69,9 @@ const EN = {
   'Hepsini göster': 'Show all', '{n} parça': ['{n} part', '{n} parts'], '{n} gövde': ['{n} body', '{n} bodies'], '{n} gizli': '{n} hidden',
   'Parça gizli': 'Part hidden', 'Tüm parçalar gizli': 'All parts hidden', '{n} parça gizli': ['{n} part hidden', '{n} parts hidden'], '{n} gövde gizli': ['{n} body hidden', '{n} bodies hidden'], '{n} dosya': ['{n} file', '{n} files'],
   'Adsız parça': 'Unnamed part', 'Adsız parça {n}': 'Unnamed part {n}', 'Gövde {n}': 'Body {n}', '{ad}: alt parçalar': '{ad}: subparts', '{ad}: gizle': '{ad}: hide', '{ad}: göster': '{ad}: show',
-  '{ad}: renk ve saydamlık': '{ad}: color and transparency', '{ad}: kapat': '{ad}: close file', 'Yalnız {ad}': 'Only {ad}', 'Yalnız': 'Only',
+  '{ad}: renk ve saydamlık': '{ad}: color and transparency', '{ad}: kapat': '{ad}: close file', 'Yalnız {ad}': 'Only {ad}', 'Yalnız': 'Only', 'Seçilen parça': 'Selected part', 'Gizlenen parça': 'Hidden part', 'Gizle': 'Hide', 'Göster': 'Show',
+  'Parçaları ayır': 'Explode parts', 'Birleştir': 'Reassemble', 'Birleşik': 'Assembled', 'Uzaklık': 'Distance', 'Parçalar ayrık ·': 'Parts apart ·',
+  'Parçalar ayrık. Bu ölçü birleşik haldeki yerlerine göredir.': 'Parts are apart. This measurement uses their assembled positions.',
   'Renk ve saydamlık': 'Color and transparency', 'Renk': 'Color', 'Saydamlık': 'Transparency', 'Opak': 'Opaque', 'Yarı saydam': 'Translucent', 'Çok saydam': 'Transparent', 'Orijinal renk': 'Original color',
   'Açık gri': 'Light gray', 'Koyu gri': 'Dark gray', 'Sarı': 'Yellow', 'Turuncu': 'Orange', 'Kahverengi': 'Brown', 'Açık yeşil': 'Light green', 'Yeşil': 'Green', 'Turkuaz': 'Turquoise',
 
