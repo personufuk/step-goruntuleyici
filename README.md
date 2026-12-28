@@ -17,6 +17,10 @@ Dosya cihazda işlenir, hiçbir sunucuya yüklenmez.
 - `dil.js`: bütün yazılar, Türkçe ve İngilizce (açılış ekranındaki ve Bilgi'deki TR | EN düğmesi)
 - `yon.js`: eğik modellenmiş parçanın kendi yönü ve gerçek dış ölçüsü
 - `liste.js`, `excel.js`: parça listesi, PDF ve formüllü Excel
+- `teklif.js`, `sure.js`: parça fiyatı, teklif çıktıları ve işleme süresi tahmini (kesme değerlerinin kaynakları `sure.js` içinde)
+- `ayar.js`: Ayarlar ekranı (genel, birim fiyatlar, firma bilgisi ve logo), yalnız cihazda saklanır
+- `kaydet.js`: malzeme, renk ve teklif bilgisini STEP dosyasının sonuna yorum olarak yazar, geometriye dokunmaz
+- `son.js`: son açılan 3 dosya, yalnız cihazda saklanır
 - `cizim.js`, `resim.js`: teknik resim ve PDF
 - `tools/dil-denetim.mjs`: iki dilde eksik metin denetimi, her değişiklikten sonra çalıştırılır (`node tools/dil-denetim.mjs`)
 - `tasi.js`: bellek yetmeyip sayfa yeniden başlarsa yarım kalan büyük dosyayı bir kez daha açar

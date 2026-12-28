@@ -1,14 +1,18 @@
 import * as THREE from 'three';
 import { Section } from './kesit.js?v=2';
-import { openDrawing } from './cizim.js?v=11';
-import { Weight } from './agirlik.js?v=10';
-import { PartList } from './liste.js?v=10';
+import { openDrawing } from './cizim.js?v=12';
+import { Weight, MATERIALS } from './agirlik.js?v=11';
+import { PartList } from './liste.js?v=11';
 import { spread } from './ayir.js?v=1';
-import { Notes } from './notlar.js?v=9';
-import { share, safeName } from './paylas.js?v=4';
-import { native, weak, connect } from './uygulama.js?v=3';
+import { Notes } from './notlar.js?v=10';
+import { share, safeName } from './paylas.js?v=5';
+import { native, weak, connect } from './uygulama.js?v=4';
+import { Quote } from './teklif.js?v=1';
+import { Saver, open as openRecord } from './kaydet.js?v=1';
+import { recent, remember as keepRecent, take, clearRecent } from './son.js?v=1';
+import { settings, KINDS, kinds, addKind, prices, priced, setPrices, percent, openSettings, connectSettings, showSettings } from './ayar.js?v=1';
 import { remember, forget, unfinished } from './tasi.js?v=1';
-import { t, today, translatePage, setLanguage, language, LOCALE } from './dil.js?v=8';
+import { t, today, translatePage, setLanguage, language, LOCALE } from './dil.js?v=9';
 
 const $ = id => document.getElementById(id);
 const canvas = $('view');
@@ -542,8 +546,115 @@ function lone(mesh) {
   return loners.get(move);
 }
 let listing = 0;
-function listSoon() { listing ||= setTimeout(() => { listing = 0; partList.show(); }, 250); } // sonuçlar tek tek gelir, liste seyrek yenilenir
+function listSoon() { listing ||= setTimeout(() => { listing = 0; partList.show(); quote.show(); }, 250); } // sonuçlar tek tek gelir, liste seyrek yenilenir
 $('bomBtn').onclick = () => partList.open();
+
+/* ---------- teklif ve ayarlar ---------- */
+const quote = new Quote({
+  list: partList,
+  title: () => docs.map(d => d.name).join(', '),
+  features: (unit, ids) => { if (!worker) startWorker(); worker.postMessage({ faces: { unit, ids } }); },
+});
+$('quoteBtn').onclick = () => { const picked = tree.picked >= 0 ? new Set(under(tree.picked).map(m => m.userData.picks.id)) : null; setMode(''); quote.open(picked); };
+connectSettings({ changed() { partList.show(); quote.show(); showRecent(); }, forget: () => clearRecent().then(showRecent) });
+$('startSettings').onclick = $('infoSettings').onclick = () => openSettings();
+
+/* ---------- kaydetme ---------- */
+// Dosyaya yazılacak kayıt. Parçalar, okuyucunun verdiği sıradaki yerleriyle (at) anılır; o sıra her açılışta aynıdır.
+function recordOf(d, withPrices = true) {
+  const first = d.node + 1, groups = new Map(), units = new Map();
+  for (const m of under(d.node)) {
+    const { paint, alpha, material, node } = m.userData, look = { ...(paint && { c: hex(paint) }), ...(alpha < 1 && { a: alpha }), ...(material && { m: [material.density, material.name] }) };
+    const key = JSON.stringify(look);
+    if (key !== '{}') groups.set(key, [...(groups.get(key) || []), node - first]);
+    if (!drawable(m)) continue;
+    const unit = partList.app.group(m), own = partList.own.get(unit), pick = withPrices && quote.picks.get(unit);
+    if (units.has(unit) || !own && !pick) continue;
+    units.set(unit, { at: node - first, ...(own && { own: { type: own.type, block: own.block, round: own.round } }), ...(pick && { quote: { on: ['material', 'turn', 'mill', 'heat', 'coat'].map(k => pick.on[k] ?? null), qty: pick.qty, turn: pick.turn, mill: pick.mill, heat: pick.heat, coat: pick.coat, done: pick.done } }) });
+  }
+  const { block, round } = partList.raw, raw = { block, round };
+  return { v: 1, nodes: d.count, looks: [...groups].map(([k, at]) => ({ ...JSON.parse(k), at })), units: [...units.values()], ...(JSON.stringify(raw) !== JSON.stringify(settings.raw) && { raw }) };
+}
+const quoted = d => recordOf(d).units.some(u => u.quote);
+const dirty = d => JSON.stringify(recordOf(d)) !== d.kept;
+// Dosyadaki kaydı parçalara uygular. Dosya başka yerde yapılmış ya da bozulmuş olabilir: her değer denetlenir.
+function restore(d) {
+  const note = d.cut?.note, first = d.node + 1, num = (v, most = 1e6) => typeof v === 'number' && v >= 0 && v < most ? v : null, three = (a, n) => Array.isArray(a) && a.length === n && a.every(v => num(v, 1000) !== null) ? a.slice() : null;
+  d.count = tree.nodes.filter((n, i) => i >= first && within(i, d.node)).length;
+  if (note?.nodes === d.count) {
+    const at = new Map(under(d.node).map(m => [m.userData.node - first, m]));
+    for (const { c, a, m, at: list } of [note.looks].flat().filter(Boolean)) for (const i of [list].flat()) {
+      const mesh = at.get(i);
+      if (!mesh) continue;
+      if (/^#[0-9a-f]{6}$/.test(c)) mesh.userData.paint = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255);
+      if (num(a, 1)) mesh.userData.alpha = a;
+      if (Array.isArray(m) && num(m[0], 100)) mesh.userData.material = { density: m[0], name: typeof m[1] === 'string' && MATERIALS.some(([n]) => n === m[1]) ? m[1] : '' };
+      dress(mesh);
+    }
+    for (const u of [note.units].flat().filter(Boolean)) {
+      const mesh = at.get(u.at), key = mesh && partList.app.group(mesh);
+      if (!key) continue;
+      if (u.own) { const o = { type: ['block', 'round'].includes(u.own.type) ? u.own.type : undefined, block: three(u.own.block, 3), round: three(u.own.round, 2) }; for (const k in o) if (!o[k]) delete o[k]; partList.own.set(key, o); }
+      if (u.quote) quote.picks.set(key, { on: Object.fromEntries(['material', 'turn', 'mill', 'heat', 'coat'].flatMap((k, i) => typeof u.quote.on?.[i] === 'boolean' ? [[k, u.quote.on[i]]] : [])), qty: num(u.quote.qty) || null, turn: num(u.quote.turn), mill: num(u.quote.mill), ...Object.fromEntries(['heat', 'coat'].map(k => [k, typeof u.quote[k] === 'string' ? addKind(k, u.quote[k]) : null])), done: !!u.quote.done });
+    }
+    if (docs.length === 1 && note.raw) for (const [k, n] of [['block', 3], ['round', 2]]) partList.raw[k] = three(note.raw[k], n) || partList.raw[k];
+    offerPrices(note.prices);
+  }
+  d.kept = JSON.stringify(recordOf(d));
+}
+const within = (i, root) => { for (; i >= 0; i = tree.nodes[i].parent) if (i === root) return true; return false; };
+// Dosyayla birim fiyat geldiyse: cihazda fiyat yoksa onlar kullanılır, varsa cihazdakiler kalır.
+function offerPrices(p) {
+  if (!p || !['TRY', 'EUR', 'USD'].includes(p.currency) || Object.values(settings.prices).some(priced)) return;
+  const num = v => typeof v === 'number' && v >= 0 && v < 1e9 ? v : null, all = { material: {}, heat: {}, coat: {}, turn: num(p.turn), mill: num(p.mill) };
+  for (const k of ['material', 'heat', 'coat']) for (const [name, v] of Object.entries(p[k] || {}).slice(0, 60)) { const known = k === 'material' ? KINDS.material.includes(name) && name : addKind(k, name); if (known && num(v)) all[k][known] = v; }
+  if (Array.isArray(p.weighed)) settings.weighed = p.weighed.filter(n => kinds('coat').includes(n));
+  Object.assign(settings, { profit: num(p.profit) || 0, vat: num(p.vat) || 0 });
+  setPrices(p.currency, all);
+}
+const saver = new Saver({
+  docs: () => docs, priced: quoted,
+  note: (d, withPrices) => ({ ...recordOf(d, withPrices), ...(withPrices && { prices: { currency: settings.currency, profit: settings.profit, vat: settings.vat, weighed: settings.weighed, ...prices() } }) }),
+  async saved(d, file, handle) {
+    Object.assign(d, { name: file.name, bytes: file.size, handle, kept: JSON.stringify(recordOf(d)) });
+    tree.nodes[d.node].name = file.name;
+    d.cut = await openRecord(file);
+    if (settings.recent) keepRecent(file).then(showRecent);
+    describeDocs(); listParts();
+  },
+});
+// Kapanacak dosyalarda kaydedilmemiş bilgi varsa sırayla sorar. Vazgeçilirse false döner.
+async function mayClose(list) {
+  for (const d of list) if (dirty(d) && await saver.ask(d, { closing: true }) === 'cancel') return false;
+  return true;
+}
+$('keepBtn').onclick = () => { forgetArrived(); sheet(); saver.ask(docs.find(dirty) || docs[0]); };
+$('keepAsBtn').onclick = () => { forgetArrived(); sheet(); saver.ask(docs.find(dirty) || docs[0], { rename: true }); };
+$('closeAll').onclick = async () => { forgetArrived(); sheet(); if (!await mayClose(docs)) return; run++; docs.length = 0; clear(); worker?.terminate(); startWorker(); home(); };
+// Sekme kapatılırken de sorulur. iPhone bu soruyu göstermez.
+addEventListener('beforeunload', e => { if (!native && !job && docs.some(dirty)) e.preventDefault(); });
+
+/* ---------- son açılanlar ---------- */
+function showRecent() {
+  const list = settings.recent ? recent() : [];
+  $('recent').hidden = !list.length;
+  $('recentRows').replaceChildren(...list.map(e => {
+    const b = document.createElement('button'), name = document.createElement('b'), about = document.createElement('span');
+    b.type = 'button';
+    name.textContent = e.name;
+    about.textContent = `${bytesText(e.size)} · ${new Date(e.at).toLocaleDateString(LOCALE, { day: 'numeric', month: 'short' })}`;
+    b.append(name, about);
+    b.onclick = async () => {
+      const file = await take(e);
+      if (file) return openFiles([file]);
+      showRecent();
+      fail(t('Dosya açılamadı'), t('“{ad}” telefonda saklanan kopyalar arasında artık yok. Dosyayı yeniden seç.', { ad: e.name }));
+    };
+    return b;
+  }));
+}
+$('recentClear').onclick = () => clearRecent().then(showRecent);
+const bytesText = n => n < 1e6 ? `${fmt(n / 1e3, 0)} KB` : `${fmt(n / 1e6)} MB`;
 
 /* ---------- not ve işaretleme ---------- */
 const notes = new Notes({
@@ -756,7 +867,7 @@ function showApart() {
   $('apartNote').hidden = !on || mode === 'apart';
   $('apartAt').value = apart.at;
   $('apartAt').style.setProperty('--p', `${apart.at * 100}%`);
-  $('apartText').textContent = on ? `%${fmt(apart.at * 100, 0)}` : t('Birleşik');
+  $('apartText').textContent = on ? percent(Math.round(apart.at * 100)) : t('Birleşik');
   $('apartOff').disabled = !on;
   $('cutNote').classList.toggle('second', !$('apartNote').hidden);
 }
@@ -971,7 +1082,7 @@ let lastId = 0, run = 0, batchStart = 0, adding = false;
 function startWorker() {
   worker?.terminate();
   engineReady = false; engineRatio = 0; usedMB = 0; working = 0;
-  worker = new Worker(new URL('./worker.js?v=16', import.meta.url), { type: 'module', name: `${native ? 'uygulama' : ''} ${weak ? 'zayif' : ''}` });
+  worker = new Worker(new URL('./worker.js?v=17', import.meta.url), { type: 'module', name: `${native ? 'uygulama' : ''} ${weak ? 'zayif' : ''}` });
   worker.onmessage = ({ data }) => onWorker(data);
   worker.onerror = e => onWorker({ type: 'error', code: 'motor', detail: e.message || '' });
 }
@@ -991,6 +1102,7 @@ function onWorker(m) {
     return settle();
   }
   if (m.type === 'measured') return onMeasured(m);
+  if (m.type === 'faces') { quote.learn(m); return listSoon(); }
   if (m.type === 'oriented') { partList.learn(m); if (docs.length && allParts().length === 1) describeDocs(); return listSoon(); }
   if (m.type === 'size') return weight.measured(m);
   if (m.type === 'volume') { weight.receive(m, mode === 'weight'); return listSoon(); }
@@ -1043,6 +1155,7 @@ async function openFiles(files, add = false, again = false) {
   if (!good.length) return fail(t('Dosya açılamadı'), bad.join(' '));
   if (job && add) return; // okuma sürerken ekleme seçeneği zaten çıkmaz
   add = add && docs.length > 0;
+  if (!add && !job && !await mayClose(docs)) return;
   if (!add) {
     run++;
     if (!worker || working || usedMB > 25) startWorker();
@@ -1068,11 +1181,11 @@ async function next() {
   const mine = run, item = queue.shift();
   if (!item) return settle();
   const { file, nth, of } = item;
-  const me = job = { id: ++lastId, name: file.name, bytes: file.size, start: performance.now(), triangles: 0, nth, of, move: new THREE.Matrix4() };
+  const me = job = { id: ++lastId, source: file, name: file.name, bytes: file.size, start: performance.now(), triangles: 0, nth, of, move: new THREE.Matrix4() };
   if (engineReady) reading();
   else stage(t('Okuyucu hazırlanıyor'), t('İlk açılışta indirilir: %{n}', { n: Math.round(engineRatio * 100) }), engineRatio * 0.4);
   let buffer;
-  try { buffer = await file.arrayBuffer(); } catch {}
+  try { me.cut = await openRecord(file); buffer = await file.arrayBuffer(); } catch {}
   if (mine !== run || job !== me) return;
   if (!buffer) { problems.push(t('“{ad}” okunamadı.', { ad: file.name })); job = null; return next(); }
   if (!worker) startWorker();
@@ -1083,7 +1196,12 @@ async function next() {
 function finish(m) {
   const j = job;
   job = null;
-  if (under(j.node).length) docs.push(Object.assign(j, m));
+  if (under(j.node).length) {
+    docs.push(Object.assign(j, m));
+    try { restore(j); } catch (e) { console.warn('kayıt uygulanamadı', e); j.kept = JSON.stringify(recordOf(j)); }
+    if (settings.recent) keepRecent(j.source).then(showRecent);
+    delete j.source;
+  }
   else problems.push(t('“{ad}” içinde gösterilecek parça yok.', { ad: j.name }));
   if (m.failed) problems.push(t('“{ad}” içindeki {n} parça çizilemedi, diğerleri açık.', { ad: j.name, n: m.failed }));
   next();
@@ -1101,7 +1219,8 @@ function dropJob() { // yarım kalan dosyayı temizler
   if (job?.node >= 0) dropMeshes(job.node);
   job = null;
 }
-function closeDoc(d) {
+async function closeDoc(d) {
+  if (!await mayClose([d]) || !docs.includes(d)) return;
   clearPicks();
   tree.tapped = -1;
   pickPart(-1);
@@ -1147,7 +1266,7 @@ function describeDocs(ms) {
     ...(docs.length > 1 ? [[t('Dosya#adet'), fmt(docs.length)]] : []),
     [t('Dış ölçü (yaklaşık)'), size],
     [t('Parça'), counted(allParts())],
-    [t('Dosya boyutu'), bytes < 1e6 ? `${fmt(bytes / 1e3, 0)} KB` : `${fmt(bytes / 1e6)} MB`],
+    [t('Dosya boyutu'), bytesText(bytes)],
     [adding ? t('Son açılış süresi') : t('Açılış süresi'), sec(took)],
     [t('Okuma / çizim'), `${sec(sum('readMs'))} / ${sec(sum('meshMs'))}`],
     [t('Üçgen'), fmt(sum('triangles'), 0)],
@@ -1163,6 +1282,8 @@ function clear() {
   notes.clear();
   weight.clear();
   partList.clear();
+  quote.clear();
+  saver.end('cancel');
   layout = 'home';
   Object.assign(apart, { at: 0, way: new Map() });
   setMode('');
@@ -1261,7 +1382,7 @@ function setMode(next) {
   draw();
 }
 function ready(on) { for (const id of ['partsBtn', 'measureBtn', 'fit', 'viewBtn', 'infoBtn']) $(id).disabled = !on; }
-function home() { $('start').hidden = false; $('tools').hidden = $('name').hidden = true; }
+function home() { showRecent(); $('start').hidden = false; $('tools').hidden = $('name').hidden = true; }
 function fail(title, text) { $('failTitle').textContent = title; $('failText').textContent = text; $('fail').hidden = false; }
 $('failClose').onclick = () => { $('fail').hidden = true; };
 // Açık dosya varsa önce sorulur; okuma sürerken ekleme yapılamadığı için doğrudan dosya seçilir.
@@ -1271,12 +1392,13 @@ $('openNew').onclick = () => { sheet(); const files = forgetArrived(); files ? o
 $('openAdd').onclick = () => { sheet(); const files = forgetArrived(); files ? openFiles(files, true) : $('fileAdd').click(); };
 // Android'de başka uygulamadan gelen dosya: model açıksa aynı soru sorulur, okuma sürüyorsa bitmesi beklenir.
 let arrived = null;
-function forgetArrived() { const files = arrived; arrived = null; $('openerName').hidden = true; return files; }
+function forgetArrived() { const files = arrived; arrived = null; $('openerName').hidden = true; $('keepers').hidden = $('closeAll').hidden = false; return files; }
 function offerArrived() {
   if (job || queue.length) return;
   if (!docs.length) return openFiles(forgetArrived());
   $('openerName').textContent = arrived.map(f => f.name).join(', ');
   $('openerName').hidden = false;
+  $('keepers').hidden = $('closeAll').hidden = true;
   if ($('opener').hidden) sheet('opener');
 }
 $('file').onchange = e => { openFiles(e.target.files); e.target.value = ''; };
@@ -1290,7 +1412,7 @@ function relabel() {
   if (docs.length) describeDocs();
   align.note = '';
   $('fail').hidden = true; // eski dilde kalmasın
-  showAlign(); showDraft(); showMeasure(); showEdges(); showCut(); showApart(); notes.show(); listParts(); partList.show();
+  showAlign(); showDraft(); showMeasure(); showEdges(); showCut(); showApart(); notes.show(); listParts(); partList.show(); showSettings(); quote.show(); showRecent();
   if (mode === 'weight') weight.show();
 }
 for (const b of document.querySelectorAll('.lang button')) b.onclick = () => { setLanguage(b.dataset.lang); relabel(); };

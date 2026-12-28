@@ -3,7 +3,7 @@
 import base64, io, json, sys
 from fontTools import subset
 from fontTools.ttLib import TTFont
-chars = ''.join(map(chr, range(32, 127))) + 'çğıöşüÇĞİÖŞÜâîûÂÎÛäÄßéèêáàóòúùñÉ°×Ø±·–—’“”²³µ…≤≥'
+chars = ''.join(map(chr, [*range(32, 127), *range(160, 384)])) + 'ȘșȚț–—‘’‚“”„•…≤≥€'  # firma adı ve adresi için bütün Latin alfabeleri
 o = subset.Options(); o.hinting = False; o.layout_features = []; o.name_IDs = []; o.notdef_outline = True; o.drop_tables += ['GSUB', 'GPOS', 'GDEF', 'kern']
 f = TTFont(sys.argv[1]); s = subset.Subsetter(o); s.populate(text=chars); s.subset(f)
 for n in (1, 4, 6): f['name'].setName('StepResim', n, 3, 1, 0x409)

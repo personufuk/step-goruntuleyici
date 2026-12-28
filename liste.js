@@ -1,9 +1,10 @@
 // Parça listesi: aynı parçaları toplar, hammadde ölçüsünü hesaplar, PDF ve Excel tablosu yazar.
-import { share, safeName } from './paylas.js?v=4';
-import { materialButtons } from './agirlik.js?v=10';
-import { pdf, width, clip } from './resim.js?v=10';
-import { t, today, LOCALE } from './dil.js?v=8';
-import { xlsx, STYLE, column } from './excel.js?v=1';
+import { share, safeName } from './paylas.js?v=5';
+import { materialButtons } from './agirlik.js?v=11';
+import { pdf, width, clip, heading } from './resim.js?v=11';
+import { t, today, LOCALE } from './dil.js?v=9';
+import { xlsx, STYLE, column, firmRows } from './excel.js?v=2';
+import { settings, firm, openSettings } from './ayar.js?v=1';
 
 const $ = id => document.getElementById(id);
 const fmt = (n, d = 2) => n.toLocaleString(LOCALE, { maximumFractionDigits: d });
@@ -54,7 +55,7 @@ export class PartList {
   constructor(app) {
     this.app = app;
     this.only = false;
-    this.raw = { on: false, block: [5, 5, 5], round: [5, 10] }; // toplam paylar, mm
+    this.raw = { on: false, ...structuredClone(settings.raw) }; // toplam paylar, mm; başlangıç değerleri ayarlardan
     this.own = new Map(); // parça -> { type, block, round }
     this.sizes = new Map();
     this.turns = new Map(); // parça -> kendi yönü
@@ -72,18 +73,19 @@ export class PartList {
     $('bomType').onclick = e => { const { type } = e.target.dataset; if (type) { this.adjust(o => { o.type = type; }); } };
     $('bomOwn').onchange = e => { const { kind, at } = e.target.dataset, v = number(e.target.value); if (v === null) return this.show(); this.adjust(o => { o[kind] = [...(o[kind] || this.raw[kind])]; o[kind][at] = v; }); };
     $('bomReset').onclick = () => this.adjust(o => { delete o.block; delete o.round; });
+    $('bomFirm').onclick = () => openSettings('setFirm');
     $('bomShare').onclick = () => { if (this.file) share(this.file); };
     $('bomExcel').onclick = () => { if (this.excel) share(this.excel); };
   }
-  clear() { this.own.clear(); this.sizes.clear(); this.turns.clear(); this.asked.clear(); this.close(); }
+  clear() { Object.assign(this.raw, structuredClone(settings.raw)); this.own.clear(); this.sizes.clear(); this.turns.clear(); this.asked.clear(); this.close(); }
   open() { $('bom').hidden = false; this.editing = null; this.show(); $('bomRows').scrollTop = 0; }
   close() { $('bom').hidden = true; this.editing = this.file = this.excel = null; this.turn++; }
-  material(material) {
-    const ids = new Set(this.editing.flatMap(u => u.ids));
+  material(material, units = this.editing) {
+    const ids = new Set(units.flatMap(u => u.ids));
     for (const m of this.app.parts()) if (ids.has(m.userData.picks.id)) m.userData.material = material;
     this.show();
   }
-  adjust(change) { for (const u of this.editing) { const o = this.own.get(u.key) || {}; change(o); this.own.set(u.key, o); } this.show(); }
+  adjust(change, units = this.editing) { for (const u of units) { const o = this.own.get(u.key) || {}; change(o); this.own.set(u.key, o); } this.show(); }
 
   // Bir parçanın gövdeleri; yönü bilinmiyorsa okuyucudan ister.
   turnOf(meshes) {
@@ -200,7 +202,7 @@ export class PartList {
     this.file = this.excel = null;
     $('bomShare').disabled = $('bomExcel').disabled = true;
     if (!title) return;
-    const about = { title, date: today(), raw: this.raw.on, only: this.only }, name = `${safeName(title.split(', ')[0].replace(/\.(stp|step)$/i, ''))}-${t('parca-listesi#dosya')}`;
+    const about = { title, date: today(), raw: this.raw.on, only: this.only, firm: firm() }, name = `${safeName(title.split(', ')[0].replace(/\.(stp|step)$/i, ''))}-${t('parca-listesi#dosya')}`;
     const table = book(this.rows, this.total, about), blob = await pdf(pages(this.rows, this.total, about));
     if (mine !== this.turn) return;
     this.file = new File([blob], `${name}.pdf`, { type: 'application/pdf' });
@@ -208,12 +210,12 @@ export class PartList {
     $('bomShare').disabled = $('bomExcel').disabled = false;
   }
 }
-const dims = r => r.type === 'round' ? `Ø${fmt(r.bar[0])} × ${fmt(r.bar[1])}` : r.size.map(v => fmt(v)).join(' × ');
-const stock = r => r.type === 'round' ? `Ø${fmt(r.stock[0])} × ${fmt(r.stock[1])}` : r.stock.map(v => fmt(v)).join(' × ');
-const materialName = m => !m ? '' : m.name ? t(m.name) : `${fmt(m.density, 3)} g/cm³`;
+export const dims = r => r.type === 'round' ? `Ø${fmt(r.bar[0])} × ${fmt(r.bar[1])}` : r.size.map(v => fmt(v)).join(' × ');
+export const stock = r => r.type === 'round' ? `Ø${fmt(r.stock[0])} × ${fmt(r.stock[1])}` : r.stock.map(v => fmt(v)).join(' × ');
+export const materialName = m => !m ? '' : m.name ? t(m.name) : `${fmt(m.density, 3)} g/cm³`;
 
 /* ---------- PDF ---------- */
-function wrap(text, size, room) { // en çok iki satır
+export function wrap(text, size, room) { // en çok iki satır
   if (width(text, size) <= room) return [text];
   let cut = text.length;
   while (cut > 1 && width(text.slice(0, cut), size) > room) cut--;
@@ -244,7 +246,7 @@ function remarks(rows, total, raw) {
 }
 
 // Notu satırlara böler; fits: yazı bir satıra sığıyor mu.
-function fold(text, fits) {
+export function fold(text, fits) {
   const lines = [''];
   for (const word of text.split(' ')) {
     const next = lines.at(-1) ? `${lines.at(-1)} ${word}` : word;
@@ -255,8 +257,8 @@ function fold(text, fits) {
 
 /* ---------- Excel ---------- */
 // Ölçüler ayrı hücrelerde, ağırlıklar ve hammadde formüldür: bir ölçü ya da yoğunluk değişince gerisi kendiliğinden değişir.
-export function book(rows, total, { title, date, raw, only }) {
-  const HEAD = 5, last = HEAD + rows.length, S = STYLE, r3 = v => +v.toFixed(3), round = v => typeof v === 'number' ? +v.toFixed(6) : v;
+export function book(rows, total, { title, date, raw, only, firm }) {
+  const top = firmRows(firm), HEAD = top.length + 5, last = HEAD + rows.length, S = STYLE, r3 = v => +v.toFixed(3), round = v => typeof v === 'number' ? +v.toFixed(6) : v;
   const cols = [], at = {}; // cols: { head, width, cell(satır, sıra, Excel satır no) }; at: ad -> sütun harfi
   const add = (key, head, width, cell) => { at[key] = column(cols.length); cols.push({ head, width, cell }); };
   // Formülün sonucu da dosyaya yazılır: hesap yapmayan önizleyiciler boş göstermesin.
@@ -292,13 +294,13 @@ export function book(rows, total, { title, date, raw, only }) {
   const how = [t('Mavi değerleri değiştirebilirsin, ağırlıklar ve toplamlar kendiliğinden yeniden hesaplanır.'), ...(raw ? [t('Hammadde ölçüsü, dış ölçü ile payın toplamıdır. Üstüne doğrudan başka bir ölçü de yazabilirsin.')] : []), t('Parçanın hacmi ve yüzey alanı modelden alınır, dış ölçü değişince yeniden hesaplanmaz.')];
   const plain = v => [{ v, s: S.plain }], room = 130;
   return xlsx({
-    name: t('Parça listesi'), widths: cols.map(c => c.width), head: HEAD, last,
-    rows: [[{ v: t('Parça listesi'), s: S.title }], plain(title + (only ? ` · ${t('yalnızca malzemesi girilen parçalar')}` : '')), plain(date), [], cols.map(c => ({ v: t(c.head), s: S.head })), ...body, line, [], ...[...how, ...remarks(rows, total, raw)].flatMap(s => fold(s, x => x.length < room)).map(plain)],
+    name: t('Parça listesi'), widths: cols.map(c => c.width), head: HEAD, last, logo: firm?.logo,
+    rows: [...top, [{ v: t('Parça listesi'), s: S.title }], plain(title + (only ? ` · ${t('yalnızca malzemesi girilen parçalar')}` : '')), plain(date), [], cols.map(c => ({ v: t(c.head), s: S.head })), ...body, line, [], ...[...how, ...remarks(rows, total, raw)].flatMap(s => fold(s, x => x.length < room)).map(plain)],
   });
 }
 
 /* ---------- PDF sayfaları ---------- */
-export function pages(rows, total, { title, date, raw, only }) {
+export function pages(rows, total, { title, date, raw, only, firm }) {
   const W = 297, H = 210, x0 = 10, x1 = W - 10, ts = 2.7, hs = 2.4, pad = 1.4;
   const cols = columns(raw), notes = remarks(rows, total, raw).flatMap(s => fold(s, x => width(x, 2.6) <= x1 - x0));
   cols[1][1] = x1 - x0 - cols.reduce((n, c) => n + c[1], 0);
@@ -310,11 +312,13 @@ export function pages(rows, total, { title, date, raw, only }) {
   const rule = (top, bottom) => { let x = x0; for (const c of cols) { line([[x, top], [x, bottom]]); x += c[1]; } line([[x1, top], [x1, bottom]]); };
   const start = (table = true) => {
     items = [];
+    let top = H - 10;
+    if (!out.length && firm) { const h = heading(firm, x0, x1, top); items.push(...h.items); top -= h.height + 3; } // yalnız ilk sayfada
     out.push({ width: W, height: H, items, title: `${t('Parça listesi')}, ${title}` });
-    text(t('Parça listesi'), x0, H - 15, 5.5);
-    text(clip(title + (only ? ` · ${t('yalnızca malzemesi girilen parçalar')}` : ''), 3, 200), x0, H - 20.5, 3);
-    text(date, x1 - width(date, 3), H - 20.5, 3);
-    y = H - 24;
+    text(t('Parça listesi'), x0, top - 5, 5.5);
+    text(clip(title + (only ? ` · ${t('yalnızca malzemesi girilen parçalar')}` : ''), 3, 200), x0, top - 10.5, 3);
+    text(date, x1 - width(date, 3), top - 10.5, 3);
+    y = top - 14;
     if (!table) { y -= 4; return; }
     line([[x0, y], [x1, y]], 0.35);
     let x = x0;

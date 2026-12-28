@@ -41,7 +41,7 @@ const EN = {
   'Okuyucu başlatılamadı. Uygulamayı kapatıp yeniden aç. Düzelmezse Play Store’dan “Android System WebView”i güncelle.': 'The reader could not start. Close and reopen the app. If that does not help, update “Android System WebView” in the Play Store.',
 
   // bilgi
-  'Model bilgisi': 'Model info', 'Dosya#adet': 'Files', 'Dış ölçü': 'Overall size', 'Dosya türü': 'File type', 'Dış ölçü (yaklaşık)': 'Overall size (approx.)', 'Parça': 'Parts',
+  'Model bilgisi': 'Model info', 'Dosya#adet': 'Files', 'Dış ölçü': 'Overall size', 'Dış ölçü (yaklaşık)': 'Overall size (approx.)', 'Parça': 'Parts',
   'Dosya boyutu': 'File size', 'Açılış süresi': 'Open time', 'Son açılış süresi': 'Last open time', 'Okuma / çizim': 'Read / draw', 'Üçgen': 'Triangles', '{n} sn': '{n} s', 'Ağırlık hesapla': 'Calculate weight',
 
   // görünüşler ve kesit
@@ -132,6 +132,47 @@ const EN = {
   '{ad} (No {no})': '{ad} (No. {no})', 'Kapalı gövde olmayan parçalar, hacim ve ağırlıkları hesaplanamaz: {adlar}.': 'Parts that are not closed solids, volume and weight cannot be calculated: {adlar}.',
   '* Yönü kesin bulunamayan parçalar, dış ölçü parçayı saran en küçük kutudur: {adlar}.': '* Parts with unclear orientation, overall size is the smallest box around the part: {adlar}.',
   'Toplam': 'Total', 'Toplam hammadde {kg} kg': 'Total stock {kg} kg', 'Sayfa {i} / {n}': 'Page {i} / {n}', 'parca-listesi#dosya': 'parts-list',
+  // kaydetme, son açılanlar
+  'Kaydet': 'Save', 'Farklı kaydet': 'Save as', 'Dosyayı kapat': 'Close file', 'Başlangıç ekranına ve son açılanlara döner': 'Returns to the start screen and recent files', 'Son açılanlar': 'Recent files',
+  'Kaydedilmemiş bilgi var': 'Unsaved changes', '“{ad}” için girdiğin bilgiler kaydedilmedi. Kapatmadan önce kaydedilsin mi?': 'The data you entered for “{ad}” is not saved. Save it before closing?',
+  'Malzeme, renk ve teklif bilgileri STEP dosyasının içine yazılır. Geometri değişmez.': 'Material, color and quote data are written into the STEP file. The geometry does not change.',
+  'Hangi dosya': 'Which file', 'Dosya adı': 'File name', 'Fiyatları da yaz': 'Include prices', 'Dosyayı alan herkes birim fiyatlarını ve kârını görebilir': 'Anyone who gets the file can see your unit prices and profit',
+  'Kaydetmeden kapat': 'Close without saving', 'Klasörü bir sonraki ekranda seçersin.': 'You choose the folder on the next screen.', 'Açılan ekranda “Dosyalar’a Kaydet”e dokun.': 'Tap “Save to Files” on the next screen.',
+  'Açılan ekranda “Dosyalar’a Kaydet”e dokun. Aynı klasörü seçersen eskisinin yerine geçer.': 'Tap “Save to Files” on the next screen. Choose the same folder to replace the old file.',
+  'Dosya, İndirilenler klasörüne kaydedilir.': 'The file is saved to the Downloads folder.', 'Dosya kaydedilemedi. Başka bir ad ya da klasörle yeniden dene.': 'Could not save the file. Try another name or folder.',
+  '“{ad}” telefonda saklanan kopyalar arasında artık yok. Dosyayı yeniden seç.': 'The stored copy of “{ad}” is no longer on the phone. Select the file again.',
+
+  // ayarlar
+  'Ayarlar': 'Settings', 'Bölümler': 'Sections', 'Genel': 'General', 'Firma': 'Company', 'Genel ayarlar': 'General settings', 'Görünüm': 'Appearance', 'Telefona göre': 'Match phone', 'Açık renk': 'Light', 'Koyu renk': 'Dark',
+  'Son açılan 3 dosyayı telefonda sakla': 'Keep the last 3 files on the phone', 'Hammadde payı, mm (parça listesi ve teklifte başlangıç değeri)': 'Stock allowance, mm (default for parts list and quotes)',
+  'Teklif ayarları': 'Quote settings', 'Para birimi': 'Currency', 'Para birimi. Her birimin fiyatları ayrı tutulur, kurla çevrilmez.': 'Currency. Each currency keeps its own prices, nothing is converted.', '₺ TL': '₺ TRY', '€ Euro': '€ Euro', '$ Dolar': '$ Dollar',
+  'Tezgâh saat ücreti (hazırlık, CAM ve ölçme süreleri dahil),': 'Machine hourly rate (including setup, CAM and inspection),', '/saat': '/hour', 'saat': 'h', 'Torna': 'Turning', 'Freze': 'Milling', 'Malzeme,': 'Material,', '/kg': '/kg', 'Diğer': 'Other',
+  'Isıl işlem,': 'Heat treatment,', 'Kaplama,': 'Coating,', 'Fiyatı kilogramla alıyorsan satırın sonundaki birime dokun.': 'If you pay by the kilogram, tap the unit at the end of the row.', '{ad}: birimi değiştir': '{ad}: change unit',
+  'Eklenecek ısıl işlem': 'Heat treatment to add', 'Başka bir ısıl işlem': 'Another heat treatment', 'Eklenecek kaplama': 'Coating to add', 'Başka bir kaplama': 'Another coating',
+  'Islah': 'Quench and temper', 'Vakumda sertleştirme': 'Vacuum hardening', 'Sementasyon': 'Case hardening', 'İndüksiyon': 'Induction hardening', 'Nitrasyon': 'Nitriding', 'Gerilim giderme': 'Stress relief', 'Normalizasyon': 'Normalizing',
+  'Çinko (galvaniz)': 'Zinc (galvanized)', 'Kimyasal nikel': 'Electroless nickel', 'Sert krom': 'Hard chrome', 'Siyah oksit': 'Black oxide', 'Fosfat': 'Phosphate', 'Eloksal': 'Anodizing', 'Sert eloksal': 'Hard anodizing', 'Toz boya': 'Powder coating', 'PVD (TiN)': 'PVD (TiN)',
+  'Kâr ve vergi, %': 'Profit and tax, %', 'Kâr (maliyetin üstüne)': 'Profit (added to cost)', 'KDV (boşsa eklenmez)': 'VAT (not added if empty)',
+  'Firma bilgisi': 'Company details', 'Girdiklerin PDF ve Excel çıktılarının başına yazılır. Boş bıraktıkların yazılmaz.': 'What you enter appears at the top of PDF and Excel files. Empty fields are left out.',
+  'Logo seç': 'Select logo', 'Logoyu değiştir': 'Change logo', 'Logoyu kaldır': 'Remove logo', 'Bu resim açılamadı. PNG ya da JPEG bir resim seç.': 'Could not open this image. Select a PNG or JPEG image.',
+  'Firma adı': 'Company name', 'Adres': 'Address', 'Telefon': 'Phone', 'E-posta': 'Email', 'Vergi no': 'Tax ID', 'Vergi no: {no}': 'Tax ID: {no}',
+  'Ayarlar yalnız bu cihazda saklanır, hiçbir yere gönderilmez.': 'Settings are kept only on this device and are never sent anywhere.', 'Telefonda yer kalmadığı için ayarlar saklanamadı.': 'Settings could not be kept because the phone is out of space.',
+
+  // teklif
+  'Teklif': 'Quote', 'Teklif hesapla': 'Calculate quote', 'teklif#dosya': 'quote', 'Parça fiyatı': 'Part price', 'Logo ve firma bilgisi': 'Logo and company details', 'Tümünü seç': 'Select all', 'Birden çok seç': 'Select several',
+  'Fiyatını istediğin parçaya dokun.': 'Tap a part to price it.', 'Aynı işlemi göreceklere dokun.': 'Tap the parts that get the same work.', '{n} çeşit parça için işlem seç': ['Choose work for {n} part type', 'Choose work for {n} part types'], '{n} çeşit parça': ['{n} part type', '{n} part types'],
+  'Tornalama': 'Turning', 'Frezeleme': 'Milling', 'Isıl işlem': 'Heat treatment', 'Kaplama': 'Coating', 'Tornalama süresi, dakika': 'Turning time, minutes', 'Frezeleme süresi, dakika': 'Milling time, minutes', 'dk': 'min', 'Hesaplanana dön': 'Use estimate',
+  'Isıl işlem türü': 'Heat treatment type', 'Kaplama türü': 'Coating type', 'Türünü seç': 'Select type', 'fiyat girilmemiş': 'no price', 'Hesapla': 'Calculate', 'Hepsini hesapla': 'Calculate all', 'Hesaplanıyor': 'Calculating',
+  'Parça {parca} mm, hammadde {ham} mm': 'Part {parca} mm, stock {ham} mm', '{is}: kaba {kaba}, ince {ince}, delik {delik}, bağlama ve takım {bos} dk': '{is}: roughing {kaba}, finishing {ince}, holes {delik}, loading and tools {bos} min',
+  'Süre kesme değerlerinden tahmin edilir, kendi süreni yazabilirsin.': 'Time is estimated from cutting data. You can type your own.', 'Malzeme seçilmediği için çelik sayıldı.': 'Steel is assumed because no material is selected.',
+  'Bu parça kapalı bir gövde değil, süresi hesaplanamaz. Süreyi elle gir.': 'This part is not a closed solid, so time cannot be estimated. Type it in.',
+  'Bu parçanın ağırlığı hesaplanamıyor.': 'The weight of this part cannot be calculated.', 'Önce malzemesini seç.': 'Select its material first.', 'Bu parçanın gövdeleri ayrı malzemeden. Tek malzeme seç.': 'The bodies of this part have different materials. Select one material.',
+  '{is} için süre gir.': 'Enter a time for {is}.', 'Isıl işlem türünü seç.': 'Select the heat treatment type.', 'Kaplama türünü seç.': 'Select the coating type.', 'Birim fiyatı girilmemiş: {adlar}.': 'No unit price entered: {adlar}.', 'En az bir iş seç.': 'Select at least one process.',
+  'Torna ve freze her parçanın şekline göre seçilir. Listede parçaya dokunup değiştirebilirsin.': 'Turning and milling are chosen from the shape of each part. Tap a part in the list to change them.',
+  'Teklif ayarlarına git': 'Go to quote settings', 'Fiyat hesaplanamadı': 'No price yet', 'Eksik bilgi var': 'Information missing', 'Fiyat hesapla': 'Calculate price', 'Henüz fiyat hesaplanmadı.': 'No prices calculated yet.',
+  'Birim {birim}, toplam {toplam}': 'Unit {birim}, total {toplam}', '{n} çeşit parçanın toplamı': ['Total for {n} part type', 'Total for {n} part types'], 'listede {n} çeşit var': 'of {n} listed', 'KDV dahil': 'incl. VAT', 'KDV': 'VAT', 'KDV %': 'VAT %',
+  'Tahmini toplam': 'Estimated total', 'Tahmini toplam, KDV hariç': 'Estimated total, excl. VAT', 'Kâr': 'Profit', 'Birim fiyat': 'Unit price', 'Genel toplam': 'Grand total', 'İşlemler': 'Processes', 'Dış ölçü (mm)': 'Overall size (mm)',
+  'Mavi değerleri değiştirebilirsin, toplamlar kendiliğinden yeniden hesaplanır.': 'You can change the values in blue. Totals recalculate automatically.',
+  'Fiyatlar modelden otomatik hesaplanan tahmindir, yazılı onaydan sonra kesinleşir.': 'Prices are automatic estimates from the model and become final after written confirmation.',
 };
 
 function first() {

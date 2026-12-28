@@ -1,7 +1,7 @@
 // Teknik resim: görünüşleri çıkarır, sayfaya yerleştirir, PDF yazar.
 // Görünüş düzeni ISO birinci açı (E): üst görünüş önün altında, soldan görünüş önün sağında.
-import FONT from './resim-yazi.js?v=1';
-import { t, LOCALE } from './dil.js?v=8';
+import FONT from './resim-yazi.js?v=2';
+import { t, LOCALE } from './dil.js?v=9';
 
 const R2 = Math.SQRT1_2, R3 = 1 / Math.sqrt(3);
 // to: parçadan bakana doğru yön, right: ekranda sağ
@@ -283,10 +283,19 @@ export function layout(views, info, { paper = 'A4', scale = null, show = ALL, di
     text(t(title), bx + x + 1.5, by + y + h - 3.2, 2.1);
     text(clip(value, size, w - 3), bx + x + 1.5, by + y + 2, size);
   };
-  cell(0, 19, 110, 12, 'Parça adı', info.name, 5);
+  // Firma bilgisi varsa parça adının sağında kendi hücresini alır; antet büyümez, resme kalan yer değişmez.
+  const { firm } = info, side = firm ? 46 : 0;
+  if (firm) {
+    const fx = bx + 110 - side, lines = [firm.name && [firm.name, 3], ...firm.lines.slice(-2).map(s => [s, 2])].filter(Boolean).slice(0, firm.logo ? 2 : 3), high = lines.reduce((h, l) => h + l[1] * 1.35, 0);
+    rect(fx, by + 10, fx + side, by + 31, 0.25);
+    if (firm.logo) { const [w, h] = fitted(firm.logo, side - 4, 18 - high); items.push({ image: firm.logo, x: fx + (side - w) / 2, y: by + 11.5 + high + (18 - high - h) / 2, w, h }); }
+    let y = by + (firm.logo ? 11 + high : 20.5 + high / 2);
+    for (const [s, size] of lines) { y -= size * 1.35; const short = clip(s, size, side - 3); text(short, fx + side / 2, y + size * 0.35, size, 0.5); }
+  }
+  cell(0, 19, 110 - side, 12, 'Parça adı', info.name, 5);
   cell(110, 19, 30, 12, 'Ölçek', plan.scale, 5);
   cell(140, 19, 30, 12, 'Kâğıt', paper, 5);
-  cell(0, 10, 110, 9, 'Dosya', info.file);
+  cell(0, 10, 110 - side, 9, 'Dosya', info.file);
   cell(110, 10, 30, 9, 'Tarih', info.date);
   cell(140, 10, 30, 9, 'Birim', 'mm');
   cell(0, 0, 60, 10, 'Dış ölçü (X × Y × Z)', info.size.map(num).join(' × '));
@@ -300,6 +309,30 @@ export function layout(views, info, { paper = 'A4', scale = null, show = ALL, di
   return { width: W, height: H, items, scale: plan.scale, isoScale: iso ? plan.isoScale.join(':') : '', title: info.name };
 }
 
+/* ---------- firma ---------- */
+// Logoyu verilen kutuya oranını bozmadan sığdırır.
+const fitted = (logo, w, h) => { const k = Math.min(w / logo.w, h / logo.h); return [logo.w * k, logo.h * k]; };
+// Sayfa başına firma bilgisi: solda logo, yanında ad ve satırlar, altında çizgi. top: üst kenar.
+export function heading({ name, lines, logo }, x0, x1, top) {
+  const items = [], [lw, lh] = logo ? fitted(logo, 52, 18) : [0, 0], x = x0 + (logo ? lw + 5 : 0), room = x1 - x;
+  let y = top;
+  if (name) { items.push({ text: clip(name, 4.6, room), x, y: y - 4.2, size: 4.6 }); y -= 6.4; }
+  for (const s of lines) {
+    let left = s;
+    for (let row = 0; left && row < 2; row++) { // uzun adres en çok iki satır
+      let cut = left.length;
+      while (cut > 1 && width(left.slice(0, cut), 2.8) > room) cut--;
+      if (cut < left.length && !row) cut = left.lastIndexOf(' ', cut) > 0 ? left.lastIndexOf(' ', cut) : cut;
+      items.push({ text: row ? clip(left, 2.8, room) : left.slice(0, cut).trim(), x, y: y - 2.8, size: 2.8 });
+      y -= 3.9; left = left.slice(cut).trim();
+    }
+  }
+  const height = Math.max(top - y, lh) + 2.5;
+  if (logo) items.push({ image: logo, x: x0, y: top - lh, w: lw, h: lh });
+  items.push({ pts: [[x0, top - height], [x1, top - height]], w: 0.35 });
+  return { items, height };
+}
+
 /* ---------- önizleme ---------- */
 export const fontFace = () => new FontFace('StepResim', Uint8Array.from(atob(FONT.data), c => c.charCodeAt(0)));
 export function svg({ width: W, height: H, items }) {
@@ -308,6 +341,7 @@ export function svg({ width: W, height: H, items }) {
   const flush = () => { for (const [k, d] of strokes) out.push(`<path d="${d.join('')}" ${k}/>`); strokes.clear(); };
   for (const i of items) {
     if (i.pts) { const k = `stroke-width="${i.w}"${i.dash ? ` stroke-dasharray="${i.dash.join(' ')}"` : ''}`; strokes.set(k, [...(strokes.get(k) || []), path(i.pts)]); continue; }
+    if (i.image) { flush(); out.push(`<image x="${f(i.x)}" y="${f(H - i.y - i.h)}" width="${f(i.w)}" height="${f(i.h)}" href="data:image/jpeg;base64,${i.image.data}"/>`); continue; }
     if (i.clear) { flush(); const [x, y, w, h] = i.clear; out.push(`<rect x="${x}" y="${H - y - h}" width="${w}" height="${h}" fill="#fff" stroke="none"/>`); }
     if (i.fill) out.push(`<path d="${path(i.fill)}Z" fill="#000" stroke="none"/>`);
     if (i.text !== undefined) out.push(`<text ${i.turn ? `transform="translate(${f(i.x)} ${f(H - i.y)}) rotate(-90)"` : `x="${f(i.x)}" y="${f(H - i.y)}"`} font-size="${i.size}">${safe(i.text)}</text>`);
@@ -323,11 +357,17 @@ async function deflate(bytes) {
 // page: tek sayfa ya da sayfa listesi
 export async function pdf(page) {
   const MM = 72 / 25.4, f = v => (Math.round(v * 1000) / 1000).toString(), latin = s => Uint8Array.from(s, c => c.charCodeAt(0));
-  const pages = [page].flat(), used = new Map();
+  const pages = [page].flat(), used = new Map(), images = []; // images: sayfalardaki resimler, aynısı bir kez yazılır
   const drawn = pages.map(page => {
     const ops = [`${f(MM)} 0 0 ${f(MM)} 0 0 cm 1 J 1 j`];
     let state = '';
     for (const i of page.items) {
+      if (i.image) {
+        let n = images.findIndex(m => m.data === i.image.data);
+        if (n < 0) n = images.push(i.image) - 1;
+        ops.push(`q ${f(i.w)} 0 0 ${f(i.h)} ${f(i.x)} ${f(i.y)} cm /I${n} Do Q`);
+        continue;
+      }
       if (i.clear) { ops.push(`1 g ${i.clear.map(f).join(' ')} re f 0 g`); continue; }
       if (i.text !== undefined) {
         const hex = [...i.text].map(c => { const g = FONT.glyphs[c] || FONT.glyphs['?']; used.set(g[0], [c, g[1]]); return g[0].toString(16).padStart(4, '0'); }).join('');
@@ -358,10 +398,12 @@ export async function pdf(page) {
     await stream(latin(cmap)),
     [`<< /Title ${utf16(pages[0].title)} /Producer (STEP goruntuleyici) >>`],
   ];
+  const pictures = images.length ? ` /XObject << ${images.map((_, n) => `/I${n} ${9 + pages.length * 2 + n} 0 R`).join(' ')} >>` : '';
   for (const [i, p] of pages.entries()) objects.push( // 9'dan başlar: sayfa ve içeriği
-    [`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${f(p.width * MM)} ${f(p.height * MM)}] /Contents ${10 + i * 2} 0 R /Resources << /Font << /F 3 0 R >> >> >>`],
+    [`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${f(p.width * MM)} ${f(p.height * MM)}] /Contents ${10 + i * 2} 0 R /Resources << /Font << /F 3 0 R >>${pictures} >> >>`],
     await stream(drawn[i]),
   );
+  for (const m of images) { const jpeg = latin(atob(m.data)); objects.push([`<< /Type /XObject /Subtype /Image /Width ${m.w} /Height ${m.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`, jpeg, '\nendstream']); }
   const out = [latin('%PDF-1.5\n%\xe2\xe3\xcf\xd3\n')], at = [];
   let length = out[0].length;
   const push = p => { const b = typeof p === 'string' ? latin(p) : p; out.push(b); length += b.length; };

@@ -273,6 +273,35 @@ function turned(id) {
   }
   return [...found.values()].filter(h => h.sweep > Math.PI * 0.95).sort((a, b) => b.r - a.r).slice(0, 4);
 }
+// İşleme süresi için bir ürünün yüzey dökümü (mm², delikler [çap, derinlik, adet]).
+// Mil olabilecek parçada main: eksen etrafındaki yüzeyler (torna), side: geri kalanı (freze). Blokta hepsi main.
+function faces(ids) {
+  const arr = v => Array.isArray(v) ? v : [v.x, v.y, v.z], unit = v => { const n = Math.hypot(...v) || 1; return v.map(x => x / n); };
+  const axis = ids.flatMap(id => turned(id)).sort((a, b) => b.r - a.r)[0] || null;
+  const off = p => { const v = p.map((x, i) => x - axis.p[i]), t = v[0] * axis.d[0] + v[1] * axis.d[1] + v[2] * axis.d[2]; return Math.hypot(...v.map((x, i) => x - axis.d[i] * t)); };
+  const along = d => Math.abs(d[0] * axis.d[0] + d[1] * axis.d[1] + d[2] * axis.d[2]) > 1 - 1e-6;
+  const make = () => ({ flat: 0, round: 0, free: 0, found: new Map() }), main = make(), side = make();
+  for (const id of ids) shapes.get(id).face.forEach((face, n) => {
+    const area = faceAreas.get(id)[n], kind = kernel.surfaceType(face);
+    if (kind === 'plane') { const to = !axis || along(unit(arr(kernel.surfaceData(face).normal))) ? main : side; to.flat += area; return; }
+    if (!['cylinder', 'cone', 'sphere', 'torus'].includes(kind)) { (axis ? side : main).free += area; return; }
+    const s = kernel.surfaceData(face), p = arr(s.location), d = s.axis ? unit(arr(s.axis)) : null;
+    const to = !axis || off(p) < 1e-3 * axis.r + 1e-3 && (kind === 'sphere' || d && along(d)) ? main : side;
+    if (kind !== 'cylinder') { to[kind === 'cone' || to === main && axis ? 'round' : 'free'] += area; return; }
+    if ((kernel.shapeOrientation(face) === 'reversed') === s.isDirect) { // delik: yarım yüzeyler birleşir
+      const uv = kernel.uvBounds(face), t = p[0] * d[0] + p[1] * d[1] + p[2] * d[2], foot = p.map((v, i) => v - d[i] * t), sign = d[d.findIndex(v => Math.abs(v) > 1e-6)] < 0 ? -1 : 1;
+      const key = [...foot, ...d.map(v => v * sign * 100), s.radius].map(v => Math.round(v * 100) || 0).join(), h = to.found.get(key) || { r: s.radius, area: 0, sweep: 0 };
+      h.area += area; h.sweep += uv.uMax - uv.uMin;
+      to.found.set(key, h);
+    } else to.round += area;
+  });
+  const close = ({ found, ...f }) => { // tam dönmeyen iç silindir delik değil, cep köşesidir
+    f.holes = [];
+    for (const { r, area, sweep } of found.values()) if (sweep > Math.PI * 1.9) f.holes.push([r * 2, area / (2 * Math.PI * r), 1]); else f.round += area;
+    return f;
+  };
+  return { main: close(main), side: axis ? close(side) : null };
+}
 // Ölçüler, yönler ve hacimler arkada tek tek hesaplanır, araya giren ölçü istekleri beklemez. Son istenen öne geçer.
 let waiting = [], busy = null, rested = 0, asked = -Infinity;
 async function rest() {
@@ -329,6 +358,13 @@ onmessage = async ({ data }) => {
   if (data.brep) { // teknik resim için parçanın kopyası
     try { const brep = new Uint8Array(kernel.toBREPBinary(protoShapes.get(data.brep))); postMessage({ type: 'brep', brep }, [brep.buffer]); }
     catch (e) { postMessage({ type: 'brep', detail: String(e?.message || e) }); }
+    return;
+  }
+  if (data.faces) { // teklif: işleme süresi için
+    const { unit, ids } = data.faces;
+    if (!ids.every(id => shapes.has(id))) return;
+    try { postMessage({ type: 'faces', unit, ...faces(ids) }); }
+    catch (e) { console.warn('yüzey dökümü', e); postMessage({ type: 'faces', unit, main: { flat: ids.reduce((n, id) => n + faceAreas.get(id).reduce((a, b) => a + b, 0), 0), round: 0, free: 0, holes: [] }, side: null }); }
     return;
   }
   if (data.volumes) return volumes(data.volumes);
