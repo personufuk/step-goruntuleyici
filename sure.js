@@ -3,10 +3,10 @@
 //   freze: gerçek takım yollarından çıkarılmış ortalama debi ve alan hızları, çelik için
 //   yumuşak malzeme (alüminyum, pirinç, bronz, plastik): kaba, ince ve delik hızı çeliğin 1,5 katı (atölye değeri)
 //   paslanmaz: çeliğin 0,6 katı hız (quotedpart.com: ince freze çelikte 4, paslanmazda 2,4 in²/dk)
-//   torna: frezenin kaba, ince ve delik hızlarıyla hesaplanır (atölye tercihi)
+//   torna: kaba, ince ve delik süresi freze hesabının %80'i (atölye değeri)
 //   delik: kobaltlı HSS matkapla gagalayarak delme, bir atölyenin ilerleme değerlerine uydurulmuştur
 //   çapak alma 3 dk ve ölçme 2 dk (quotebuddy.therness.com, braket örneği)
-const CLAMP = 15; // bağlama başına söküp takma, hizalama ve sıfırlama, dk (atölye değeri)
+const CLAMP = { mill: 15, turn: 10 }, LATHE = 0.8; // CLAMP: bağlama başına söküp takma, hizalama ve sıfırlama, dk; LATHE: tornanın kesme süresi, frezeye oranla (atölye değerleri)
 const REAL = 1.35; // tezgâhtaki süre, CAM programının hesapladığının 1,25-1,5 katıdır (atölye değeri); takım değişimi buna dahildir
 // rough: kaba debi, cm³/dk (takma uçlu Ø25, paso 0,25 mm, yana kayma yarıçap; teorik değerin 0,7'si). İnce işleme cm²/dk: face alın ve taban, edge dış çevre, wall cep ve basamak duvarı, mixed ayırt edilemeyen, free serbest yüzey. peck: gaga, mm
 const STEEL = { rough: 7, face: 25, edge: 70, wall: 7, mixed: 15, free: 2.3, peck: 2 };
@@ -33,14 +33,14 @@ const after = (cm2, base) => base * Math.min(2, Math.max(0.3, cm2 / 300));
 
 // removed: mm³. Dar parçaya büyük takım girmez: Ø12 ve altında debi üçte bire iner.
 // loads: bağlama sayısı; own: çapak alma ve ölçme, dk (0: tornada zaten sayıldı)
-function milling({ removed, faces, wide, pace, loads, own }) {
+function milling({ removed, faces, wide, pace, loads, own, clamp = CLAMP.mill }) {
   const m = STEEL, k = REAL / pace, { face, edge, wall } = faces.flats || { face: 0, edge: 0, wall: 0 }, rest = faces.flats ? 0 : faces.flat;
   const rough = Math.max(0, removed - drilled(faces.holes)) / 1000 / (m.rough * Math.min(1, Math.max(0.33, wide / 60)));
   const finish = (face / m.face + edge / m.edge + (wall + bores(faces.holes)) / m.wall + (rest + faces.round) / m.mixed + faces.free / m.free) / 100;
-  return { rough: rough * k, finish: finish * k, holes: drilling(faces.holes) * k, setup: loads * CLAMP, other: own ? after(area(faces) / 100, own) : 1 };
+  return { rough: rough * k, finish: finish * k, holes: drilling(faces.holes) * k, setup: loads * clamp, other: own ? after(area(faces) / 100, own) : 1 };
 }
 // Tornada alınlar freze tabanı gibi, eksen etrafındaki yüzeyler karışık yüzey gibi işlenir; parça iki yandan bağlanır.
-const turning = ({ faces, ...rest }) => milling({ ...rest, faces: { ...faces, flats: { face: faces.flat, edge: 0, wall: 0 } }, loads: 2, own: 3 });
+const turning = ({ faces, pace, ...rest }) => milling({ ...rest, pace: pace / LATHE, clamp: CLAMP.turn, faces: { ...faces, flats: { face: faces.flat, edge: 0, wall: 0 } }, loads: 2, own: 3 });
 const NONE = { flat: 0, round: 0, free: 0, holes: [] };
 const together = (a, b) => ({ flats: a.flats, flat: a.flat + b.flat, round: a.round + b.round, free: a.free + b.free, holes: [...a.holes, ...b.holes] });
 const area = f => f.flat + f.round + f.free + f.holes.reduce((s, [d, depth, n]) => s + Math.PI * d * depth * n, 0);
