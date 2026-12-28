@@ -8,9 +8,9 @@
 const CLAMP = 15; // bağlama başına söküp takma, hizalama ve sıfırlama, dk (atölye değeri)
 const REAL = 1.35; // tezgâhtaki süre, CAM programının hesapladığının 1,25-1,5 katıdır (atölye değeri); takım değişimi buna dahildir
 const USE = 0.6, POWER = 5, CHANGE = 10 / 60, RPM = 2500; // torna. USE: takımın gerçekten talaş kaldırdığı oran; POWER: kesmeye verilen güç, kW; CHANGE: takım değişimi, dk
-// skin: ham ölçüden dış ölçüye inen talaş, core: içeriden boşaltılan talaş (cm³/dk). İnce işleme cm²/dk: face alın ve taban, edge dış çevre, wall cep ve basamak duvarı, mixed ayırt edilemeyen, free serbest yüzey. peck: gaga, mm
-const HARD = { skin: 12, core: 6.8, face: 25, edge: 70, wall: 7, mixed: 15, free: 2.3, drill: 1, peck: 2 };
-const SOFT = { skin: 13, core: 7.7, face: 35, edge: 110, wall: 40, mixed: 35, free: 3, drill: 1.1, peck: 3 };
+// rough: kaba debi, cm³/dk (takma uçlu Ø25, paso 0,25 mm, yana kayma yarıçap; teorik değerin 0,7'si; yumuşakta ilerleme 1,5 katı). İnce işleme cm²/dk: face alın ve taban, edge dış çevre, wall cep ve basamak duvarı, mixed ayırt edilemeyen, free serbest yüzey. peck: gaga, mm
+const HARD = { rough: 7, face: 25, edge: 70, wall: 7, mixed: 15, free: 2.3, drill: 1, peck: 2 };
+const SOFT = { rough: 10.5, face: 37, edge: 105, wall: 40, mixed: 35, free: 3.4, drill: 1.5, peck: 3 };
 // slow: hızın kendi grubuna oranı; turn: kaba vc (m/dk), kaba f (mm), ince vc, ince f; kc: özgül kesme kuvveti N/mm²
 const CUT = {
   steel: { mill: HARD, slow: 1, turn: [120, 0.25, 180, 0.1], kc: 2000 },
@@ -42,15 +42,10 @@ const bores = holes => holes.reduce((s, [d, depth, n]) => s + (d > SMALL ? Math.
 // Çapak alma ve ölçme 5 dk; küçük parçada azalır, büyükte artar. cm²: parçanın yüzeyi.
 const after = (cm2, base) => base * Math.min(2, Math.max(0.3, cm2 / 300));
 
-// Dar parçaya büyük takım girmez, içi daha yavaş boşaltılır. İçeriden çok talaş kalkan geniş parçada ilk 150 cm³'ten sonrası büyük takımla gider.
-function hollow(cm3, wide, m) {
-  if (wide < 60) return cm3 / (m.core * Math.min(1, Math.max(0.4, wide / 40)));
-  return Math.min(cm3, 150) / m.core + Math.max(0, cm3 - 150) / m.skin;
-}
-// skin, core: mm³
-function milling({ skin, core, faces, wide, c, loads, own }) {
+// removed: mm³. Dar parçaya büyük takım girmez: Ø12 ve altında debi üçte bire iner.
+function milling({ removed, faces, wide, c, loads, own }) {
   const m = c.mill, k = REAL / c.slow, { face, edge, wall } = faces.flats || { face: 0, edge: 0, wall: 0 }, rest = faces.flats ? 0 : faces.flat;
-  const rough = skin / 1000 / m.skin + hollow(Math.max(0, core - drilled(faces.holes)) / 1000, wide, m);
+  const rough = Math.max(0, removed - drilled(faces.holes)) / 1000 / (m.rough * Math.min(1, Math.max(0.33, wide / 60)));
   const finish = (face / m.face + edge / m.edge + (wall + bores(faces.holes)) / m.wall + (rest + faces.round) / m.mixed + faces.free / m.free) / 100;
   return { rough: rough * k, finish: finish * k, holes: drilling(faces.holes, c) * REAL, setup: loads * CLAMP, other: own ? after(area(faces) / 100, 5) : 1 };
 }
@@ -72,13 +67,13 @@ const total = (p, k) => { const o = Object.fromEntries(PARTS.map(n => [n, Math.r
 export function estimate({ type, stock, size, volume, material, main, side, scale = { turn: 1, mill: 1 } }) {
   const c = CUT[kindOf(material)];
   if (type === 'block') {
-    const box = size[0] * size[1] * size[2], wide = [...size].sort((a, b) => a - b)[1];
-    return { turn: null, mill: total(milling({ skin: Math.max(0, stock[0] * stock[1] * stock[2] - box), core: Math.max(0, box - volume), faces: together(main, side || NONE), wide, c, loads: 1 + Math.max(1, main.ways || 1), own: true }), scale.mill) };
+    const wide = [...size].sort((a, b) => a - b)[1];
+    return { turn: null, mill: total(milling({ removed: Math.max(0, stock[0] * stock[1] * stock[2] - volume), faces: together(main, side || NONE), wide, c, loads: 1 + Math.max(1, main.ways || 1), own: true }), scale.mill) };
   }
   // Mil: eksen etrafındaki yüzeyler tornada, düz kesikler, yan delikler ve kanallar frezede işlenir.
   const removed = Math.max(0, Math.PI / 4 * stock[0] ** 2 * stock[1] - volume), other = side ? area(side) / (area(side) + area(main) || 1) : 0, milled = other > 0.02 || side?.holes.length > 0;
   return {
     turn: total(turning({ removed: removed * (1 - (milled ? other : 0)), faces: main, wide: stock[0], c }), scale.turn),
-    mill: milled ? total(milling({ skin: 0, core: removed * other, faces: side, wide: stock[0], c, loads: 1, own: false }), scale.mill) : null,
+    mill: milled ? total(milling({ removed: removed * other, faces: side, wide: stock[0], c, loads: 1, own: false }), scale.mill) : null,
   };
 }
