@@ -244,7 +244,7 @@ button:disabled{opacity:.35}
 @media (max-height:480px) and (min-width:520px){#drawViews{grid-template-columns:repeat(2,minmax(0,1fr))}#bomFoot{position:sticky;bottom:0;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);align-items:center;padding:6px 16px}#bomFoot .main{min-height:46px}#bomNote{font-size:13px}}
 #drop{position:absolute;inset:12px;border:3px dashed var(--accent);border-radius:18px;pointer-events:none}
 </style>
-<link rel="stylesheet" href="antet.css?v=5">
+<link rel="stylesheet" href="antet.css?v=6">
 </head>
 <body>
 <script>try{if(localStorage.getItem('yarim'))document.documentElement.dataset.yarim=''}catch{}</script>
@@ -503,6 +503,9 @@ button:disabled{opacity:.35}
   <div id="quoteForm" role="dialog" aria-label="Parça fiyatı" hidden>
     <header><b id="quoteName"></b><span><button type="button" data-undo="data" disabled>Geri al</button><button id="quoteBack" type="button">Tamam</button></span></header>
     <div class="body">
+      <div class="kinds pair" id="quoteStd" role="group" aria-label="Parça türü"><button type="button" data-std="">Biz işliyoruz</button><button type="button" data-std="1">Standart parça</button></div>
+      <p id="quoteStdNote" role="status"></p>
+      <label class="wide" id="quoteBuy" hidden><span>Satın alma fiyatı (adet, kâr hariç), <span class="unit"></span></span><input type="text" inputmode="decimal" autocomplete="off" data-buy></label>
       <div class="kinds" id="quoteMaterials" role="group" aria-label="Malzeme"></div>
       <div class="kinds pair" id="quoteType" role="group" aria-label="Hammadde türü"><button type="button" data-type="block">Blok</button><button type="button" data-type="round">Mil</button></div>
       <div class="bar" id="quotePart"><p id="quoteStock"></p><button id="quoteSee" type="button">Parçayı gör</button></div>
@@ -606,6 +609,6 @@ button:disabled{opacity:.35}
 <input id="file" type="file" multiple hidden aria-label="STEP dosyası seç">
 
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="./app.js?v=28"></script>
+<script type="module" src="./app.js?v=29"></script>
 </body>
 </html>

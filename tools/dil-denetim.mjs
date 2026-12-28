@@ -1,14 +1,15 @@
 // Türkçe ve İngilizce metin denetimi: node tools/dil-denetim.mjs
 // Ekrandaki ya da çıktıdaki bir yazının İngilizcesi yoksa adını yazar ve hatayla biter. Her değişiklikten sonra çalıştırılır.
+// tani.js dışarıda: içindekiler parça adında aranan kelimelerdir, ekrana yazılmaz.
 import fs from 'node:fs';
 
 const root = new URL('../', import.meta.url), read = f => fs.readFileSync(new URL(f, root), 'utf8');
 const dil = read('dil.js'), EN = new Function(dil.slice(dil.indexOf('const EN'), dil.indexOf('function first()')) + 'return EN')();
-const scripts = fs.readdirSync(root).filter(f => f.endsWith('.js') && !['dil.js', 'resim-yazi.js'].includes(f));
+const scripts = fs.readdirSync(root).filter(f => f.endsWith('.js') && !['dil.js', 'resim-yazi.js', 'tani.js'].includes(f));
 const code = Object.fromEntries(scripts.map(f => [f, read(f).replace(/(^|\s)\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '')]));
 const page = read('index.html'), body = page.slice(page.indexOf('<body')).replace(/<script[\s\S]*?<\/script>|<article[\s\S]*?<\/article>/g, '');
 // Ekrana çıkmayan iç adlar ve konsol yazıları; dilden bağımsız yazılar.
-const INTERNAL = new Set(['yüzey', 'sığmadı', 'internetsiz kullanım açılamadı', 'parça işlenemedi', 'ölçülemedi', 'dış ölçü', 'yön', 'saklanamadı', 'okunamadı', 'kayıt okunamadı', 'kayıt uygulanamadı', 'yüzey dökümü', 'seçim', 'paylaşılamadı', 'TR', 'EN', 'g/cm³', 'A4', 'A3', '.stp, .step', 'CADStep']);
+const INTERNAL = new Set(['yüzey', 'şekil', 'sığmadı', 'internetsiz kullanım açılamadı', 'parça işlenemedi', 'ölçülemedi', 'dış ölçü', 'yön', 'saklanamadı', 'okunamadı', 'kayıt okunamadı', 'kayıt uygulanamadı', 'yüzey dökümü', 'seçim', 'paylaşılamadı', 'TR', 'EN', 'g/cm³', 'A4', 'A3', '.stp, .step', 'CADStep']);
 const problems = new Set(), line = s => s.replace(/\\n/g, '\n');
 const need = (where, key) => { if (!(key in EN) && !INTERNAL.has(key)) problems.add(`${where}: ${JSON.stringify(key)}`); };
 
@@ -25,7 +26,7 @@ for (const [key, value] of Object.entries(EN)) for (const v of [value].flat()) {
   if (!v || holes(v) !== holes(key)) problems.add(`dil.js, yer tutucu: ${JSON.stringify(key)}`);
   if (/[ğışĞİŞ]/.test(v)) problems.add(`dil.js, İngilizcede Türkçe harf: ${JSON.stringify(v)}`);
 }
-const all = Object.values(code).join('\n') + page, unused = Object.keys(EN).filter(k => !/^[XYZ] farkı$/.test(k) && !all.includes(k) && !all.includes(k.replace(/\n/g, '\\n')));
+const all = Object.values(code).join('\n') + read('tani.js') + page, unused = Object.keys(EN).filter(k => !/^[XYZ] farkı$/.test(k) && !all.includes(k) && !all.includes(k.replace(/\n/g, '\\n')));
 if (unused.length) console.log('Artık kullanılmayan:', unused);
 if (problems.size) { console.error(`${problems.size} eksik ya da hatalı metin:\n` + [...problems].join('\n')); process.exit(1); }
 console.log(`Tamam: ${Object.keys(EN).length} metnin iki dili de var.`);

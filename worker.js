@@ -273,6 +273,36 @@ function turned(id) {
   }
   return [...found.values()].filter(h => h.sweep > Math.PI * 0.95).sort((a, b) => b.r - a.r).slice(0, 4);
 }
+// Standart parçayı şeklinden tanımak için: en geniş silindirin ekseni etrafındaki çaplar ve altı köşeler (tani.js byShape).
+function outline(id) {
+  const { face } = shapes.get(id);
+  if (face.length > 90) return null; // civata ve benzeri az yüzeylidir
+  const arr = v => [v.x, v.y, v.z], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], round = [], flat = [];
+  let rest = 0;
+  face.forEach((f, n) => {
+    const kind = kernel.surfaceType(f);
+    if (!['plane', 'cylinder', 'cone', 'torus', 'sphere'].includes(kind)) { rest++; return; }
+    const s = kernel.surfaceData(f), away = (kernel.shapeOrientation(f) === 'reversed') === s.isDirect ? -1 : 1, p = arr(s.location), area = faceAreas.get(id)[n]; // away: yüzey dışarı mı bakıyor
+    if (kind === 'plane') flat.push({ d: arr(s.normal).map(v => v * away), p, area });
+    else round.push({ kind, d: s.axis ? arr(s.axis) : null, p, r: s.radius, out: away > 0, area });
+  });
+  const main = round.filter(c => c.kind === 'cylinder').sort((a, b) => b.area - a.area)[0];
+  if (!main) return null;
+  const { d, p } = main, off = q => { const v = q.map((x, i) => x - p[i]), t = dot(v, d); return Math.hypot(...v.map((x, i) => x - d[i] * t)); };
+  const on = round.filter(c => off(c.p) < 0.01 && (!c.d || Math.abs(dot(c.d, d)) > 1 - 1e-6)), tubes = on.filter(c => c.kind === 'cylinder');
+  rest += round.length - on.length;
+  const ends = flat.filter(f => Math.abs(dot(f.d, d)) > 1 - 1e-6), sides = flat.filter(f => Math.abs(dot(f.d, d)) < 1e-6), at = ends.map(f => dot(f.p, d));
+  rest += flat.length - ends.length - sides.length;
+  const hex = { hexOut: [], hexIn: [] };
+  while (sides.length) { // eksene eşit uzaklıkta, 60 derece aralıklı altı yüzey
+    const gap = f => dot(f.p.map((x, i) => x - p[i]), f.d), a = gap(sides[0]), turn = f => { const c = Math.acos(Math.max(-1, Math.min(1, dot(f.d, sides[0].d)))) / (Math.PI / 3); return Math.abs(c - Math.round(c)) < 1e-3; };
+    const same = sides.filter(f => Math.abs(gap(f) - a) < 0.01 && turn(f)), ways = new Set(same.map(f => f.d.map(v => Math.round(v * 100) || 0).join()));
+    if (ways.size === 6) hex[a > 0 ? 'hexOut' : 'hexIn'].push(Math.abs(a) * 2); else rest += same.length;
+    for (const f of same) sides.splice(sides.indexOf(f), 1);
+  }
+  const pick = out => [...new Set(tubes.filter(c => c.out === out).map(c => +(c.r * 2).toFixed(3)))];
+  return { ...hex, out: pick(true), in: pick(false), length: at.length > 1 ? Math.max(...at) - Math.min(...at) : 0, flats: ends.length, rest };
+}
 // İşleme süresi için bir ürünün yüzey dökümü (mm², delikler [çap, derinlik, adet]).
 // Mil olabilecek parçada main: eksen etrafındaki yüzeyler (torna), side: geri kalanı (freze). Blokta hepsi main.
 function faces(ids) {
@@ -429,7 +459,10 @@ onmessage = async ({ data }) => {
   if (data.faces) { // teklif: işleme süresi için
     const { unit, ids } = data.faces;
     if (!ids.every(id => shapes.has(id))) return;
-    try { postMessage({ type: 'faces', unit, ...faces(ids) }); }
+    let form = null;
+    if (ids.length === 1) try { form = outline(ids[0]); } catch (e) { console.warn('şekil', e); }
+    if (data.faces.only) return postMessage({ type: 'outline', unit, form });
+    try { postMessage({ type: 'faces', unit, form, ...faces(ids) }); }
     catch (e) { console.warn('yüzey dökümü', e); postMessage({ type: 'faces', unit, main: { flat: ids.reduce((n, id) => n + faceAreas.get(id).reduce((a, b) => a + b, 0), 0), round: 0, free: 0, holes: [] }, side: null }); }
     return;
   }

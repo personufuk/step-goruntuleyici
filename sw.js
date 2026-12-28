@@ -1,7 +1,7 @@
 // İnternetsiz kullanım: sayfanın dosyalarını cihazda saklar.
 // Büyük okuyucu dosyasını (.wasm) worker.js kendi önbelleğinde tutar.
-const CACHE = 'step-sayfa-25';
-const FILES = ['./', './app.js?v=28', './worker.js?v=19', './geri.js?v=1', './secim.js?v=1', './tasi.js?v=2', './dil.js?v=11', './yon.js?v=2', './olcu.js?v=5', './kesit.js?v=2', './ayir.js?v=1', './cizim.js?v=14', './paylas.js?v=7', './uygulama.js?v=6', './agirlik.js?v=13', './liste.js?v=13', './excel.js?v=3', './notlar.js?v=12', './teklif.js?v=4', './sure.js?v=4', './kaydet.js?v=3', './son.js?v=1', './ayar.js?v=3', './resim.js?v=13', './resim-yazi.js?v=2', './resim-worker.js?v=13', './antet.css?v=5', './vendor/sofia-latin.woff2', './vendor/sofia-latin-ext.woff2', './site.webmanifest', './simge-180.png', './simge-192.png',
+const CACHE = 'step-sayfa-26';
+const FILES = ['./', './app.js?v=29', './worker.js?v=20', './geri.js?v=1', './secim.js?v=1', './tani.js?v=1', './tasi.js?v=2', './dil.js?v=12', './yon.js?v=2', './olcu.js?v=5', './kesit.js?v=2', './ayir.js?v=1', './cizim.js?v=15', './paylas.js?v=8', './uygulama.js?v=7', './agirlik.js?v=14', './liste.js?v=14', './excel.js?v=3', './notlar.js?v=13', './teklif.js?v=5', './sure.js?v=4', './kaydet.js?v=4', './son.js?v=1', './ayar.js?v=4', './resim.js?v=14', './resim-yazi.js?v=2', './resim-worker.js?v=14', './antet.css?v=6', './vendor/sofia-latin.woff2', './vendor/sofia-latin-ext.woff2', './site.webmanifest', './simge-180.png', './simge-192.png',
   './vendor/three-LICENSE.txt', './vendor/liberation-OFL.txt', './vendor/sofia-OFL.txt', './vendor/occt/LICENSE_LGPL_21.txt', './vendor/occt/OCCT_LGPL_EXCEPTION.txt', './vendor/occt/SOURCE.txt', './vendor/occt/LICENSE-MIT.txt', './vendor/occt/LICENSE_RAPIDJSON.txt',
   './vendor/three.module.min.js', './vendor/three.core.min.js',
   ...['index', 'occt-wasm', 'png', 'svg', 'types', 'views', 'xcaf-document', 'font5x7'].map(f => `./vendor/occt/${f}.js`)];

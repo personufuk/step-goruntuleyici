@@ -1,6 +1,6 @@
 // Android uygulaması: bu sayfa uygulamanın içinde açıldıysa telefonla konuşan bölüm. Tarayıcıda hiçbir şey yapmaz.
 // Karşı tarafı: android/src/.../MainActivity.java (globalThis.Android).
-import { t } from './dil.js?v=11';
+import { t } from './dil.js?v=12';
 
 export const native = globalThis.Android || null;
 const $ = id => document.getElementById(id);

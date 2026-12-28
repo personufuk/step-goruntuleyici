@@ -180,6 +180,12 @@ const EN = {
   // teklif: parça üzerinde seçim ve yeni işler
   'Taşlama': 'Grinding', 'Tel erozyon': 'Wire EDM', 'Dalma erozyon': 'Sinker EDM', 'Polisaj': 'Polishing', 'Fiyatı kendim gireceğim': 'Enter my own price', 'Adet fiyatı (kâr hariç),': 'Price per piece (before profit),', 'Süre': 'Time',
   '{is} için fiyat gir.': 'Enter a price for {is}.', 'kendi fiyatın': 'your price', '{is} için yüzey seç.': 'Select faces for {is}.', 'Tel erozyon için kontur seç.': 'Select a contour for wire EDM.',
+  'Parça türü': 'Part type', 'Biz işliyoruz': 'We make it', 'Standart parça': 'Standard part', 'standart parça': 'standard part', 'Satın alma': 'Purchase', 'Satın alma fiyatı (adet, kâr hariç),': 'Purchase price (each, before profit),',
+  'Satın alma fiyatını {para} olarak yaz.': 'Enter the purchase price in {para}.', 'Standart parça, hesaba katılmaz': 'Standard part, not calculated', 'Standart olabilir: {ad}': 'May be standard: {ad}',
+  'Seçilenlerin {n} çeşidi standart parça, hesaba katılmaz.': '{n} of the selected kinds are standard parts and are not calculated.', 'Standart parça olarak seçildi.': 'Set as a standard part.', 'Adına göre standart parça: {ad}.': 'Standard part by its name: {ad}.',
+  'Süre ve işçilik hesaplanmaz. Teklife eklemek için satın alma fiyatını yaz.': 'Time and labour are not calculated. Enter the purchase price to add it to the quote.',
+  'Bu parça standart gibi duruyor ({ad}). Hesaplanan süre ve fiyat seni yanıltabilir.': 'This looks like a standard part ({ad}). The calculated time and price may be misleading.',
+  civata: 'screw', somun: 'nut', pul: 'washer', pim: 'pin',
   'Tornalama süresi': 'Turning time', 'Frezeleme süresi': 'Milling time', 'Kaba operasyonlar': 'Roughing', 'Finiş operasyonlar': 'Finishing', 'Delik operasyonları': 'Holes', 'Bağlama ve sıfırlama': 'Clamping and zeroing', 'Diğer (çapak, ölçme vb.)': 'Other (deburring, inspection etc.)', 'TOPLAM': 'TOTAL',
   'Süreler malzeme bilgisine göre kesme değerlerinden tahmin edilir. Bu tahmini bir süredir, yanılabilir. Süreyi yukarıda değiştirebilirsin.': 'Times are estimated from cutting data for the material. This is an estimate and can be wrong. You can change the time above.',
   'Bütün yüzeyler': 'All faces', 'Tüm yüzeyler': 'All faces', 'Tüm dış kontur': 'Whole outer contour', 'Yüzey seçilmedi': 'No faces selected', 'Kontur seçilmedi': 'No contour selected', 'Yüzey seç': 'Select faces', 'Kontur seç': 'Select contour', 'Seçimi değiştir': 'Change selection',

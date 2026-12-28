@@ -242,3 +242,6 @@ html,body{touch-action:pan-x pan-y;overscroll-behavior:none}
 @media(max-width:350px){.more{padding-left:0}.rows .item .see,#bomRows .item .see{width:64px;font-size:14px}}
 @media(max-height:600px){#aside{padding:2px 12px 8px}#asideLead{font-size:22px}#aside p{font-size:15px}#asideTools,#aside .ends,#asideKinds{margin-top:4px}}
 #quoteTimes b{display:block;margin:14px 0 6px;font-weight:600}#quoteTimes dl{font-size:16px;gap:5px 12px}#quoteTimes dt:nth-last-of-type(1),#quoteTimes dd:nth-last-of-type(1){font-weight:700;color:var(--ink);border-top:1px solid var(--ink);padding-top:5px}#quoteTimes dl{column-gap:0}
+#quoteStdNote:empty{display:none}#quoteForm #quoteStdNote.none{color:var(--accent)}
+#quoteForm.std :is(#quoteMaterials,#quoteType,#quoteStock,.job,.more,#quoteTimes,#quoteWhy){display:none!important}
+#quoteStdNote{margin-bottom:12px}

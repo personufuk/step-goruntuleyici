@@ -1,20 +1,20 @@
 import * as THREE from 'three';
 import { Section } from './kesit.js?v=2';
-import { openDrawing } from './cizim.js?v=14';
-import { Weight, MATERIALS } from './agirlik.js?v=13';
-import { PartList } from './liste.js?v=13';
+import { openDrawing } from './cizim.js?v=15';
+import { Weight, MATERIALS } from './agirlik.js?v=14';
+import { PartList } from './liste.js?v=14';
 import { spread } from './ayir.js?v=1';
-import { Notes } from './notlar.js?v=12';
-import { share, safeName } from './paylas.js?v=7';
-import { native, weak, connect } from './uygulama.js?v=6';
-import { Quote } from './teklif.js?v=4';
-import { Saver, open as openRecord } from './kaydet.js?v=3';
+import { Notes } from './notlar.js?v=13';
+import { share, safeName } from './paylas.js?v=8';
+import { native, weak, connect } from './uygulama.js?v=7';
+import { Quote } from './teklif.js?v=5';
+import { Saver, open as openRecord } from './kaydet.js?v=4';
 import { recent, remember as keepRecent, take, clearRecent } from './son.js?v=1';
-import { settings, KINDS, kinds, addKind, prices, priced, setPrices, percent, WORKS, amount, openSettings, connectSettings, showSettings } from './ayar.js?v=3';
+import { settings, KINDS, kinds, addKind, prices, priced, setPrices, percent, WORKS, amount, openSettings, connectSettings, showSettings } from './ayar.js?v=4';
 import { Undo } from './geri.js?v=1';
 import { indexOf, thickness, cavity } from './secim.js?v=1';
 import { remember, forget, unfinished } from './tasi.js?v=2';
-import { t, today, translatePage, setLanguage, language, LOCALE } from './dil.js?v=11';
+import { t, today, translatePage, setLanguage, language, LOCALE } from './dil.js?v=12';
 
 const $ = id => document.getElementById(id);
 const canvas = $('view');
@@ -620,7 +620,15 @@ $('bomBtn').onclick = () => partList.open();
 const quote = new Quote({
   list: partList, track, look: peek, choose,
   title: () => docs.map(d => d.name).join(', '),
-  features: (unit, ids) => { if (!worker) startWorker(); worker.postMessage({ faces: { unit, ids } }); },
+  features: (unit, ids, only = false) => { if (!worker) startWorker(); worker.postMessage({ faces: { unit, ids, only } }); },
+  // Parçanın kendi adları ve içinde olduğu montajların adları, yakından uzağa
+  names(r) {
+    const mesh = allParts().find(m => partList.app.group(m) === r.units[0].key), own = [r.name], above = [];
+    if (!mesh) return { own, above };
+    const start = mesh.userData.unit.node;
+    for (let i = start; i >= 0; i = tree.nodes[i].parent) (i === start ? own : above).push(tree.nodes[i].name, tree.nodes[i].part);
+    return { own, above };
+  },
 });
 $('quoteBtn').onclick = () => { const picked = tree.picked >= 0 ? new Set(under(tree.picked).map(m => m.userData.picks.id)) : null; setMode(''); quote.open(picked); };
 connectSettings({ changed() { partList.show(); quote.show(); showRecent(); }, forget: () => clearRecent().then(showRecent), language: name => { if (name !== language()) { setLanguage(name); relabel(); } } });
@@ -776,9 +784,11 @@ function recordOf(d, withPrices = true) {
     const key = JSON.stringify(look);
     if (key !== '{}') groups.set(key, [...(groups.get(key) || []), node - first]);
     if (!drawable(m)) continue;
-    const unit = partList.app.group(m), own = partList.own.get(unit), pick = withPrices && quote.picks.get(unit);
-    if (units.has(unit) || !own && !pick) continue;
-    units.set(unit, { at: node - first, ...(own && { own: { type: own.type, block: own.block, round: own.round } }), ...(pick && { quote: { on: JOBS.map(k => pick.on[k] ?? null), qty: pick.qty, turn: pick.turn, mill: pick.mill, heat: pick.heat, coat: pick.coat, own: pick.own, sel: pick.sel, done: pick.done } }) });
+    const unit = partList.app.group(m), own = partList.own.get(unit), pick = quote.picks.get(unit), std = typeof pick?.std === 'boolean' ? pick.std : undefined;
+    const kept = pick && withPrices && { on: JOBS.map(k => pick.on[k] ?? null), qty: pick.qty, turn: pick.turn, mill: pick.mill, heat: pick.heat, coat: pick.coat, own: pick.own, sel: pick.sel, done: pick.done, ...(pick.buy && { buy: pick.buy }) };
+    const priced = kept && Object.values(kept).some(v => v && (typeof v !== 'object' || Object.values(v).some(x => x !== null))); // yalnız standart parça seçimi fiyat bilgisi sayılmaz
+    if (units.has(unit) || !own && !priced && std === undefined) continue;
+    units.set(unit, { at: node - first, ...(own && { own: { type: own.type, block: own.block, round: own.round } }), ...(std !== undefined && { std }), ...(priced && { quote: kept }) });
   }
   const { block, round } = partList.raw, raw = { block, round };
   return { v: 1, nodes: d.count, looks: [...groups].map(([k, at]) => ({ ...JSON.parse(k), at })), units: [...units.values()], ...(JSON.stringify(raw) !== JSON.stringify(settings.raw) && { raw }) };
@@ -804,7 +814,7 @@ function restore(d) {
       const mesh = at.get(u.at), key = mesh && partList.app.group(mesh);
       if (!key) continue;
       if (u.own) { const o = { type: ['block', 'round'].includes(u.own.type) ? u.own.type : undefined, block: three(u.own.block, 3), round: three(u.own.round, 2) }; for (const k in o) if (!o[k]) delete o[k]; partList.own.set(key, o); }
-      if (u.quote) quote.picks.set(key, { on: Object.fromEntries(JOBS.flatMap((k, i) => typeof u.quote.on?.[i] === 'boolean' ? [[k, u.quote.on[i]]] : [])), qty: num(u.quote.qty) || null, turn: num(u.quote.turn), mill: num(u.quote.mill), ...Object.fromEntries(['heat', 'coat'].map(k => [k, typeof u.quote[k] === 'string' ? addKind(k, u.quote[k]) : null])), own: ownOf(u.quote.own), sel: selOf(u.quote.sel), done: !!u.quote.done });
+      if (u.quote || typeof u.std === 'boolean') quote.picks.set(key, { std: typeof u.std === 'boolean' ? u.std : null, on: Object.fromEntries(JOBS.flatMap((k, i) => typeof u.quote?.on?.[i] === 'boolean' ? [[k, u.quote?.on[i]]] : [])), qty: num(u.quote?.qty) || null, turn: num(u.quote?.turn), mill: num(u.quote?.mill), ...Object.fromEntries(['heat', 'coat'].map(k => [k, typeof u.quote?.[k] === 'string' ? addKind(k, u.quote?.[k]) : null])), own: ownOf(u.quote?.own), sel: selOf(u.quote?.sel), done: !!u.quote?.done, buy: CASH.includes(u.quote?.buy?.c) && count(u.quote?.buy.v) !== null ? { v: u.quote?.buy.v, c: u.quote?.buy.c } : null });
     }
     if (docs.length === 1 && note.raw) for (const [k, n] of [['block', 3], ['round', 2]]) partList.raw[k] = three(note.raw[k], n) || partList.raw[k];
     offerPrices(note.prices);
@@ -1301,7 +1311,7 @@ let lastId = 0, run = 0, batchStart = 0, adding = false;
 function startWorker() {
   worker?.terminate();
   engineReady = false; engineRatio = 0; usedMB = 0; working = 0;
-  worker = new Worker(new URL('./worker.js?v=19', import.meta.url), { type: 'module', name: `${native ? 'uygulama' : ''} ${weak ? 'zayif' : ''}` });
+  worker = new Worker(new URL('./worker.js?v=20', import.meta.url), { type: 'module', name: `${native ? 'uygulama' : ''} ${weak ? 'zayif' : ''}` });
   worker.onmessage = ({ data }) => onWorker(data);
   worker.onerror = e => onWorker({ type: 'error', code: 'motor', detail: e.message || '' });
 }
@@ -1322,7 +1332,7 @@ function onWorker(m) {
   }
   if (m.type === 'measured') return onMeasured(m);
   if (m.type === 'chosen') return onChosen(m);
-  if (m.type === 'faces') { quote.learn(m); return listSoon(); }
+  if (m.type === 'faces' || m.type === 'outline') { quote.learn(m); return listSoon(); }
   if (m.type === 'oriented') { partList.learn(m); if (docs.length && allParts().length === 1) describeDocs(); return listSoon(); }
   if (m.type === 'size') return weight.measured(m);
   if (m.type === 'volume') { weight.receive(m, mode === 'weight'); return listSoon(); }
