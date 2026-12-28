@@ -1,12 +1,13 @@
 // İşleme süresi tahmini: kaba talaş + ince işleme + delikler + bağlama, takım değiştirme, çapak alma ve ölçme. Sonuç dakikadır.
 // Hesap küçük adetli iş yapan atölyeye göredir; seri üretimde parça başı süre daha kısadır.
 //   kaba freze: talaş genişliği 0,4 D, derinliği 0,5 D, kesme değerleri üretici tablolarının alt ucu (Hartner, strobel-industry.de)
-//   ince freze ve bağlama başına söküp takma: quotedpart.com süre hesabı (çelik 4 in²/dk, paslanmaz 2,4, alüminyum 8, pirinç 10,4)
+//   ince freze: quotedpart.com süre hesabı (çelik 4 in²/dk, paslanmaz 2,4, alüminyum 8, pirinç 10,4)
 //   torna: 1045 çelik örneği, kaba 120 m/dk ve 0,25 mm, ince 180 m/dk ve 0,10 mm (mechcodex.com); diğer malzemeler oranlanmıştır
 //   delik: delik başına 0,3 dk yaklaşma ve puntalama (quotedpart.com), ilerleme Iscar SOLID DRILL aralığının alt ucu
-//   takım değişimi 6-12 sn, bağlama ve sıfırlama (anebon.com); çapak alma 3 dk ve ölçme 2 dk (quotebuddy.therness.com, braket örneği)
+//   takım değişimi 6-12 sn (anebon.com); çapak alma 3 dk ve ölçme 2 dk (quotebuddy.therness.com, braket örneği)
 // USE: takımın gerçekten talaş kaldırdığı oran; giriş, çıkış ve boşta gezme geri kalanıdır.
 const USE = 0.6, POWER = 5, CHANGE = 10 / 60; // POWER: tezgâhın kesmeye verebildiği güç, kW; CHANGE: takım değişimi, dk
+const CLAMP = 15; // bağlama başına söküp takma, hizalama ve sıfırlama, dk (atölye değeri)
 const RPM = { mill: 8000, turn: 2500 };
 // mill: kaba vc (m/dk), Ø10 takımda fz (mm); fine: ince freze, cm²/dk; ball: serbest yüzey, cm²/dk; z: ağız; turn: kaba vc, kaba f, ince vc, ince f; drill: vc, f / çap; kc: özgül kesme kuvveti N/mm²
 const CUT = {
@@ -40,19 +41,19 @@ function milling({ removed, faces, wide, c, loads, own }) {
   const rough = removed / cap(0.4 * D * 0.5 * D * feed, c) / USE;
   const finish = (faces.flat + faces.round + bores(faces.holes)) / 100 / c.fine + faces.free / 100 / c.ball;
   const tools = 4 + (faces.free > 0) + sizes(faces.holes); // yüzey, kaba, ince, pah; serbest yüzeyde küre, her delik çapına matkap
-  return { rough, finish, holes: drilling(faces.holes, c, RPM.mill), setup: loads * 3, other: tools * CHANGE + (own ? after(area(faces) / 100, 5) : 1) };
+  return { rough, finish, holes: drilling(faces.holes, c, RPM.mill), setup: loads * CLAMP, other: tools * CHANGE + (own ? after(area(faces) / 100, 5) : 1) };
 }
 function turning({ removed, faces, wide, c }) {
   const rough = removed / cap(speed(c.turn[0], wide, RPM.turn) * 1000 * c.turn[1] * 2, c) / USE; // 2 mm talaş derinliği
   const finish = (faces.flat + faces.round + faces.free + 2 * bores(faces.holes)) / (speed(c.turn[2], wide, RPM.turn) * 1000 * c.turn[3]) / USE; // delik içi daha yavaş işlenir
-  return { rough, finish, holes: drilling(faces.holes, c, RPM.turn), setup: 2 * 1.5, other: (4 + sizes(faces.holes)) * CHANGE + after(area(faces) / 100, 3) }; // iki yandan bağlama
+  return { rough, finish, holes: drilling(faces.holes, c, RPM.turn), setup: 2 * CLAMP, other: (4 + sizes(faces.holes)) * CHANGE + after(area(faces) / 100, 3) }; // iki yandan bağlama
 }
 const NONE = { flat: 0, round: 0, free: 0, holes: [] };
 const together = (a, b) => ({ flat: a.flat + b.flat, round: a.round + b.round, free: a.free + b.free, holes: [...a.holes, ...b.holes] });
 const area = f => f.flat + f.round + f.free + f.holes.reduce((s, [d, depth, n]) => s + Math.PI * d * depth * n, 0);
 // other: takım değiştirme, çapak alma ve ölçme. Bölümler 0,1 dakikaya yuvarlanır ki ekrandaki satırlar toplamı tutsun.
 export const PARTS = ['rough', 'finish', 'holes', 'setup', 'other'];
-const total = (p, k) => { const o = Object.fromEntries(PARTS.map(n => [n, Math.round(p[n] * k * 10) / 10])); return { ...o, min: Math.round(PARTS.reduce((s, n) => s + o[n], 0) * 10) / 10 }; };
+const total = (p, k) => { const o = Object.fromEntries(PARTS.map(n => [n, Math.round(p[n] * (n === 'setup' ? 1 : k) * 10) / 10])); return { ...o, min: Math.round(PARTS.reduce((s, n) => s + o[n], 0) * 10) / 10 }; };
 
 // type: 'block' ya da 'round'; stock: hammadde ölçüsü; volume: parçanın hacmi; main, side: yüzey dökümü (worker.js).
 // scale: kullanıcının kendi atölyesine göre düzeltmesi (Ayarlar), 1 = değişmez.
