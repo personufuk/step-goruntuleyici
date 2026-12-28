@@ -1,12 +1,12 @@
 // Teklif: parça için gereken işler işaretlenir, birim fiyatlar ayarlardan gelir, fiyat hesaplanır. PDF ve Excel çıktısı verir.
-import { share, safeName } from './paylas.js?v=6';
-import { materialButtons } from './agirlik.js?v=12';
-import { dims, stock, materialName, wrap, fold, seeable } from './liste.js?v=12';
-import { settings, prices, amount, money, percent, openSettings, firm, SYMBOL, WORKS, kinds, kindName, perKg } from './ayar.js?v=2';
-import { estimate } from './sure.js?v=2';
-import { pdf, width, clip, heading } from './resim.js?v=12';
+import { share, safeName } from './paylas.js?v=7';
+import { materialButtons } from './agirlik.js?v=13';
+import { dims, stock, materialName, wrap, fold, seeable } from './liste.js?v=13';
+import { settings, prices, amount, money, percent, openSettings, firm, SYMBOL, WORKS, kinds, kindName, perKg } from './ayar.js?v=3';
+import { estimate } from './sure.js?v=3';
+import { pdf, width, clip, heading } from './resim.js?v=13';
 import { xlsx, STYLE, firmRows } from './excel.js?v=3';
-import { t, today, LOCALE } from './dil.js?v=10';
+import { t, today, LOCALE } from './dil.js?v=11';
 
 const $ = id => document.getElementById(id);
 const fmt = (n, d = 2) => n.toLocaleString(LOCALE, { maximumFractionDigits: d });
@@ -90,7 +90,7 @@ export class Quote {
   work(r) {
     const key = r.units[0].key, pick = this.picks.get(key), faces = this.faces.get(key);
     if (!faces && !this.asked.has(key)) { this.asked.add(key); this.app.features(key, r.units[0].ids); }
-    const time = faces && r.volume !== null ? estimate({ type: r.type, stock: r.stock, volume: r.volume, material: r.material?.mixed ? null : r.material, scale: { turn: settings.pace.turn / 100, mill: settings.pace.mill / 100 }, ...faces }) : null;
+    const time = faces && r.volume !== null ? estimate({ type: r.type, stock: r.stock, size: r.size, volume: r.volume, material: r.material?.mixed ? null : r.material, scale: { turn: settings.pace.turn / 100, mill: settings.pace.mill / 100 }, ...faces }) : null;
     const auto = { material: true, turn: r.type === 'round', mill: r.type === 'block' || !!time?.mill };
     const on = Object.fromEntries(Object.keys(JOBS).map(k => [k, pick?.on[k] ?? auto[k] ?? false]));
     const min = Object.fromEntries(['turn', 'mill'].map(k => [k, pick?.[k] ?? time?.[k]?.min ?? null]));
@@ -219,7 +219,7 @@ export class Quote {
     $('quoteTimes').replaceChildren(...timed.flatMap(k => {
       const title = document.createElement('b'), list = document.createElement('dl'), p = w.time[k];
       title.textContent = k === 'turn' ? t('Tornalama süresi') : t('Frezeleme süresi');
-      for (const [name, v] of [[t('Kaba operasyonlar'), p.rough], [t('Finiş operasyonlar'), p.finish], [t('Delik operasyonları'), p.holes], [t('Bağlama ve sıfırlama'), p.setup], [t('Diğer (takım değişimi, çapak, ölçme)'), p.other], [t('TOPLAM'), p.min]]) {
+      for (const [name, v] of [[t('Kaba operasyonlar'), p.rough], [t('Finiş operasyonlar'), p.finish], [t('Delik operasyonları'), p.holes], [t('Bağlama ve sıfırlama'), p.setup], [t('Diğer (çapak, ölçme vb.)'), p.other], [t('TOPLAM'), p.min]]) {
         const a = document.createElement('dt'), b = document.createElement('dd');
         a.textContent = name; b.textContent = `${minutes(v)} ${t('dk')}`;
         list.append(a, b);

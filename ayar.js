@@ -1,6 +1,6 @@
 // Ayarlar ekranı: genel ayarlar, teklif ayarları, firma bilgisi ve logo. Hepsi yalnız cihazda saklanır.
-import { MATERIALS } from './agirlik.js?v=12';
-import { t, language, LOCALE } from './dil.js?v=10';
+import { MATERIALS } from './agirlik.js?v=13';
+import { t, language, LOCALE } from './dil.js?v=11';
 
 const $ = id => document.getElementById(id), KEY = 'ayarlar';
 const START = { theme: '', recent: true, raw: { block: [5, 5, 5], round: [5, 10] }, currency: language() === 'tr' ? 'TRY' : 'EUR', prices: {}, profit: 0, vat: 0, own: { heat: [], coat: [] }, weighed: [], pace: { turn: 100, mill: 100 }, firm: {}, logo: null };

@@ -283,7 +283,7 @@ function faces(ids) {
   const make = () => ({ flat: 0, round: 0, free: 0, found: new Map() }), main = make(), side = make(), tilted = [];
   for (const id of ids) shapes.get(id).face.forEach((face, n) => {
     const area = faceAreas.get(id)[n], kind = kernel.surfaceType(face);
-    if (kind === 'plane') { const d = unit(arr(kernel.surfaceData(face).normal)), to = !axis || along(d) ? main : side; to.flat += area; if (!axis) tilted.push({ d, area }); return; }
+    if (kind === 'plane') { const s = kernel.surfaceData(face), d = unit(arr(s.normal)), to = !axis || along(d) ? main : side; to.flat += area; tilted.push({ d, area, p: arr(s.location) }); return; }
     if (!['cylinder', 'cone', 'sphere', 'torus'].includes(kind)) { (axis ? side : main).free += area; return; }
     const s = kernel.surfaceData(face), p = arr(s.location), d = s.axis ? unit(arr(s.axis)) : null;
     const to = !axis || off(p) < 1e-3 * axis.r + 1e-3 && (kind === 'sphere' || d && along(d)) ? main : side;
@@ -297,17 +297,30 @@ function faces(ids) {
   });
   // Bloğun kaç ayrı yönden işlendiği: delik eksenleri ve belirgin eğik yüzeyler. Pah kadar küçük eğik yüzey yön saymaz.
   const ways = [], meet = (a, b) => Math.abs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2]), way = d => { if (!ways.some(w => meet(w, d) > 0.9999)) ways.push(d); };
-  if (!axis) {
-    for (const h of main.found.values()) if (h.sweep > Math.PI * 1.9) way(h.d);
-    const all = main.flat + main.round + main.free, [first] = ways;
-    if (first) for (const { d, area } of tilted) if (area > all * 0.02 && meet(d, first) > 0.01 && meet(d, first) < 0.9999) way(d);
-  }
+  for (const h of [...main.found.values(), ...side.found.values()]) if (h.sweep > Math.PI * 1.9) way(h.d);
+  const all = [main, side].reduce((n, f) => n + f.flat + f.round + f.free, 0), [first] = ways;
+  if (first) for (const { d, area } of tilted) if (area > all * 0.02 && meet(d, first) > 0.01 && meet(d, first) < 0.9999) way(d);
+  // Bloğun düz yüzeyleri: face: en geniş yöndeki alın ve tabanlar, edge: parçanın dış çevresi, wall: cep ve basamak duvarları.
+  const sort = () => {
+    const groups = [];
+    for (const { d, area, p } of tilted) {
+      let g = groups.find(o => meet(o.d, d) > 0.9999);
+      if (!g) groups.push(g = { d, total: 0, list: [] });
+      g.total += area; g.list.push([g.d[0] * p[0] + g.d[1] * p[1] + g.d[2] * p[2], area]);
+    }
+    const flats = { face: 0, edge: 0, wall: 0 };
+    groups.sort((a, b) => b.total - a.total).forEach(({ list }, i) => {
+      const at = list.map(l => l[0]), low = Math.min(...at) + 0.01, high = Math.max(...at) - 0.01;
+      for (const [t, area] of list) flats[!i ? 'face' : t <= low || t >= high ? 'edge' : 'wall'] += area;
+    });
+    return flats;
+  };
   const close = ({ found, ...f }) => { // tam dönmeyen iç silindir delik değil, cep köşesidir
     f.holes = [];
     for (const { r, area, sweep } of found.values()) if (sweep > Math.PI * 1.9) f.holes.push([r * 2, area / (2 * Math.PI * r), 1]); else f.round += area;
     return f;
   };
-  return { main: { ...close(main), ways: Math.min(ways.length, 5) }, side: axis ? close(side) : null };
+  return { main: { ...close(main), ways: Math.min(ways.length, 5), flats: sort() }, side: axis ? close(side) : null };
 }
 
 /* ---------- teklif için parça üzerinde seçim ---------- */

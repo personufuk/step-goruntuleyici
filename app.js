@@ -1,20 +1,20 @@
 import * as THREE from 'three';
 import { Section } from './kesit.js?v=2';
-import { openDrawing } from './cizim.js?v=13';
-import { Weight, MATERIALS } from './agirlik.js?v=12';
-import { PartList } from './liste.js?v=12';
+import { openDrawing } from './cizim.js?v=14';
+import { Weight, MATERIALS } from './agirlik.js?v=13';
+import { PartList } from './liste.js?v=13';
 import { spread } from './ayir.js?v=1';
-import { Notes } from './notlar.js?v=11';
-import { share, safeName } from './paylas.js?v=6';
-import { native, weak, connect } from './uygulama.js?v=5';
-import { Quote } from './teklif.js?v=2';
-import { Saver, open as openRecord } from './kaydet.js?v=2';
+import { Notes } from './notlar.js?v=12';
+import { share, safeName } from './paylas.js?v=7';
+import { native, weak, connect } from './uygulama.js?v=6';
+import { Quote } from './teklif.js?v=3';
+import { Saver, open as openRecord } from './kaydet.js?v=3';
 import { recent, remember as keepRecent, take, clearRecent } from './son.js?v=1';
-import { settings, KINDS, kinds, addKind, prices, priced, setPrices, percent, WORKS, amount, openSettings, connectSettings, showSettings } from './ayar.js?v=2';
+import { settings, KINDS, kinds, addKind, prices, priced, setPrices, percent, WORKS, amount, openSettings, connectSettings, showSettings } from './ayar.js?v=3';
 import { Undo } from './geri.js?v=1';
 import { indexOf, thickness, cavity } from './secim.js?v=1';
 import { remember, forget, unfinished } from './tasi.js?v=2';
-import { t, today, translatePage, setLanguage, language, LOCALE } from './dil.js?v=10';
+import { t, today, translatePage, setLanguage, language, LOCALE } from './dil.js?v=11';
 
 const $ = id => document.getElementById(id);
 const canvas = $('view');
@@ -1301,7 +1301,7 @@ let lastId = 0, run = 0, batchStart = 0, adding = false;
 function startWorker() {
   worker?.terminate();
   engineReady = false; engineRatio = 0; usedMB = 0; working = 0;
-  worker = new Worker(new URL('./worker.js?v=18', import.meta.url), { type: 'module', name: `${native ? 'uygulama' : ''} ${weak ? 'zayif' : ''}` });
+  worker = new Worker(new URL('./worker.js?v=19', import.meta.url), { type: 'module', name: `${native ? 'uygulama' : ''} ${weak ? 'zayif' : ''}` });
   worker.onmessage = ({ data }) => onWorker(data);
   worker.onerror = e => onWorker({ type: 'error', code: 'motor', detail: e.message || '' });
 }
