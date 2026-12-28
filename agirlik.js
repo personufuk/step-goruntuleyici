@@ -1,5 +1,5 @@
 // Ağırlık ve hacim: hacim okuyucudan kesin geometriyle gelir, malzeme parçaya atanır.
-import { t, LOCALE } from './dil.js?v=9';
+import { t, LOCALE } from './dil.js?v=10';
 
 const $ = id => document.getElementById(id);
 const fmt = (n, d) => n.toLocaleString(LOCALE, { maximumFractionDigits: d });
@@ -34,23 +34,28 @@ export function rough(mesh) {
   return { volume: Math.abs(volume), area, rough: true };
 }
 
-// app: { target() -> { name, meshes, one }, all() -> bütün parçalar, request(ids) }
+// app: { target() -> { name, meshes, one }, all() -> bütün parçalar, picked(), quantity(meshes), request(ids), track(değişiklik) }
 export class Weight {
   constructor(app) {
     this.app = app;
     this.known = new Map(); // parça no -> { volume, area }
     this.asked = new Set();
-    $('materials').append(...materialButtons((density, name) => this.assign(density, name)));
+    this.pending = null; // hepsine atanması onay bekleyen malzeme
+    $('materials').append(...materialButtons((density, name, off) => this.assign(off ? null : { density, name })));
+    $('weightYes').onclick = () => this.assign(this.pending, true);
+    $('weightNo').onclick = () => { this.pending = null; this.show(); };
     $('density').onchange = e => {
       const v = parseFloat(e.target.value.replace(',', '.'));
-      if (v > 0 && v < 100) this.assign(v, ''); else this.show();
+      if (v > 0 && v < 100) this.assign({ density: v, name: '' }); else this.show();
     };
   }
-  clear() { this.known.clear(); this.asked.clear(); }
+  clear() { this.pending = null; this.known.clear(); this.asked.clear(); }
   // Aynı parçanın bütün kopyaları aynı malzemeyi alır.
-  assign(density, name) {
-    const ids = new Set(this.app.target().meshes.map(m => m.userData.picks.id));
-    for (const m of this.app.all()) if (ids.has(m.userData.picks.id)) m.userData.material = { density, name };
+  // Seçili parça yokken birden çok parçaya atamadan önce sorulur.
+  assign(material, sure = false) {
+    const { meshes } = this.app.target(), ids = new Set(meshes.map(m => m.userData.picks.id));
+    this.pending = !sure && material && !this.app.picked() && this.app.quantity(meshes) > 1 ? material : null;
+    if (!this.pending) this.app.track(() => { for (const m of this.app.all()) if (ids.has(m.userData.picks.id)) m.userData.material = material; });
     this.show();
   }
   receive({ id, volume, area }, visible) { this.known.set(id, { ...this.known.get(id), volume, area, rough: false }); if (visible) this.show(); }
@@ -62,6 +67,10 @@ export class Weight {
   }
   show() {
     const { name, meshes, one } = this.app.target();
+    if (this.app.picked()) this.pending = null;
+    $('weightAsk').hidden = !this.pending;
+    $('materials').hidden = $('densityRow').hidden = !!this.pending;
+    if (this.pending) $('weightAskText').textContent = t('Parça seçmedin. {malzeme}, görünen {n} parçanın hepsine atansın mı? Tek parça için Vazgeç’e, sonra modelde parçaya dokun.', { malzeme: this.pending.name ? t(this.pending.name) : `${fmt(this.pending.density, 3)} g/cm³`, n: this.app.quantity(meshes) });
     const solid = meshes.filter(m => m.userData.picks.solid), open = meshes.length - solid.length;
     const ids = new Set(solid.map(m => m.userData.picks.id)), need = [...ids].filter(id => !this.asked.has(id));
     const first = one && solid.length && this.known.get(one.userData.picks.id)?.rough ? [one.userData.picks.id] : need; // bakılan parça öne geçer

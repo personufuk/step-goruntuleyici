@@ -1,10 +1,10 @@
 // Parça listesi: aynı parçaları toplar, hammadde ölçüsünü hesaplar, PDF ve Excel tablosu yazar.
-import { share, safeName } from './paylas.js?v=5';
-import { materialButtons } from './agirlik.js?v=11';
-import { pdf, width, clip, heading } from './resim.js?v=11';
-import { t, today, LOCALE } from './dil.js?v=9';
-import { xlsx, STYLE, column, firmRows } from './excel.js?v=2';
-import { settings, firm, openSettings } from './ayar.js?v=1';
+import { share, safeName } from './paylas.js?v=6';
+import { materialButtons } from './agirlik.js?v=12';
+import { pdf, width, clip, heading } from './resim.js?v=12';
+import { t, today, LOCALE } from './dil.js?v=10';
+import { xlsx, STYLE, column, firmRows } from './excel.js?v=3';
+import { settings, firm, openSettings } from './ayar.js?v=2';
 
 const $ = id => document.getElementById(id);
 const fmt = (n, d = 2) => n.toLocaleString(LOCALE, { maximumFractionDigits: d });
@@ -50,7 +50,7 @@ export function measureUnit(meshes, infos, turn) {
 }
 
 /* ---------- liste ---------- */
-// app: { parts() -> yüzeyi olan bütün parçalar, name(mesh), group(mesh), title() -> dosya adları, weight }
+// app: { parts() -> yüzeyi olan bütün parçalar, name(mesh), group(mesh), title() -> dosya adları, weight, look(satır, düğme yazısı, dönüş), track(değişiklik) }
 export class PartList {
   constructor(app) {
     this.app = app;
@@ -65,8 +65,8 @@ export class PartList {
     $('bomClose').onclick = () => this.close();
     $('bomFilter').onclick = e => { if (e.target.dataset.only !== undefined) { this.only = !!e.target.dataset.only; this.show(); } };
     $('bomRaw').onchange = e => { this.raw.on = e.target.checked; this.show(); };
-    $('bomPads').onchange = e => { const { kind, at } = e.target.dataset, v = number(e.target.value); if (v !== null) this.raw[kind][at] = v; this.show(); };
-    $('bomRows').onclick = e => { const b = e.target.closest('button'); if (b) { this.editing = this.rows[b.dataset.i].units; this.show(); $('bomEdit').scrollTop = 0; } };
+    $('bomPads').onchange = e => { const { kind, at } = e.target.dataset, v = number(e.target.value); if (v !== null) this.app.track(() => { this.raw[kind][at] = v; }); this.show(); };
+    $('bomRows').onclick = e => { const b = e.target.closest('button'); if (b?.dataset.see) return this.see(this.rows[b.dataset.see]); if (b) { this.editing = this.rows[b.dataset.i].units; this.show(); $('bomEdit').scrollTop = 0; } };
     $('bomDone').onclick = () => { this.editing = null; this.show(); };
     $('bomMaterials').append(...materialButtons((density, name, off) => this.material(off ? null : { density, name })));
     $('bomDensity').onchange = e => { const v = number(e.target.value); if (v > 0 && v < 100) this.material({ density: v, name: '' }); else if (!e.target.value.trim()) this.material(null); else this.show(); };
@@ -82,10 +82,12 @@ export class PartList {
   close() { $('bom').hidden = true; this.editing = this.file = this.excel = null; this.turn++; }
   material(material, units = this.editing) {
     const ids = new Set(units.flatMap(u => u.ids));
-    for (const m of this.app.parts()) if (ids.has(m.userData.picks.id)) m.userData.material = material;
+    this.app.track(() => { for (const m of this.app.parts()) if (ids.has(m.userData.picks.id)) m.userData.material = material; });
     this.show();
   }
-  adjust(change, units = this.editing) { for (const u of units) { const o = this.own.get(u.key) || {}; change(o); this.own.set(u.key, o); } this.show(); }
+  adjust(change, units = this.editing) { this.app.track(() => { for (const u of units) { const o = this.own.get(u.key) || {}; change(o); this.own.set(u.key, o); } }); this.show(); }
+  // Listeyi kapatıp yalnız o parçayı gösterir, dönünce liste kaldığı yerden açılır.
+  see(r) { const y = $('bomRows').scrollTop; $('bom').hidden = true; this.app.look(r, t('Parça listesine geri dön'), () => { $('bom').hidden = false; this.show(); $('bomRows').scrollTop = y; }); }
 
   // Bir parçanın gövdeleri; yönü bilinmiyorsa okuyucudan ister.
   turnOf(meshes) {
@@ -172,7 +174,7 @@ export class PartList {
       head.append(el('b', '', r.name), el('span', '', t('{n} adet', { n: r.count })));
       b.append(head, el('span', 'soft', `${r.sized ? '' : '≈ '}${dims(r)} mm${r.loose ? ' *' : ''}`), el('span', r.material ? 'soft' : 'soft none', `${materialName(r.material) || t('Malzeme seç')}${r.grams !== null ? ` · ${r.ready ? '' : '≈ '}${kg(r.grams)} kg` : r.material && r.volume === null ? ` · ${t('hacim yok')}` : ''}`));
       if (this.raw.on) b.append(el('span', 'soft', [t('Hammadde: {olcu} mm', { olcu: stock(r) }), r.stockGrams !== null && `${kg(r.stockGrams)} kg`, r.special && t('özel pay')].filter(Boolean).join(' · ')));
-      return b;
+      return seeable(b, i);
     }));
     if (!this.rows.length) $('bomRows').append(el('p', 'empty', t('Malzemesi girilmiş parça yok. “Tüm liste”de bir parçaya dokunup malzemesini seç.')));
     $('bomRows').scrollTop = y;
@@ -209,6 +211,13 @@ export class PartList {
     this.excel = new File([table], `${name}.xlsx`, { type: table.type });
     $('bomShare').disabled = $('bomExcel').disabled = false;
   }
+}
+// Liste satırı ve kenarındaki "Parçayı gör" düğmesi
+export function seeable(b, i) {
+  const row = document.createElement('div'), see = document.createElement('button');
+  row.className = 'item'; see.className = 'see'; see.type = 'button'; see.dataset.see = i; see.textContent = t('Parçayı gör');
+  row.append(b, see);
+  return row;
 }
 export const dims = r => r.type === 'round' ? `Ø${fmt(r.bar[0])} × ${fmt(r.bar[1])}` : r.size.map(v => fmt(v)).join(' × ');
 export const stock = r => r.type === 'round' ? `Ø${fmt(r.stock[0])} × ${fmt(r.stock[1])}` : r.stock.map(v => fmt(v)).join(' × ');

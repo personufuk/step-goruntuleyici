@@ -1,63 +1,72 @@
-// İşleme süresi tahmini: kaba talaş + ince işleme + delikler + bağlama ve takım değiştirme. Sonuç dakikadır.
-// Kesme değerleri üretici tablolarından:
-//   freze: Hartner, sert metal parmak freze Ø10 (hartner.de, fraeswerkzeuge_en.pdf); plastik: strobel-industry.de kesme değerleri tablosu
-//   torna: strobel-industry.de, aralıkların ortası; matkap: Iscar SOLID DRILL kataloğu, aralıkların ortası (pirinç, bronz ve plastik ilerlemesi varsayım)
-// Kesme dışı süreler: takım değişimi 5-10 sn (cncoptimization.com), torna 1-2 sn, söküp bağlama 40 sn (quotebuddy.therness.com).
-// USE: takımın gerçekten talaş kaldırdığı oran. Kaynaklarda kesme dışı pay %40-70 verilir, ortası alındı.
-const USE = 0.5, POWER = 5; // tezgâhın kesmeye verebildiği güç, kW
-const RPM = { mill: 10000, turn: 3000 };
-// mill: kaba vc, kaba fz, ince vc, ince fz (m/dk, mm; Ø10), z: ağız; turn: kaba vc, kaba f, ince vc, ince f; drill: vc, f / çap; kc: özgül kesme kuvveti N/mm²
+// İşleme süresi tahmini: kaba talaş + ince işleme + delikler + bağlama, takım değiştirme, çapak alma ve ölçme. Sonuç dakikadır.
+// Hesap küçük adetli iş yapan atölyeye göredir; seri üretimde parça başı süre daha kısadır.
+//   kaba freze: talaş genişliği 0,4 D, derinliği 0,5 D, kesme değerleri üretici tablolarının alt ucu (Hartner, strobel-industry.de)
+//   ince freze ve bağlama başına söküp takma: quotedpart.com süre hesabı (çelik 4 in²/dk, paslanmaz 2,4, alüminyum 8, pirinç 10,4)
+//   torna: 1045 çelik örneği, kaba 120 m/dk ve 0,25 mm, ince 180 m/dk ve 0,10 mm (mechcodex.com); diğer malzemeler oranlanmıştır
+//   delik: delik başına 0,3 dk yaklaşma ve puntalama (quotedpart.com), ilerleme Iscar SOLID DRILL aralığının alt ucu
+//   takım değişimi 6-12 sn, bağlama ve sıfırlama (anebon.com); çapak alma 3 dk ve ölçme 2 dk (quotebuddy.therness.com, braket örneği)
+// USE: takımın gerçekten talaş kaldırdığı oran; giriş, çıkış ve boşta gezme geri kalanıdır.
+const USE = 0.6, POWER = 5, CHANGE = 10 / 60; // POWER: tezgâhın kesmeye verebildiği güç, kW; CHANGE: takım değişimi, dk
+const RPM = { mill: 8000, turn: 2500 };
+// mill: kaba vc (m/dk), Ø10 takımda fz (mm); fine: ince freze, cm²/dk; ball: serbest yüzey, cm²/dk; z: ağız; turn: kaba vc, kaba f, ince vc, ince f; drill: vc, f / çap; kc: özgül kesme kuvveti N/mm²
 const CUT = {
-  steel: { mill: [200, 0.07, 280, 0.055], z: 4, turn: [180, 0.25, 250, 0.12], drill: [100, 0.025], kc: 2000 },
-  stainless: { mill: [120, 0.055, 140, 0.05], z: 4, turn: [150, 0.2, 200, 0.1], drill: [50, 0.0115], kc: 2400 },
-  iron: { mill: [180, 0.07, 220, 0.06], z: 4, turn: [180, 0.3, 250, 0.15], drill: [95, 0.035], kc: 1200 },
-  aluminium: { mill: [600, 0.07, 1000, 0.06], z: 3, turn: [500, 0.3, 700, 0.12], drill: [185, 0.035], kc: 700 },
-  brass: { mill: [300, 0.055, 400, 0.055], z: 3, turn: [250, 0.2, 350, 0.1], drill: [100, 0.02], kc: 800 },
-  plastic: { mill: [250, 0.1, 300, 0.08], z: 3, turn: [250, 0.25, 350, 0.12], drill: [80, 0.025], kc: 200 },
+  steel: { mill: [140, 0.05], fine: 25.8, ball: 3, z: 4, turn: [120, 0.25, 180, 0.1], drill: [70, 0.018], kc: 2000 },
+  stainless: { mill: [90, 0.045], fine: 15.5, ball: 2, z: 4, turn: [90, 0.2, 130, 0.1], drill: [35, 0.01], kc: 2400 },
+  iron: { mill: [130, 0.055], fine: 22, ball: 3, z: 4, turn: [110, 0.28, 160, 0.12], drill: [70, 0.022], kc: 1200 },
+  aluminium: { mill: [350, 0.06], fine: 51.6, ball: 6, z: 3, turn: [300, 0.25, 400, 0.12], drill: [130, 0.025], kc: 700 },
+  brass: { mill: [220, 0.05], fine: 51.6, ball: 5, z: 3, turn: [180, 0.2, 250, 0.1], drill: [80, 0.018], kc: 800 },
+  plastic: { mill: [250, 0.08], fine: 51.6, ball: 6, z: 3, turn: [200, 0.25, 300, 0.12], drill: [80, 0.02], kc: 200 },
 };
 const NAMES = { 'Çelik': 'steel', 'Paslanmaz': 'stainless', 'Alüminyum': 'aluminium', 'Bronz': 'brass', 'Pirinç': 'brass', 'Dökme demir': 'iron', 'Delrin': 'plastic', 'Polyamid': 'plastic' };
 const kindOf = m => !m?.density ? 'steel' : NAMES[m.name] || (m.density < 2.2 ? 'plastic' : m.density < 4 ? 'aluminium' : m.density < 7.4 && m.density > 6.8 ? 'iron' : m.density > 8.2 ? 'brass' : 'steel');
 
 const speed = (vc, d, most) => Math.min(vc, Math.PI * d * most / 1000); // m/dk, tezgâhın devriyle sınırlı
 const cap = (q, c) => Math.min(q, POWER * 6e7 / c.kc); // mm³/dk
-// Delik: puntalama ve delme iki geçiş, her deliğe yaklaşma 0,1 dk. Ø20'den büyük delik matkapla değil, freze ya da torna kalemiyle işlenir.
+// Delik: 0,3 dk yaklaşma ve puntalama; 3 çaptan derin delikte takım talaş boşaltmak için geri çekilir, süre iki katına çıkar. Ø20'den büyük delik matkapla değil, freze ya da torna kalemiyle işlenir.
 const SMALL = 20;
 function drilling(holes, c, most) {
   let min = 0;
-  for (const [d, depth, n] of holes) if (d <= SMALL) min += n * (2 * (depth + 0.3 * d) / (speed(c.drill[0], d, most) * 1000 / (Math.PI * d) * c.drill[1] * d) + 0.1);
+  for (const [d, depth, n] of holes) if (d <= SMALL) min += n * ((depth + 0.6 * d) * (depth > 3 * d ? 2 : 1) / (speed(c.drill[0], d, most) * 1000 / (Math.PI * d) * c.drill[1] * d) + 0.3);
   return min;
 }
 const sizes = holes => new Set(holes.filter(h => h[0] <= SMALL).map(h => h[0].toFixed(1))).size;
 const bores = holes => holes.reduce((s, [d, depth, n]) => s + (d > SMALL ? Math.PI * d * depth * n : 0), 0);
 
-function milling({ removed, faces, wide, c, loads }) {
-  const D = wide < 30 ? 6 : wide < 150 ? 10 : 16, feed = (vc, fz) => speed(vc, D, RPM.mill) * 1000 / (Math.PI * D) * c.z * fz * D / 10;
-  const rough = removed / cap(0.5 * D * 0.75 * D * feed(c.mill[0], c.mill[1]), c) / USE;
-  const fine = feed(c.mill[2], c.mill[3]), finish = ((faces.flat + faces.round + bores(faces.holes)) / (0.5 * D) + faces.free / (0.03 * D)) / fine / USE; // düz yüzeyde yarım çap, serbest yüzeyde ince sıralar
-  return { rough, finish, holes: drilling(faces.holes, c, RPM.mill), idle: loads * 1.5 + (3 + (faces.free > 0) + sizes(faces.holes)) * 8 / 60 };
+// Çapak alma ve ölçme 5 dk; küçük parçada azalır, büyükte artar. cm²: parçanın yüzeyi.
+const after = (cm2, base) => base * Math.min(2, Math.max(0.3, cm2 / 300));
+
+function milling({ removed, faces, wide, c, loads, own }) {
+  const D = wide < 25 ? 6 : wide < 80 ? 10 : 16, feed = speed(c.mill[0], D, RPM.mill) * 1000 / (Math.PI * D) * c.z * c.mill[1] * D / 10;
+  const rough = removed / cap(0.4 * D * 0.5 * D * feed, c) / USE;
+  const finish = (faces.flat + faces.round + bores(faces.holes)) / 100 / c.fine + faces.free / 100 / c.ball;
+  const tools = 4 + (faces.free > 0) + sizes(faces.holes); // yüzey, kaba, ince, pah; serbest yüzeyde küre, her delik çapına matkap
+  return { rough, finish, holes: drilling(faces.holes, c, RPM.mill), setup: loads * 3, other: tools * CHANGE + (own ? after(area(faces) / 100, 5) : 1) };
 }
 function turning({ removed, faces, wide, c }) {
   const rough = removed / cap(speed(c.turn[0], wide, RPM.turn) * 1000 * c.turn[1] * 2, c) / USE; // 2 mm talaş derinliği
-  const finish = (faces.flat + faces.round + faces.free + bores(faces.holes)) / (speed(c.turn[2], wide, RPM.turn) * 1000 * c.turn[3]) / USE;
-  return { rough, finish, holes: drilling(faces.holes, c, RPM.turn), idle: 2 * 40 / 60 + (3 + sizes(faces.holes)) * 2 / 60 };
+  const finish = (faces.flat + faces.round + faces.free + 2 * bores(faces.holes)) / (speed(c.turn[2], wide, RPM.turn) * 1000 * c.turn[3]) / USE; // delik içi daha yavaş işlenir
+  return { rough, finish, holes: drilling(faces.holes, c, RPM.turn), setup: 2 * 1.5, other: (4 + sizes(faces.holes)) * CHANGE + after(area(faces) / 100, 3) }; // iki yandan bağlama
 }
 const NONE = { flat: 0, round: 0, free: 0, holes: [] };
 const together = (a, b) => ({ flat: a.flat + b.flat, round: a.round + b.round, free: a.free + b.free, holes: [...a.holes, ...b.holes] });
 const area = f => f.flat + f.round + f.free + f.holes.reduce((s, [d, depth, n]) => s + Math.PI * d * depth * n, 0);
-const total = p => ({ ...p, min: p.rough + p.finish + p.holes + p.idle });
+// other: takım değiştirme, çapak alma ve ölçme. Bölümler 0,1 dakikaya yuvarlanır ki ekrandaki satırlar toplamı tutsun.
+export const PARTS = ['rough', 'finish', 'holes', 'setup', 'other'];
+const total = (p, k) => { const o = Object.fromEntries(PARTS.map(n => [n, Math.round(p[n] * k * 10) / 10])); return { ...o, min: Math.round(PARTS.reduce((s, n) => s + o[n], 0) * 10) / 10 }; };
 
 // type: 'block' ya da 'round'; stock: hammadde ölçüsü; volume: parçanın hacmi; main, side: yüzey dökümü (worker.js).
+// scale: kullanıcının kendi atölyesine göre düzeltmesi (Ayarlar), 1 = değişmez.
 // { mill, turn }: gereken tezgâhların süresi, gerekmeyen null.
-export function estimate({ type, stock, volume, material, main, side }) {
+export function estimate({ type, stock, volume, material, main, side, scale = { turn: 1, mill: 1 } }) {
   const c = CUT[kindOf(material)];
   if (type === 'block') {
     const removed = Math.max(0, stock[0] * stock[1] * stock[2] - volume), wide = [...stock].sort((a, b) => a - b)[1];
-    return { turn: null, mill: total(milling({ removed, faces: together(main, side || NONE), wide, c, loads: 2 })) };
+    return { turn: null, mill: total(milling({ removed, faces: together(main, side || NONE), wide, c, loads: 1 + Math.max(1, main.ways || 1), own: true }), scale.mill) };
   }
   // Mil: eksen etrafındaki yüzeyler tornada, düz kesikler, yan delikler ve kanallar frezede işlenir.
   const removed = Math.max(0, Math.PI / 4 * stock[0] ** 2 * stock[1] - volume), other = side ? area(side) / (area(side) + area(main) || 1) : 0, milled = other > 0.02 || side?.holes.length > 0;
   return {
-    turn: total(turning({ removed: removed * (1 - (milled ? other : 0)), faces: main, wide: stock[0], c })),
-    mill: milled ? total(milling({ removed: removed * other, faces: side, wide: stock[0], c, loads: 1 })) : null,
+    turn: total(turning({ removed: removed * (1 - (milled ? other : 0)), faces: main, wide: stock[0], c }), scale.turn),
+    mill: milled ? total(milling({ removed: removed * other, faces: side, wide: stock[0], c, loads: 1, own: false }), scale.mill) : null,
   };
 }

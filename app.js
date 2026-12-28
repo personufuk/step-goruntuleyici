@@ -1,18 +1,20 @@
 import * as THREE from 'three';
 import { Section } from './kesit.js?v=2';
-import { openDrawing } from './cizim.js?v=12';
-import { Weight, MATERIALS } from './agirlik.js?v=11';
-import { PartList } from './liste.js?v=11';
+import { openDrawing } from './cizim.js?v=13';
+import { Weight, MATERIALS } from './agirlik.js?v=12';
+import { PartList } from './liste.js?v=12';
 import { spread } from './ayir.js?v=1';
-import { Notes } from './notlar.js?v=10';
-import { share, safeName } from './paylas.js?v=5';
-import { native, weak, connect } from './uygulama.js?v=4';
-import { Quote } from './teklif.js?v=1';
-import { Saver, open as openRecord } from './kaydet.js?v=1';
+import { Notes } from './notlar.js?v=11';
+import { share, safeName } from './paylas.js?v=6';
+import { native, weak, connect } from './uygulama.js?v=5';
+import { Quote } from './teklif.js?v=2';
+import { Saver, open as openRecord } from './kaydet.js?v=2';
 import { recent, remember as keepRecent, take, clearRecent } from './son.js?v=1';
-import { settings, KINDS, kinds, addKind, prices, priced, setPrices, percent, openSettings, connectSettings, showSettings } from './ayar.js?v=1';
-import { remember, forget, unfinished } from './tasi.js?v=1';
-import { t, today, translatePage, setLanguage, language, LOCALE } from './dil.js?v=9';
+import { settings, KINDS, kinds, addKind, prices, priced, setPrices, percent, WORKS, amount, openSettings, connectSettings, showSettings } from './ayar.js?v=2';
+import { Undo } from './geri.js?v=1';
+import { indexOf, thickness, cavity } from './secim.js?v=1';
+import { remember, forget, unfinished } from './tasi.js?v=2';
+import { t, today, translatePage, setLanguage, language, LOCALE } from './dil.js?v=10';
 
 const $ = id => document.getElementById(id);
 const canvas = $('view');
@@ -86,6 +88,8 @@ const size = new ResizeObserver(() => {
   if (!renderer) return;
   renderer.setPixelRatio(ratio());
   renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
+  if (!$('tapped').hidden) snug($('tappedName'));
+  if (fitted) fit(); // telefon çevrilince parça yeni alana oturur
   draw();
 });
 size.observe(canvas);
@@ -131,6 +135,27 @@ function fit() {
   cam.c.copy(mid).add(new THREE.Vector3((w - r.left - r.right) / 2 * px, (r.top + r.bottom - h) / 2 * px, 0).applyQuaternion(cam.q));
   draw();
 }
+// Uzun ad antete sığana kadar küçülür ve en çok dört satıra bölünür; gerekirse antet yükselir.
+function snug(el) {
+  const steps = [[16, 1], [14, 2], [12.5, 3], [11.5, 4]];
+  let lines = 1;
+  for (const [size, most] of steps) {
+    el.style.fontSize = `${size}px`;
+    lines = Math.round(el.scrollHeight / parseFloat(getComputedStyle(el).lineHeight));
+    if (lines <= most) break;
+  }
+  return Math.min(lines, 4);
+}
+function fitName() {
+  if ($('name').hidden) return;
+  const root = document.documentElement, was = root.dataset.lines;
+  root.dataset.lines = 1;
+  let now = snug($('fname'));
+  if (now > 1) { root.dataset.lines = 2; now = Math.max(2, snug($('fname'))); } // ölçü hücresi daralır, ada yer açılır
+  root.dataset.lines = now;
+  if (was !== String(now) && fitted) fit();
+}
+new ResizeObserver(fitName).observe($('name'));
 $('views').prepend(...VIEWS.map(([label, dir]) => {
   const b = document.createElement('button');
   b.type = 'button';
@@ -305,7 +330,7 @@ function drawMarks() {
   pen.setTransform(dpr, 0, 0, dpr, 0, 0);
   pen.clearRect(0, 0, w, h);
   if (mode === 'note') notes.paint(pen);
-  if (!['measure', 'align', 'note'].includes(mode)) return;
+  if (!['measure', 'align', 'note', 'aside'].includes(mode)) return;
   pen.lineCap = pen.lineJoin = 'round';
   const stroke = (pts, color, width, dash = []) => {
     pen.beginPath();
@@ -315,6 +340,13 @@ function drawMarks() {
     pen.setLineDash([]);
   };
   const dot = ([x, y], color, r = 6) => { pen.beginPath(); pen.arc(x, y, r, 0, 7); pen.fillStyle = color; pen.fill(); pen.lineWidth = 2; pen.strokeStyle = '#fff'; pen.stroke(); };
+  if (mode === 'aside') {
+    for (const { mesh, edges } of aside?.items || []) if (edges) {
+      const { edgeRanges: r, edgePoints: e } = mesh.userData.picks, mine = new Set(edges);
+      for (let g = 0; g < r.length; g += 3) if (mine.has(r[g + 2])) stroke(Array.from({ length: r[g + 1] }, (_, j) => toScreen(new THREE.Vector3().fromArray(e, (r[g] + j) * 3).applyMatrix4(mesh.matrixWorld))), COLORS[0], 4);
+    }
+    return;
+  }
   const seat = (p, c) => toScreen(onScreen(p, c));
   tool.picks.forEach((p, i) => {
     if (p.kind === 'vertex') dot(toScreen(p.at.clone()), COLORS[i]);
@@ -383,7 +415,7 @@ function listParts() {
   $('partsTitle').textContent = count + (hidden ? `, ${t('{n} gizli', { n: hidden }).replace(' ', '\u00a0')}` : '');
   $('showAll').disabled = !hidden;
   $('hiddenCount').textContent = hidden === all.length ? (hidden === 1 ? t('Parça gizli') : t('Tüm parçalar gizli')) : single ? t('{n} parça gizli', { n: hidden }) : t('{n} gövde gizli', { n: hidden });
-  $('hiddenNote').hidden = !hidden || mode === 'parts';
+  $('hiddenNote').hidden = !hidden || mode === 'parts' || !!aside;
   showTapped();
   if (mode !== 'parts') return;
   $('arrange').hidden = docs.length < 2;
@@ -435,9 +467,9 @@ $('list').onclick = e => {
   if (!b) return;
   const i = +b.parentElement.dataset.i, meshes = under(i);
   if (b.className === 'fold') { tree.folded.has(i) ? tree.folded.delete(i) : tree.folded.add(i); listParts(); }
-  if (b.className === 'eye') { show(meshes, !meshes.some(m => m.visible)); visibilityChanged(); }
+  if (b.className === 'eye') { view.run(() => show(meshes, !meshes.some(m => m.visible))); visibilityChanged(); }
   if (b.className === 'drop') closeDoc(docs.find(d => d.node === i));
-  if (b.className === 'only') { show(model.children.filter(o => o.isMesh), false); show(meshes, true); visibilityChanged(); fit(); }
+  if (b.className === 'only') { view.run(() => { show(allParts(), false); show(meshes, true); }); visibilityChanged(); fit(); }
   if (b.className === 'dot') { painting = i; $('paintName').textContent = b.parentElement.querySelector('.nm').textContent; showPaint(); sheet('paint'); }
   if (b.className === 'nm') { pickPart(i === tree.picked ? -1 : i); listParts(); }
 };
@@ -468,17 +500,22 @@ function showTapped() {
   const meshes = under(i), on = meshes.some(m => m.visible);
   $('tappedState').textContent = on ? t('Seçilen parça') : t('Gizlenen parça');
   $('tappedName').textContent = partName(meshes[0]);
+  snug($('tappedName'));
   $('tappedEye').textContent = on ? t('Gizle') : t('Göster');
   $('tappedOnly').hidden = allParts().length === meshes.length;
-  $('tappedOnly').disabled = on && shown().length === meshes.filter(m => m.visible).length;
+  // Yalnız o parça görünüyorken aynı düğme geri almaya döner.
+  const alone = on && shown().length === meshes.filter(m => m.visible).length;
+  $('tappedOnly').textContent = alone ? t('Geri al') : t('Yalnız');
+  $('tappedOnly').dataset.back = alone ? '1' : '';
+  $('tappedOnly').disabled = alone && !view.ready;
 }
 $('tappedEye').onclick = () => {
   const i = tree.tapped, meshes = under(i), on = !meshes.some(m => m.visible);
-  show(meshes, on);
+  view.run(() => show(meshes, on));
   if (on) pickPart(i);
   visibilityChanged();
 };
-$('tappedOnly').onclick = () => { const i = tree.tapped; show(allParts(), false); show(under(i), true); pickPart(i); visibilityChanged(); fit(); };
+$('tappedOnly').onclick = () => { const i = tree.tapped; if ($('tappedOnly').dataset.back) return view.back(); view.run(() => { show(allParts(), false); show(under(i), true); }); pickPart(i); visibilityChanged(); fit(); };
 function tapPart(clientX, clientY) {
   place();
   const r = canvas.getBoundingClientRect();
@@ -502,12 +539,42 @@ function emptyAt(clientX, clientY) {
 }
 function leave() { setMode(''); }
 
-/* ---------- ağırlık ---------- */
+/* ---------- geri alma ---------- */
+// view: gizleme, renk, saydamlık. data: malzeme, hammadde ve teklif bilgileri. Her biri kendi panellerindeki "Geri al" ile döner.
 const allParts = () => model.children.filter(o => o.isMesh);
+const undoable = kind => on => { for (const b of document.querySelectorAll(`[data-undo=${kind}]`)) b.disabled = !on; if (kind === 'view') { view.ready = on; showTapped(); } };
+const view = Object.assign(new Undo({
+  take: () => ({ text: '', list: allParts().map(m => [m, m.visible, m.userData.paint, m.userData.alpha]) }),
+  put({ list }) {
+    const moved = list.some(([m, on]) => m.visible !== on);
+    for (const [m, on, paint, alpha] of list) { show([m], on); Object.assign(m.userData, { paint, alpha }); dress(m); }
+    visibilityChanged();
+    if (!$('paint').hidden) showPaint();
+    if (moved) fit();
+  },
+  changed: undoable('view'),
+}), { ready: false });
+const data = new Undo({
+  take: () => ({ text: JSON.stringify([[...partList.own], partList.raw.block, partList.raw.round, [...quote.picks]]), list: allParts().map(m => [m, m.userData.material]) }),
+  put({ text, list }) {
+    const [own, block, round, picks] = JSON.parse(text);
+    for (const [m, material] of list) m.userData.material = material;
+    partList.own = new Map(own); Object.assign(partList.raw, { block, round }); quote.picks = new Map(picks);
+    weight.pending = null;
+    if (mode === 'weight') weight.show();
+    partList.show(); quote.show();
+  },
+  changed: undoable('data'),
+});
+const track = change => data.run(change);
+for (const b of document.querySelectorAll('[data-undo]')) b.onclick = () => { document.activeElement?.blur(); (b.dataset.undo === 'view' ? view : data).back(); };
+
+/* ---------- ağırlık ---------- */
 const compute = volumes => { if (!worker) startWorker(); worker.postMessage({ volumes }); };
 const weight = new Weight({
-  all: allParts,
+  all: allParts, track,
   picked: () => tree.picked >= 0,
+  quantity: meshes => partList.quantity(meshes.filter(drawable)),
   request: compute,
   target() {
     const meshes = tree.picked >= 0 ? under(tree.picked) : shown(), one = tree.picked >= 0 && meshes.length === 1 ? meshes[0] : null;
@@ -521,7 +588,7 @@ $('weightClose').onclick = leave;
 
 /* ---------- parça listesi ---------- */
 const partList = new PartList({
-  weight, request: compute,
+  weight, request: compute, track, look: peek,
   parts: () => allParts().filter(drawable),
   title: () => docs.map(d => d.name).join(', '),
   // Çok gövdeli bir ürün tek satırdır; dosyada başka ürün yoksa gövdeler ayrı ayrı yazılır.
@@ -551,13 +618,154 @@ $('bomBtn').onclick = () => partList.open();
 
 /* ---------- teklif ve ayarlar ---------- */
 const quote = new Quote({
-  list: partList,
+  list: partList, track, look: peek, choose,
   title: () => docs.map(d => d.name).join(', '),
   features: (unit, ids) => { if (!worker) startWorker(); worker.postMessage({ faces: { unit, ids } }); },
 });
 $('quoteBtn').onclick = () => { const picked = tree.picked >= 0 ? new Set(under(tree.picked).map(m => m.userData.picks.id)) : null; setMode(''); quote.open(picked); };
-connectSettings({ changed() { partList.show(); quote.show(); showRecent(); }, forget: () => clearRecent().then(showRecent) });
+connectSettings({ changed() { partList.show(); quote.show(); showRecent(); }, forget: () => clearRecent().then(showRecent), language: name => { if (name !== language()) { setLanguage(name); relabel(); } } });
 $('startSettings').onclick = $('infoSettings').onclick = () => openSettings();
+
+/* ---------- teklif ve listeden parçaya bakma, parça üzerinde seçim ---------- */
+// Yalnız o parça görünür; dönünce görünüm eskisi gibi olur. job yoksa yalnız bakılır.
+// items: seçilen yüzeyler { mesh, face } ya da konturlar { mesh, edges, thick, options, at }.
+let aside = null;
+function lookAt(r, more) {
+  const [{ key, ids }] = r.units, all = allParts().filter(m => drawable(m) && partList.app.group(m) === key), [first] = all;
+  const before = { seen: allParts().map(m => [m, m.visible]), cam: { q: cam.q.clone(), c: cam.c.clone(), scale: cam.scale }, fitted, cut: section.on };
+  setMode('');
+  aside = { items: [], past: [], sum: null, ask: 0, single: false, own: null, before, ...more, name: r.name, ids, meshes: lone(first) ? [first] : all.filter(m => m.userData.unit.node === first.userData.unit.node) };
+  section.on = false;
+  show(allParts(), false);
+  show(aside.meshes, true);
+  document.documentElement.dataset.aside = ''; // araç çubuğu yerini panele bırakır
+  setMode('aside');
+  visibilityChanged();
+  showAside();
+  look(VIEWS[0][1]); // panelin yüksekliği sonra değişmez, seçerken parça yerinden oynamaz
+}
+function peek(r, label, back) { lookAt(r, { label, back }); }
+function choose(r, job, title, sel, done) {
+  lookAt(r, { job, title, back: done, edge: job === 'wire', kept: sel });
+  const mesh = b => aside.meshes.find(m => m.userData.picks.id === aside.ids[b]);
+  if (sel?.at) aside.items = sel.at.flatMap(([b, list, thick]) => !mesh(b) ? [] : aside.edge ? [{ mesh: mesh(b), edges: list, thick }] : list.map(face => ({ mesh: mesh(b), face })));
+  if (sel?.all) aside.items = everyFace();
+  aside.own = sel?.thick ?? null;
+  total();
+}
+function closeAside(result) {
+  const { before, back } = aside;
+  dropGlow();
+  aside = null;
+  delete document.documentElement.dataset.aside;
+  for (const [m, on] of before.seen) show([m], on);
+  section.on = before.cut;
+  setMode('');
+  visibilityChanged();
+  Object.assign(cam, before.cam);
+  fitted = before.fitted;
+  draw();
+  back(result);
+}
+const everyFace = () => aside.meshes.flatMap(mesh => { const f = mesh.userData.picks.faceRanges, faces = new Set(); for (let g = 2; g < f.length; g += 3) faces.add(f[g]); return [...faces].map(face => ({ mesh, face })); });
+const same = (a, b) => a.mesh === b.mesh && a.face === b.face && String(a.edges) === String(b.edges);
+function change(items) { aside.past.push({ items: aside.items, own: aside.own }); aside.items = items; aside.own = null; total(); }
+function dropGlow() { if (aside?.glow) { scene.remove(aside.glow); for (const o of aside.glow.children) { o.geometry.dispose(); o.material.dispose(); } aside.glow = null; } }
+function paintAside() {
+  dropGlow();
+  aside.glow = new THREE.Group();
+  if (!aside.edge) for (const mesh of aside.meshes) {
+    const faces = new Set(aside.items.filter(i => i.mesh === mesh).map(i => i.face));
+    if (!faces.size) continue;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', mesh.geometry.getAttribute('position'));
+    g.setIndex(new THREE.BufferAttribute(indexOf(mesh, faces), 1));
+    const o = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: COLORS[0], transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+    o.matrixAutoUpdate = false;
+    o.matrix.copy(mesh.matrix);
+    aside.glow.add(o);
+  }
+  scene.add(aside.glow);
+}
+// Seçilenlerin kesin toplamını okuyucudan ister. Yüzeyler gövde gövde, konturlar tek tek toplanır.
+function total() {
+  const { items, edge } = aside;
+  aside.sum = null;
+  paintAside(); showAside(); draw();
+  const by = new Map();
+  if (!edge) for (const { mesh, face } of items) by.set(mesh, [...(by.get(mesh) || []), face]);
+  aside.groups = edge ? items.map(i => [i.mesh, i.edges]) : [...by];
+  if (items.length) asking({ sum: { kind: edge ? 'edge' : 'face', items: aside.groups.map(([m, list]) => [m.userData.picks.id, list]) } });
+}
+function asking(what, mesh = null, outer = false) { if (!worker) startWorker(); Object.assign(aside, { tapped: mesh, outer }); worker.postMessage({ choose: { ask: ++aside.ask, ...what } }); }
+function onChosen(m) {
+  if (!aside || m.ask !== aside.ask) return;
+  if (m.sums) {
+    const value = m.sums.reduce((n, s) => n + s.value, 0);
+    aside.sum = aside.edge ? { length: value, area: m.sums.reduce((n, s, i) => n + s.value * (aside.items[i].thick || 0), 0) } : { area: value, volume: aside.job === 'sink' ? m.sums.reduce((n, s, i) => n + s.groups.reduce((v, g) => v + cavity(aside.groups[i][0], g), 0), 0) : 0 };
+    return showAside();
+  }
+  const mesh = aside.tapped, options = (m.contours || []).map(c => ({ mesh, edges: c.edges, thick: thickness(mesh, c) }));
+  if (!options.length) return showAside(t('Burada kontur bulunamadı. Başka bir kenara dokun.'));
+  // Aynı kenara yeniden dokununca sıradaki kontura geçilir, seçenek kalmayınca seçim kalkar.
+  const now = aside.items.findIndex(i => options.some(o => same(o, i))), rest = aside.items.filter((_, i) => i !== now);
+  const next = now < 0 ? options[0] : aside.outer ? options[0] : options[options.findIndex(o => same(o, aside.items[now])) + 1];
+  change(next ? [...rest, next] : rest);
+}
+function tapAside(x, y) {
+  if (!aside.job) return;
+  tool.kind = aside.edge ? 'edge' : 'face';
+  const p = pick(x, y);
+  tool.kind = '';
+  if (!p || p.cap) return showAside(aside.edge ? t('Burada kenar yok. Biraz yakınlaştırıp yeniden dene.') : t('Modelin üstüne dokun.'));
+  if (aside.edge) return asking({ contour: { part: p.mesh.userData.picks.id, edge: p.index, single: aside.single } }, p.mesh);
+  const item = { mesh: p.mesh, face: p.index }, rest = aside.items.filter(i => !same(i, item));
+  change(rest.length < aside.items.length ? rest : [...aside.items, item]);
+}
+function showAside(note = '') {
+  const { job, edge, items, sum, label, title, name } = aside, count = items.length;
+  for (const id of ['asideUndo', 'asideLead', 'asideTools', 'asideBack']) $(id).hidden = !job;
+  $('asideKinds').hidden = !edge;
+  $('asideName').textContent = job ? `${title}: ${edge ? t('Kontur seç') : t('Yüzey seç')}` : name;
+  $('asideDone').textContent = job ? t('Tamam') : label;
+  if (!job) { $('asideText').textContent = t('Yalnız bu parça görünüyor. Parmağınla çevirebilirsin.'); $('asideThick').hidden = true; return; }
+  const flat = v => fmt(v, 2), thick = !edge || !sum ? null : aside.own ?? (sum.area ? sum.area / sum.length : null);
+  $('asideLead').textContent = !count ? '–' : !sum ? '…' : edge ? thick ? `${flat(sum.length * thick)} mm²` : '–' : job === 'sink' ? sum.volume ? `${flat(sum.volume / 1000)} cm³` : '–' : job === 'coat' ? `${flat(sum.area / 1e4)} dm²` : `${flat(sum.area / 100)} cm²`;
+  let text = note;
+  if (!text && !count) text = edge ? t('Kesilecek konturun bir kenarına dokun. Başka kontur seçilirse aynı kenara yeniden dokun.') : job === 'sink' ? t('Erozyonla açılacak cebin tabanına ve bütün yan duvarlarına dokun.') : t('İşlenecek yüzeylere tek tek dokun.');
+  if (!text && !sum) text = t('Hesaplanıyor');
+  if (!text && edge) text = thick ? t('Kontur {uzunluk} mm × kalınlık {kalinlik} mm. Kalınlığı değiştirebilirsin.', { uzunluk: fmt(sum.length, 1), kalinlik: flat(thick) }) : t('Kalınlık bulunamadı, elle yaz.');
+  if (!text && job === 'sink' && !sum.volume) text = t('Hacim bulunamadı. Cebin tabanıyla birlikte bütün yan duvarlarını seç.');
+  $('asideText').textContent = text || t('{n} yüzey seçildi', { n: count });
+  $('asideThick').hidden = !edge;
+  $('asideThickIn').disabled = !count;
+  if ($('asideThickIn') !== document.activeElement) $('asideThickIn').value = thick ? flat(thick) : '';
+  for (const b of $('asideKinds').children) b.setAttribute('aria-pressed', !!b.dataset.single === aside.single);
+  $('asideAll').textContent = edge ? t('Tüm dış kontur') : t('Tüm yüzeyler');
+  $('asideAll').hidden = job === 'sink';
+  $('asideTools').classList.toggle('one', job === 'sink');
+  $('asideClear').disabled = !count;
+  $('asideUndo').disabled = !aside.past.length;
+  $('asideDone').disabled = count > 0 && (!sum || edge && !thick);
+}
+$('asideKinds').onclick = e => { const { single } = e.target.dataset; if (single !== undefined) { aside.single = !!single; showAside(); } };
+$('asideThickIn').onchange = e => { const v = amount(e.target.value); e.target.blur(); if (aside) { aside.own = v > 0 && v < 1e5 ? v : null; showAside(); } };
+$('asideAll').onclick = () => {
+  if (!aside.edge) return change(everyFace());
+  const [mesh] = [...aside.meshes].sort((a, b) => b.geometry.index.count - a.geometry.index.count);
+  asking({ contour: { part: mesh.userData.picks.id, edge: -1 } }, mesh, true);
+};
+$('asideClear').onclick = () => change([]);
+$('asideUndo').onclick = () => { Object.assign(aside, aside.past.pop()); total(); };
+$('asideBack').onclick = () => closeAside();
+$('asideDone').onclick = () => {
+  document.activeElement?.blur();
+  const { job, items, sum, edge, own, ids, groups } = aside, body = m => ids.indexOf(m.userData.picks.id);
+  if (!job) return closeAside();
+  if (!items.length) return closeAside(null);
+  if (!edge && job !== 'sink' && items.length === everyFace().length) return closeAside({ all: true });
+  closeAside(edge ? { at: items.map(i => [body(i.mesh), i.edges, i.thick]), length: sum.length, area: sum.area, thick: own } : { at: groups.map(([m, list]) => [body(m), list]), area: sum.area, ...(job === 'sink' && { volume: sum.volume }) });
+};
 
 /* ---------- kaydetme ---------- */
 // Dosyaya yazılacak kayıt. Parçalar, okuyucunun verdiği sıradaki yerleriyle (at) anılır; o sıra her açılışta aynıdır.
@@ -570,11 +778,12 @@ function recordOf(d, withPrices = true) {
     if (!drawable(m)) continue;
     const unit = partList.app.group(m), own = partList.own.get(unit), pick = withPrices && quote.picks.get(unit);
     if (units.has(unit) || !own && !pick) continue;
-    units.set(unit, { at: node - first, ...(own && { own: { type: own.type, block: own.block, round: own.round } }), ...(pick && { quote: { on: ['material', 'turn', 'mill', 'heat', 'coat'].map(k => pick.on[k] ?? null), qty: pick.qty, turn: pick.turn, mill: pick.mill, heat: pick.heat, coat: pick.coat, done: pick.done } }) });
+    units.set(unit, { at: node - first, ...(own && { own: { type: own.type, block: own.block, round: own.round } }), ...(pick && { quote: { on: JOBS.map(k => pick.on[k] ?? null), qty: pick.qty, turn: pick.turn, mill: pick.mill, heat: pick.heat, coat: pick.coat, own: pick.own, sel: pick.sel, done: pick.done } }) });
   }
   const { block, round } = partList.raw, raw = { block, round };
   return { v: 1, nodes: d.count, looks: [...groups].map(([k, at]) => ({ ...JSON.parse(k), at })), units: [...units.values()], ...(JSON.stringify(raw) !== JSON.stringify(settings.raw) && { raw }) };
 }
+const JOBS = ['material', 'turn', 'mill', 'heat', 'coat', 'grind', 'wire', 'sink', 'polish']; // dosyadaki sıra; eski dosyalar ilk beşini taşır, yeni iş sona eklenir
 const quoted = d => recordOf(d).units.some(u => u.quote);
 const dirty = d => JSON.stringify(recordOf(d)) !== d.kept;
 // Dosyadaki kaydı parçalara uygular. Dosya başka yerde yapılmış ya da bozulmuş olabilir: her değer denetlenir.
@@ -595,25 +804,34 @@ function restore(d) {
       const mesh = at.get(u.at), key = mesh && partList.app.group(mesh);
       if (!key) continue;
       if (u.own) { const o = { type: ['block', 'round'].includes(u.own.type) ? u.own.type : undefined, block: three(u.own.block, 3), round: three(u.own.round, 2) }; for (const k in o) if (!o[k]) delete o[k]; partList.own.set(key, o); }
-      if (u.quote) quote.picks.set(key, { on: Object.fromEntries(['material', 'turn', 'mill', 'heat', 'coat'].flatMap((k, i) => typeof u.quote.on?.[i] === 'boolean' ? [[k, u.quote.on[i]]] : [])), qty: num(u.quote.qty) || null, turn: num(u.quote.turn), mill: num(u.quote.mill), ...Object.fromEntries(['heat', 'coat'].map(k => [k, typeof u.quote[k] === 'string' ? addKind(k, u.quote[k]) : null])), done: !!u.quote.done });
+      if (u.quote) quote.picks.set(key, { on: Object.fromEntries(JOBS.flatMap((k, i) => typeof u.quote.on?.[i] === 'boolean' ? [[k, u.quote.on[i]]] : [])), qty: num(u.quote.qty) || null, turn: num(u.quote.turn), mill: num(u.quote.mill), ...Object.fromEntries(['heat', 'coat'].map(k => [k, typeof u.quote[k] === 'string' ? addKind(k, u.quote[k]) : null])), own: ownOf(u.quote.own), sel: selOf(u.quote.sel), done: !!u.quote.done });
     }
     if (docs.length === 1 && note.raw) for (const [k, n] of [['block', 3], ['round', 2]]) partList.raw[k] = three(note.raw[k], n) || partList.raw[k];
     offerPrices(note.prices);
   }
   d.kept = JSON.stringify(recordOf(d));
 }
+// Kayıttaki kendi fiyatlar ve parça üzerindeki seçimler; tanınmayan değer atılır.
+const CASH = ['TRY', 'EUR', 'USD'], count = v => typeof v === 'number' && v >= 0 && v < 1e12 ? v : null, whole = a => Array.isArray(a) && a.length < 1e5 && a.every(v => Number.isInteger(v) && v >= 0);
+const ownOf = o => Object.fromEntries(JOBS.filter(k => o?.[k] && CASH.includes(o[k].c)).map(k => [k, { v: count(o[k].v), c: o[k].c }]));
+const selOf = o => Object.fromEntries(['grind', 'wire', 'sink', 'polish', 'coat'].flatMap(k => {
+  const s = o?.[k];
+  if (s?.all === true) return k === 'wire' || k === 'sink' ? [] : [[k, { all: true }]];
+  if (!Array.isArray(s?.at) || !s.at.length || count(s.area) === null || !s.at.every(e => Array.isArray(e) && whole([e[0]]) && whole(e[1]))) return [];
+  return [[k, { at: s.at.map(([b, list, thick]) => k === 'wire' ? [b, list, count(thick)] : [b, list]), area: s.area, ...(k === 'sink' && { volume: count(s.volume) || 0 }), ...(k === 'wire' && { length: count(s.length) || 0, thick: count(s.thick) }) }]];
+}));
 const within = (i, root) => { for (; i >= 0; i = tree.nodes[i].parent) if (i === root) return true; return false; };
 // Dosyayla birim fiyat geldiyse: cihazda fiyat yoksa onlar kullanılır, varsa cihazdakiler kalır.
 function offerPrices(p) {
   if (!p || !['TRY', 'EUR', 'USD'].includes(p.currency) || Object.values(settings.prices).some(priced)) return;
-  const num = v => typeof v === 'number' && v >= 0 && v < 1e9 ? v : null, all = { material: {}, heat: {}, coat: {}, turn: num(p.turn), mill: num(p.mill) };
+  const num = v => typeof v === 'number' && v >= 0 && v < 1e9 ? v : null, all = { material: {}, heat: {}, coat: {}, ...Object.fromEntries(Object.keys(WORKS).map(k => [k, num(p[k])])) };
   for (const k of ['material', 'heat', 'coat']) for (const [name, v] of Object.entries(p[k] || {}).slice(0, 60)) { const known = k === 'material' ? KINDS.material.includes(name) && name : addKind(k, name); if (known && num(v)) all[k][known] = v; }
   if (Array.isArray(p.weighed)) settings.weighed = p.weighed.filter(n => kinds('coat').includes(n));
   Object.assign(settings, { profit: num(p.profit) || 0, vat: num(p.vat) || 0 });
   setPrices(p.currency, all);
 }
 const saver = new Saver({
-  docs: () => docs, priced: quoted,
+  docs: () => docs, priced: quoted, whole: d => recordOf(d),
   note: (d, withPrices) => ({ ...recordOf(d, withPrices), ...(withPrices && { prices: { currency: settings.currency, profit: settings.profit, vat: settings.vat, weighed: settings.weighed, ...prices() } }) }),
   async saved(d, file, handle) {
     Object.assign(d, { name: file.name, bytes: file.size, handle, kept: JSON.stringify(recordOf(d)) });
@@ -948,7 +1166,7 @@ function dress(mesh) { // parçanın o anki rengini ve saydamlığını uygular
   lines.material = alpha < 1 ? faintEdges : edgeMaterial;
 }
 function repaint(change) {
-  for (const m of under(painting)) { Object.assign(m.userData, change); dress(m); }
+  view.run(() => { for (const m of under(painting)) { Object.assign(m.userData, change); dress(m); } });
   showPaint();
   listParts();
   draw();
@@ -1042,6 +1260,7 @@ function lift(e) {
   if (fingers.size === 1) { const [f] = fingers.values(); pickPivot(f.x, f.y); }
   if (!fingers.size && e.type === 'pointerup' && moved < 8) {
     if (mode === 'note') { place(); if (!notes.tap(...inside(e))) leave(); }
+    else if (mode === 'aside') tapAside(...inside(e));
     else if (mode === 'measure' || mode === 'align') tapPick(e.clientX, e.clientY);
     else if (mode && emptyAt(e.clientX, e.clientY)) { leave(); lastTap = e.timeStamp; }
     else if (mode === 'weight') { tapPart(e.clientX, e.clientY); weight.show(); }
@@ -1082,7 +1301,7 @@ let lastId = 0, run = 0, batchStart = 0, adding = false;
 function startWorker() {
   worker?.terminate();
   engineReady = false; engineRatio = 0; usedMB = 0; working = 0;
-  worker = new Worker(new URL('./worker.js?v=17', import.meta.url), { type: 'module', name: `${native ? 'uygulama' : ''} ${weak ? 'zayif' : ''}` });
+  worker = new Worker(new URL('./worker.js?v=18', import.meta.url), { type: 'module', name: `${native ? 'uygulama' : ''} ${weak ? 'zayif' : ''}` });
   worker.onmessage = ({ data }) => onWorker(data);
   worker.onerror = e => onWorker({ type: 'error', code: 'motor', detail: e.message || '' });
 }
@@ -1102,6 +1321,7 @@ function onWorker(m) {
     return settle();
   }
   if (m.type === 'measured') return onMeasured(m);
+  if (m.type === 'chosen') return onChosen(m);
   if (m.type === 'faces') { quote.learn(m); return listSoon(); }
   if (m.type === 'oriented') { partList.learn(m); if (docs.length && allParts().length === 1) describeDocs(); return listSoon(); }
   if (m.type === 'size') return weight.measured(m);
@@ -1174,7 +1394,7 @@ async function openFiles(files, add = false, again = false) {
   const mine = run;
   await remember(good, { add, again });
   if (mine !== run) return;
-  if (!add) { $('fname').textContent = good.length > 1 ? t('{n} dosya', { n: good.length }) : good[0].name; $('fsub').textContent = $('fcount').textContent = ''; }
+  if (!add) { $('fname').textContent = good.length > 1 ? t('{n} dosya', { n: good.length }) : good[0].name; $('fsub').textContent = $('fcount').textContent = ''; fitName(); }
   next();
 }
 async function next() {
@@ -1199,7 +1419,9 @@ function finish(m) {
   if (under(j.node).length) {
     docs.push(Object.assign(j, m));
     try { restore(j); } catch (e) { console.warn('kayıt uygulanamadı', e); j.kept = JSON.stringify(recordOf(j)); }
-    if (settings.recent) keepRecent(j.source).then(showRecent);
+    if (resuming) j.kept = null; // kaydetme yarım kaldı, bilgiler henüz dosyada değil
+    view.clear(); data.clear();
+    if (settings.recent && !resuming) keepRecent(j.source).then(showRecent);
     delete j.source;
   }
   else problems.push(t('“{ad}” içinde gösterilecek parça yok.', { ad: j.name }));
@@ -1225,6 +1447,7 @@ async function closeDoc(d) {
   tree.tapped = -1;
   pickPart(-1);
   dropMeshes(d.node);
+  view.clear(); data.clear();
   docs = docs.filter(o => o !== d);
   notes.forget(d.move);
   worker?.postMessage({ forget: d.id });
@@ -1236,6 +1459,7 @@ async function closeDoc(d) {
   fit();
 }
 // Kuyruk bitti: görünümü, bilgiyi ve varsa sorunları göster.
+let resuming = false; // kaydederken kapanan sayfanın dosyaları açılıyor
 function settle() {
   forget();
   $('busy').hidden = true;
@@ -1248,6 +1472,8 @@ function settle() {
     if (docs.length > 1) setMode('parts');
     partList.prepare();
   } else { clear(); home(); }
+  if (resuming && docs.length) fail(t('Kaldığın yer geri geldi'), t('Telefon, kaydetme sırasında sayfayı yeniden başlattı. Girdiğin bilgiler duruyor. Dosyayı kaydettiğin yerde göremiyorsan yeniden kaydet.'));
+  resuming = false;
   if (problems.length) fail(docs.length ? t('Bazı şeyler açılamadı') : t('Dosya açılamadı'), problems.join(' '));
   problems = [];
   if (arrived) offerArrived();
@@ -1262,6 +1488,7 @@ function describeDocs(ms) {
   $('fname').textContent = docs.length > 1 ? t('{n} dosya', { n: docs.length }) : docs[0].name;
   $('fsub').textContent = size;
   $('fcount').textContent = fmt(partList.quantity(allParts().filter(drawable)) || allParts().length);
+  fitName();
   const rows = [
     ...(docs.length > 1 ? [[t('Dosya#adet'), fmt(docs.length)]] : []),
     [t('Dış ölçü (yaklaşık)'), size],
@@ -1278,6 +1505,8 @@ function describeDocs(ms) {
   }));
 }
 function clear() {
+  if (aside) { dropGlow(); aside = null; delete document.documentElement.dataset.aside; }
+  view.clear(); data.clear();
   section.stop();
   notes.clear();
   weight.clear();
@@ -1360,12 +1589,13 @@ function sheet(id) {
     $(button).setAttribute('aria-expanded', open);
     if (open) id = 'open';
   }
-  const PANELS = { measure: 'measureBtn', parts: 'partsBtn', section: 'viewBtn', draft: 'viewBtn', note: 'viewBtn', weight: 'infoBtn', align: 'partsBtn', apart: 'viewBtn' };
+  const PANELS = { measure: 'measureBtn', parts: 'partsBtn', section: 'viewBtn', draft: 'viewBtn', note: 'viewBtn', weight: 'infoBtn', align: 'partsBtn', apart: 'viewBtn', aside: 'infoBtn' };
   for (const panel in PANELS) $(panel).hidden = mode !== panel || id === 'open';
   for (const button of new Set(Object.values(PANELS))) $(button).setAttribute('aria-pressed', PANELS[mode] === button);
   showTapped();
 }
 function setMode(next) {
+  if (aside && next !== 'aside') return closeAside();
   mode = next;
   tree.tapped = -1;
   clearPicks();
@@ -1429,7 +1659,7 @@ $('cancel').onclick = () => {
 };
 $('measureBtn').onclick = () => setMode(mode === 'measure' ? '' : 'measure');
 $('partsBtn').onclick = () => setMode(mode === 'parts' ? '' : 'parts');
-$('showAll').onclick = $('hiddenNote').onclick = () => { show(model.children.filter(o => o.isMesh), true); visibilityChanged(); fit(); };
+$('showAll').onclick = $('hiddenNote').onclick = () => { view.run(() => show(allParts(), true)); visibilityChanged(); fit(); };
 $('clear').onclick = () => { clearPicks(); showMeasure(); };
 $('kinds').onclick = e => {
   const b = e.target.closest('button');
@@ -1467,6 +1697,12 @@ else if ('serviceWorker' in navigator) {
   }).catch(e => console.warn('internetsiz kullanım açılamadı', e));
 }
 
+// Sayfa büyütülürse çerçeve ve antet ekrandan taşar: iki parmak yalnız modeli yakınlaştırır. Sayfa bir şekilde büyüdüyse geri küçültülebilir.
+const enlarged = () => (visualViewport?.scale || 1) > 1.01;
+document.addEventListener('gesturestart', e => { if (!enlarged()) e.preventDefault(); });
+document.addEventListener('touchmove', e => { if (e.touches.length > 1 && e.cancelable && !enlarged()) e.preventDefault(); }, { passive: false });
+addEventListener('focusout', () => { if (!enlarged()) scrollTo(0, 0); }); // klavye kapanınca iPhone sayfayı kaymış bırakabilir
+
 relabel();
 startWorker(); // dosya seçilirken okuyucu arka planda hazırlanır
 const app = connect({
@@ -1479,6 +1715,7 @@ const app = connect({
   },
 });
 const left = await unfinished();
+resuming = !!left?.saving;
 if (left?.files.length) openFiles(left.files, false, true);
 else if (left) fail(t('Dosya açılamadı'), t('Telefonun belleği “{ad}” için yetmedi, sayfa yeniden başladı. Açık diğer uygulamaları ve sekmeleri kapatıp yalnız bu dosyayı açmayı dene.', { ad: left.names.join(', ') }));
 else if (app?.oldu) fail(t('Model kapandı'), t('Android belleği boşaltmak için modeli kapattı. Dosyayı yeniden aç.'));

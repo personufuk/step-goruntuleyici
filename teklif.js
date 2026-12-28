@@ -1,24 +1,30 @@
 // Teklif: parça için gereken işler işaretlenir, birim fiyatlar ayarlardan gelir, fiyat hesaplanır. PDF ve Excel çıktısı verir.
-import { share, safeName } from './paylas.js?v=5';
-import { materialButtons } from './agirlik.js?v=11';
-import { dims, stock, materialName, wrap, fold } from './liste.js?v=11';
-import { settings, prices, amount, money, percent, openSettings, firm, SYMBOL, kinds, kindName, perKg } from './ayar.js?v=1';
-import { estimate } from './sure.js?v=1';
-import { pdf, width, clip, heading } from './resim.js?v=11';
-import { xlsx, STYLE, firmRows } from './excel.js?v=2';
-import { t, today, LOCALE } from './dil.js?v=9';
+import { share, safeName } from './paylas.js?v=6';
+import { materialButtons } from './agirlik.js?v=12';
+import { dims, stock, materialName, wrap, fold, seeable } from './liste.js?v=12';
+import { settings, prices, amount, money, percent, openSettings, firm, SYMBOL, WORKS, kinds, kindName, perKg } from './ayar.js?v=2';
+import { estimate } from './sure.js?v=2';
+import { pdf, width, clip, heading } from './resim.js?v=12';
+import { xlsx, STYLE, firmRows } from './excel.js?v=3';
+import { t, today, LOCALE } from './dil.js?v=10';
 
 const $ = id => document.getElementById(id);
 const fmt = (n, d = 2) => n.toLocaleString(LOCALE, { maximumFractionDigits: d });
 const cent = v => Math.round(v * 100) / 100, price = v => `${money(v)} ${SYMBOL[settings.currency]}`;
-const JOBS = { material: 'Malzeme', turn: 'Tornalama', mill: 'Frezeleme', heat: 'Isıl işlem', coat: 'Kaplama' };
-const minutes = v => fmt(v, v < 10 ? 1 : 0);
+const rateText = v => `${v.toLocaleString(LOCALE, { minimumFractionDigits: 2, maximumFractionDigits: 4 })} ${SYMBOL[settings.currency]}`;
+// İş akışı sırası; ekranda ve çıktılarda bu sırayla yazılır.
+const JOBS = { material: 'Malzeme', turn: 'Tornalama', mill: 'Frezeleme', heat: 'Isıl işlem', grind: 'Taşlama', wire: 'Tel erozyon', sink: 'Dalma erozyon', polish: 'Polisaj', coat: 'Kaplama' };
+const PICKED = ['grind', 'wire', 'sink', 'polish', 'coat']; // miktarı parça üzerinde seçilen işler
+const EMPTY = () => ({ on: {}, qty: null, turn: null, mill: null, heat: null, coat: null, own: {}, sel: {}, done: false });
+const minutes = v => fmt(v, 1);
 
-// app: { list: PartList, features(birim, gövdeler), changed() }
+// app: { list: PartList, features(birim, gövdeler), look(satır, düğme yazısı, dönüş), choose(satır, iş, seçim, dönüş), track(değişiklik) }
 export class Quote {
   constructor(app) {
     this.app = app;
-    this.picks = new Map(); // parça -> { on, qty, turn, mill, heat, coat, done }; heat, coat: seçilen tür; yalnız kullanıcının değiştirdikleri
+    // parça -> { on, qty, turn, mill, heat, coat, own, sel, done }: yalnız kullanıcının değiştirdikleri. heat, coat: seçilen tür.
+    // own: iş -> { v, c }: kullanıcının yazdığı adet fiyatı ve para birimi. sel: iş -> { all } ya da { at, area, volume, length, thick }.
+    this.picks = new Map();
     this.faces = new Map(); // parça -> yüzey dökümü
     this.asked = new Set();
     this.editing = null; // bakılan parça, toplu seçimde parçalar
@@ -27,21 +33,24 @@ export class Quote {
     $('quoteClose').onclick = () => this.close();
     $('quoteSettings').onclick = () => openSettings('setQuote');
     $('quoteFirm').onclick = () => openSettings('setFirm');
-    $('quoteRows').onclick = e => { const b = e.target.closest('button'); if (!b) return; const r = this.rows[b.dataset.i], { key } = r.units[0]; if (!this.marked) return this.edit([r]); if (!this.marked.delete(key)) this.marked.add(key); this.show(); };
+    $('quoteRows').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.see) return this.see(this.rows[b.dataset.see]); const r = this.rows[b.dataset.i], { key } = r.units[0]; if (!this.marked) return this.edit([r]); if (!this.marked.delete(key)) this.marked.add(key); this.show(); };
     $('quoteMany').onclick = () => { this.marked = this.marked ? null : new Set(); this.show(); };
     $('quoteAll').onclick = () => { const all = this.rows.map(r => r.units[0].key); this.marked = new Set(this.marked.size === all.length ? [] : all); this.show(); };
     $('quotePicked').onclick = () => this.edit(this.rows.filter(r => this.marked.has(r.units[0].key)));
     $('quoteBack').onclick = () => { document.activeElement?.blur(); this.editing = null; this.show(); };
     $('quoteMaterials').append(...materialButtons((density, name, off) => { this.app.list.material(off ? null : { density, name }, this.editing); this.show(); }));
-    $('quoteType').onclick = e => { const { type } = e.target.dataset; if (type) { this.app.list.adjust(o => { o.type = type; }, this.editing); this.change(p => { delete p.on.turn; delete p.on.mill; p.turn = p.mill = null; }); } };
+    $('quoteSee').onclick = () => this.see(this.current());
+    $('quoteType').onclick = e => { const { type } = e.target.dataset; if (type) this.app.track(() => { this.app.list.adjust(o => { o.type = type; }, this.editing); this.change(p => { delete p.on.turn; delete p.on.mill; p.turn = p.mill = null; }); }); };
     $('quoteForm').addEventListener('change', e => {
-      const { on, min, kind } = e.target.dataset, v = amount(e.target.value);
+      const { on, min, kind, self, cost } = e.target.dataset, v = amount(e.target.value);
       if (on) this.change(p => { p.on[on] = e.target.checked; });
       else if (kind) this.change(p => { p[kind] = e.target.value || null; });
+      else if (self) this.change(p => { if (e.target.checked) p.own[self] = { v: null, c: settings.currency }; else delete p.own[self]; });
+      else if (cost) this.change(p => { p.own[cost] = { v, c: settings.currency }; });
       else if (min) this.change(p => { p[min] = v; }); // boş bırakılırsa hesaplanan süreye dönülür
       else if (e.target.id === 'quoteQty') this.change(p => { p.qty = v >= 1 ? Math.min(Math.round(v), 1e6) : null; });
     });
-    $('quoteForm').addEventListener('click', e => { const { reset, price } = e.target.dataset; if (reset) this.change(p => { p[reset] = null; }); if (price !== undefined) openSettings('setQuote'); });
+    $('quoteForm').addEventListener('click', e => { const { reset, price, choose, every } = e.target.dataset; if (choose) this.choose(choose); if (every) this.change(p => { p.sel[every] = { all: true }; }); if (reset) this.change(p => { p[reset] = null; }); if (price !== undefined) openSettings('setQuote'); });
     $('quoteGo').onclick = () => { document.activeElement?.blur(); this.change(p => { p.done = true; }); if (this.many) { this.editing = this.marked = null; return this.show(); } $('quoteResult').scrollIntoView({ block: 'nearest' }); };
     $('quotePdf').onclick = () => { if (this.file) share(this.file); };
     $('quoteExcel').onclick = () => { if (this.excel) share(this.excel); };
@@ -59,8 +68,21 @@ export class Quote {
   }
   edit(rows) { this.editing = rows.flatMap(r => r.units); this.many = rows.length > 1; this.show(); $('quoteForm').scrollTop = 0; }
   change(how) {
-    for (const u of this.editing) { const p = this.picks.get(u.key) || { on: {}, qty: null, turn: null, mill: null, heat: null, coat: null, done: false }; how(p); this.picks.set(u.key, p); }
+    this.app.track(() => { for (const u of this.editing) { const p = { ...EMPTY(), ...this.picks.get(u.key) }; p.on = { ...p.on }; p.own = { ...p.own }; p.sel = { ...p.sel }; how(p); this.picks.set(u.key, p); } });
     this.show();
+  }
+  current() { const keys = this.editing.map(u => u.key); return this.rows.find(r => r.units.some(u => keys.includes(u.key))); }
+  // Teklifi kapatıp modele döner; dönünce ekran kaldığı yerden açılır.
+  away() {
+    document.activeElement?.blur();
+    const box = this.editing ? $('quoteForm') : $('quoteRows'), y = box.scrollTop;
+    $('quote').hidden = true;
+    return () => { $('quote').hidden = false; this.show(); box.scrollTop = y; };
+  }
+  see(r) { this.app.look(r, this.editing ? t('Teklife geri dön') : t('Teklif listesine geri dön'), this.away()); }
+  choose(job) {
+    const r = this.current(), back = this.away();
+    this.app.choose(r, job, t(JOBS[job]), this.picks.get(r.units[0].key)?.sel[job] || null, sel => { back(); if (sel !== undefined) this.change(p => { if (sel) p.sel[job] = sel; else delete p.sel[job]; }); });
   }
   learn({ unit, main, side }) { this.faces.set(unit, { main, side }); }
 
@@ -68,11 +90,19 @@ export class Quote {
   work(r) {
     const key = r.units[0].key, pick = this.picks.get(key), faces = this.faces.get(key);
     if (!faces && !this.asked.has(key)) { this.asked.add(key); this.app.features(key, r.units[0].ids); }
-    const time = faces && r.volume !== null ? estimate({ type: r.type, stock: r.stock, volume: r.volume, material: r.material?.mixed ? null : r.material, ...faces }) : null;
-    const auto = { material: true, turn: r.type === 'round', mill: r.type === 'block' || !!time?.mill, heat: false, coat: false };
-    const on = Object.fromEntries(Object.keys(JOBS).map(k => [k, pick?.on[k] ?? auto[k]]));
+    const time = faces && r.volume !== null ? estimate({ type: r.type, stock: r.stock, volume: r.volume, material: r.material?.mixed ? null : r.material, scale: { turn: settings.pace.turn / 100, mill: settings.pace.mill / 100 }, ...faces }) : null;
+    const auto = { material: true, turn: r.type === 'round', mill: r.type === 'block' || !!time?.mill };
+    const on = Object.fromEntries(Object.keys(JOBS).map(k => [k, pick?.on[k] ?? auto[k] ?? false]));
     const min = Object.fromEntries(['turn', 'mill'].map(k => [k, pick?.[k] ?? time?.[k]?.min ?? null]));
     return { r, pick, on, min, time, waiting: !faces || !r.ready, qty: pick?.qty || r.count, done: !!pick?.done };
+  }
+  // Parça üzerinde seçilen miktar; seçilmediyse null. Kaplama seçilmediyse bütün yüzeylerdir.
+  amountOf(r, pick, job) {
+    const s = pick?.sel?.[job] || (job === 'coat' ? { all: true } : null);
+    if (!s) return null;
+    if (job === 'wire') return s.thick === null ? s.area : s.length * s.thick;
+    if (job === 'sink') return s.volume > 0 ? s.volume / 1000 : null;
+    return (s.all ? r.area : s.area) / (job === 'coat' ? 1e4 : 100);
   }
   // Satır satır maliyet. problems: eksik bilgi; eksik varken fiyat sıfır sayılmaz, gösterilmez.
   cost(w) {
@@ -80,17 +110,25 @@ export class Quote {
     const name = r.material && !r.material.mixed ? r.material.name || 'Diğer' : '';
     const add = (key, quantity, unit, rate, none, kind) => {
       if (!on[key]) return;
+      const own = w.pick?.own?.[key];
+      if (own) {
+        if (own.v === null || own.c !== settings.currency) return problems.push(t('{is} için fiyat gir.', { is: t(JOBS[key]) }));
+        return lines.push({ key, name: kind && key !== 'material' ? `${t(JOBS[key])}: ${kind}` : t(JOBS[key]), note: t('kendi fiyatın'), value: own.v });
+      }
       if (quantity === null) return problems.push(none);
       if (!(rate > 0)) return unpriced.push(kind || t(JOBS[key]));
-      lines.push({ key, name: kind && key !== 'material' ? `${t(JOBS[key])}: ${kind}` : t(JOBS[key]), note: `${fmt(quantity, 3)} ${unit === 'saat' ? t('saat') : unit} × ${price(rate)}`, value: quantity * rate });
+      lines.push({ key, name: kind && key !== 'material' ? `${t(JOBS[key])}: ${kind}` : t(JOBS[key]), note: `${fmt(quantity, 3)} ${unit === 'saat' ? t('saat') : unit} × ${rateText(rate)}`, value: quantity * rate });
     };
     const heavy = r.material ? t('Bu parçanın ağırlığı hesaplanamıyor.') : t('Önce malzemesini seç.');
     add('material', r.stockGrams === null ? null : r.stockGrams / 1000, 'kg', p.material?.[name], r.material?.mixed ? t('Bu parçanın gövdeleri ayrı malzemeden. Tek malzeme seç.') : heavy, name && t(name));
     for (const k of ['turn', 'mill']) add(k, min[k] === null ? null : min[k] / 60, 'saat', p[k], t('{is} için süre gir.', { is: t(JOBS[k]) }));
-    for (const [k, none] of [['heat', t('Isıl işlem türünü seç.')], ['coat', t('Kaplama türünü seç.')]]) {
+    const typed = (k, none) => {
       const kind = w.pick?.[k], kilo = kind && perKg(k, kind);
-      add(k, !kind ? null : kilo ? r.grams === null ? null : r.grams / 1000 : r.area / 10000, kilo ? 'kg' : 'dm²', p[k]?.[kind], kind ? heavy : none, kind && kindName(k, kind));
-    }
+      add(k, !kind ? null : kilo ? r.grams === null ? null : r.grams / 1000 : this.amountOf(r, w.pick, k), kilo ? 'kg' : 'dm²', p[k]?.[kind], kind ? heavy : none, kind && kindName(k, kind));
+    };
+    typed('heat', t('Isıl işlem türünü seç.'));
+    for (const k of ['grind', 'wire', 'sink', 'polish']) add(k, this.amountOf(r, w.pick, k), WORKS[k], p[k], k === 'wire' ? t('Tel erozyon için kontur seç.') : t('{is} için yüzey seç.', { is: t(JOBS[k]) }));
+    typed('coat', t('Kaplama türünü seç.'));
     if (unpriced.length) problems.push(t('Birim fiyatı girilmemiş: {adlar}.', { adlar: unpriced.join(', ') }));
     if (!Object.values(on).some(Boolean)) problems.push(t('En az bir iş seç.'));
     const base = lines.reduce((n, l) => n + l.value, 0), profit = base * settings.profit / 100, unit = cent(base + profit), total = cent(unit * w.qty), vat = cent(total * settings.vat / 100);
@@ -126,11 +164,11 @@ export class Quote {
       if (marked) b.setAttribute('aria-pressed', marked.has(r.units[0].key));
       head.append(el('b', '', r.name), el('span', '', t('{n} adet', { n: w?.qty || this.picks.get(r.units[0].key)?.qty || r.count })));
       b.append(head, el('span', 'soft', [materialName(r.material), `${dims(r)} mm`].filter(Boolean).join(' · ')), el('span', good ? 'price' : 'soft none', good ? t('Birim {birim}, toplam {toplam}', { birim: price(c.unit), toplam: price(c.total) }) : !c ? t('Fiyat hesapla') : w.waiting ? t('Hesaplanıyor') : t('Eksik bilgi var')));
-      return b;
+      return seeable(b, i);
     }));
     $('quoteRows').scrollTop = y;
     const vat = cent(sum * settings.vat / 100);
-    $('quoteNote').textContent = !ready.length ? pending ? t('Hesaplanıyor') : t('Henüz fiyat hesaplanmadı.') : t('{n} çeşit parçanın toplamı', { n: ready.length }) + (ready.length < all.length ? ` (${t('listede {n} çeşit var', { n: all.length })})` : '') + (settings.vat ? `, ${t('KDV dahil')}` : '');
+    $('quoteNote').textContent = !ready.length ? pending ? t('Hesaplanıyor') : t('Henüz fiyat hesaplanmadı.') : t('{n} çeşit parçanın toplamı', { n: ready.length }) + (ready.length < all.length ? ` (${t('listede {n} çeşit var', { n: all.length })})` : '') + (settings.vat ? `, ${t('KDV dahil')}` : '') + (ready.length < all.length ? `. ${t('PDF ve Excel’de yalnız fiyatı hesaplanan parçalar yer alır.')}` : '');
     $('quoteSum').textContent = ready.length ? price(sum + vat) : '';
     if (row) this.form(this.work(row));
     this.build(ready);
@@ -141,23 +179,54 @@ export class Quote {
     $('quoteForm').classList.toggle('many', many); // toplu seçimde ölçü, adet ve süre parçaya göre kalır
     for (const b of $('quoteMaterials').children) b.setAttribute('aria-pressed', r.material?.name === b.dataset.name);
     for (const b of $('quoteType').children) b.setAttribute('aria-pressed', b.dataset.type === r.type);
+    $('quoteSee').hidden = many;
     $('quoteStock').textContent = t('Parça {parca} mm, hammadde {ham} mm', { parca: dims(r), ham: stock(r) });
     put($('quoteQty'), String(w.qty));
     const take = { material: r.stockGrams === null ? '' : `${fmt(r.stockGrams / 1000, 3)} kg`, heat: r.grams === null ? '' : `${fmt(r.grams / 1000, 3)} kg` };
-    take.coat = w.pick?.coat && perKg('coat', w.pick.coat) ? take.heat : `${fmt(r.area / 10000, 2)} dm²`;
-    if (many) take.material = take.heat = take.coat = '';
+    const heavy = w.pick?.coat && perKg('coat', w.pick.coat);
+    for (const k of PICKED) {
+      const n = this.amountOf(r, w.pick, k), s = w.pick?.sel?.[k];
+      take[k] = k === 'coat' && heavy ? take.heat : n === null ? '' : `${fmt(n, 2)} ${k === 'coat' ? 'dm²' : WORKS[k]}`;
+      const every = s?.all || k === 'coat' && !s, note = $('quoteForm').querySelector(`[data-chosen=${k}]`);
+      note.textContent = k === 'coat' && heavy ? '' : every ? t('Bütün yüzeyler') : !s ? many && ['wire', 'sink'].includes(k) ? t('Seçim için listeden parçaya tek tek gir ya da kendi fiyatını yaz.') : k === 'wire' ? t('Kontur seçilmedi') : t('Yüzey seçilmedi') : k === 'wire' ? t('Kontur {uzunluk} mm, kalınlık {kalinlik} mm', { uzunluk: fmt(s.length, 1), kalinlik: fmt(s.thick ?? s.area / s.length, 2) }) : k === 'sink' && !(s.volume > 0) ? t('Hacim bulunamadı. Cebin tabanıyla birlikte bütün yan duvarlarını seç.') : t('{n} yüzey seçildi', { n: s.at.reduce((n, [, f]) => n + f.length, 0) });
+      note.classList.toggle('none', !every && n === null);
+      for (const b of $('quoteForm').querySelectorAll(`[data-choose=${k}]`)) { b.hidden = many || k === 'coat' && !!heavy; b.textContent = s && !s.all ? t('Seçimi değiştir') : k === 'wire' ? t('Kontur seç') : t('Yüzey seç'); }
+      for (const b of $('quoteForm').querySelectorAll(`[data-every=${k}]`)) b.hidden = every || k === 'coat' && !!heavy;
+    }
+    if (many) for (const k in take) take[k] = '';
+    // İşaretli işin ayrıntısı açılır; kendi fiyatı yazılan işte miktar sorulmaz.
+    for (const d of $('quoteForm').querySelectorAll('[data-more]')) {
+      const k = d.dataset.more, own = w.pick?.own?.[k];
+      d.hidden = !w.on[k];
+      d.querySelector('[data-self]').checked = !!own;
+      d.querySelector('[data-paid]').hidden = !own;
+      const i = d.querySelector('[data-cost]');
+      put(i, own?.c === settings.currency && own.v !== null ? money(own.v) : '');
+      for (const e of d.querySelectorAll('[data-ask]')) e.hidden = !!own;
+      if (own) take[k] = '';
+    }
+    for (const u of $('quoteForm').querySelectorAll('.unit')) u.textContent = SYMBOL[settings.currency];
     for (const s of $('quoteForm').querySelectorAll('[data-kind]')) {
-      const k = s.dataset.kind, now = w.pick?.[k] || '', p = prices()[k] || {}, options = [...new Set([...kinds(k), ...(now ? [now] : [])])].map(n => new Option(p[n] > 0 ? `${kindName(k, n)} · ${price(p[n])}/${perKg(k, n) ? 'kg' : 'dm²'}` : `${kindName(k, n)} · ${t('fiyat girilmemiş')}`, n));
-      s.hidden = !w.on[k];
+      const k = s.dataset.kind, now = w.pick?.[k] || '', p = prices()[k] || {}, options = [...new Set([...kinds(k), ...(now ? [now] : [])])].map(n => new Option(p[n] > 0 ? `${kindName(k, n)} · ${rateText(p[n])}/${perKg(k, n) ? 'kg' : 'dm²'}` : `${kindName(k, n)} · ${t('fiyat girilmemiş')}`, n));
       if (s !== document.activeElement) { s.replaceChildren(new Option(t('Türünü seç'), ''), ...options); s.value = now; }
     }
     for (const i of $('quoteForm').querySelectorAll('[data-on]')) i.checked = w.on[i.dataset.on];
     for (const o of $('quoteForm').querySelectorAll('[data-take]')) o.textContent = (take[o.dataset.take] && !r.ready ? '≈ ' : '') + take[o.dataset.take];
     for (const i of $('quoteForm').querySelectorAll('[data-min]')) { const v = w.min[i.dataset.min]; put(i, v === null ? '' : minutes(v)); i.placeholder = w.waiting && r.volume !== null ? '…' : ''; }
-    for (const b of $('quoteForm').querySelectorAll('[data-reset]')) b.hidden = w.pick?.[b.dataset.reset] == null || !w.time?.[b.dataset.reset];
-    // Sürenin nereden geldiği: elle değiştirilmediyse bölümleri yazılır.
-    const why = ['turn', 'mill'].filter(k => w.on[k] && w.time?.[k] && w.pick?.[k] == null).map(k => { const p = w.time[k]; return t('{is}: kaba {kaba}, ince {ince}, delik {delik}, bağlama ve takım {bos} dk', { is: t(JOBS[k]), kaba: minutes(p.rough), ince: minutes(p.finish), delik: minutes(p.holes), bos: minutes(p.idle) }); });
-    $('quoteWhy').textContent = many ? t('Torna ve freze her parçanın şekline göre seçilir. Listede parçaya dokunup değiştirebilirsin.') : r.volume === null ? t('Bu parça kapalı bir gövde değil, süresi hesaplanamaz. Süreyi elle gir.') : [...why, why.length ? t('Süre kesme değerlerinden tahmin edilir, kendi süreni yazabilirsin.') : ''].filter(Boolean).join('. ').replace('..', '.') + (why.length && !r.material ? ' ' + t('Malzeme seçilmediği için çelik sayıldı.') : '');
+    for (const b of $('quoteForm').querySelectorAll('[data-reset]')) b.hidden = !!w.pick?.own?.[b.dataset.reset] || w.pick?.[b.dataset.reset] == null || !w.time?.[b.dataset.reset];
+    // Sürenin dökümü: elle değiştirilen sürede gösterilmez.
+    const timed = many || r.volume === null ? [] : ['turn', 'mill'].filter(k => w.on[k] && w.time?.[k] && w.pick?.[k] == null && !w.pick?.own?.[k]);
+    $('quoteTimes').replaceChildren(...timed.flatMap(k => {
+      const title = document.createElement('b'), list = document.createElement('dl'), p = w.time[k];
+      title.textContent = k === 'turn' ? t('Tornalama süresi') : t('Frezeleme süresi');
+      for (const [name, v] of [[t('Kaba operasyonlar'), p.rough], [t('Finiş operasyonlar'), p.finish], [t('Delik operasyonları'), p.holes], [t('Bağlama ve sıfırlama'), p.setup], [t('Diğer (takım değişimi, çapak, ölçme)'), p.other], [t('TOPLAM'), p.min]]) {
+        const a = document.createElement('dt'), b = document.createElement('dd');
+        a.textContent = name; b.textContent = `${minutes(v)} ${t('dk')}`;
+        list.append(a, b);
+      }
+      return [title, list];
+    }));
+    $('quoteWhy').textContent = many ? t('Torna ve freze her parçanın şekline göre seçilir. Listede parçaya dokunup değiştirebilirsin.') : r.volume === null ? t('Bu parça kapalı bir gövde değil, süresi hesaplanamaz. Süreyi elle gir.') : timed.length ? (r.material ? '' : t('Malzeme seçilmediği için çelik sayıldı.') + ' ') + t('Süreler malzeme bilgisine göre kesme değerlerinden tahmin edilir. Bu tahmini bir süredir, yanılabilir. Süreyi yukarıda değiştirebilirsin.') : '';
     $('quoteResult').hidden = !c;
     $('quoteGo').hidden = !!c;
     $('quoteGo').textContent = many ? t('Hepsini hesapla') : t('Hesapla');
@@ -241,11 +310,11 @@ export function pages(rows, { title, date, firm, vat, currency }) {
   };
   start();
   rows.forEach((w, i) => {
-    const { r } = w, name = wrap(r.name, ts, cols[1][1] - pad * 2), work = jobs(w), h = 3 + name.length * 3.6 + (work ? 3.4 : 0);
+    const { r } = w, name = wrap(r.name, ts, cols[1][1] - pad * 2), work = jobs(w), steps = work ? wrap(work, 2.4, cols[1][1] - pad * 2) : [], h = 3 + name.length * 3.6 + steps.length * 3.4;
     if (y - h < foot) start();
     let x = x0;
     [String(i + 1), '', w.on.material ? materialName(r.material) : '', dims(r), String(w.qty), cash(w.unit), cash(w.total)].forEach((s, n) => {
-      if (n === 1) { name.forEach((s, k) => cell(s, cols[1], x, y - 4 - k * 3.6)); if (work) text(clip(work, 2.4, cols[1][1] - pad * 2), x + pad, y - 4 - name.length * 3.6, 2.4); } else cell(s, cols[n], x, y - 4);
+      if (n === 1) { name.forEach((s, k) => cell(s, cols[1], x, y - 4 - k * 3.6)); steps.forEach((s, k) => text(s, x + pad, y - 4 - name.length * 3.6 - k * 3.4, 2.4)); } else cell(s, cols[n], x, y - 4);
       x += cols[n][1];
     });
     rule(y, y - h);

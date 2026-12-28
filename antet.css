@@ -70,7 +70,7 @@ body{font-family:Sofia,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font
 #parts{padding-top:4px;padding-bottom:0}
 #tapped{display:flex;padding:0;overflow:hidden}#tapped[hidden]{display:none}
 #tapped div{flex:1;min-width:0;padding:4px 9px}#tapped small{display:block;font-size:12px;line-height:1.1;color:var(--soft)}
-#tapped b{display:block;font-size:16px;line-height:1.3;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#tapped b{display:block;font-size:16px;line-height:1.3;font-weight:600;overflow:hidden;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4}
 #tapped button{flex:none;min-width:82px;min-height:48px;padding:0 10px;border-left:1px solid var(--ink);color:var(--accent);font-weight:600}
 #tapped button:active{background:var(--hatch)}
 .note{top:calc(var(--top) + 2px);border:0;border-bottom:1px solid var(--ink);padding:0 14px;font-size:16px}
@@ -203,3 +203,42 @@ h1{font-size:clamp(32px,10.4vw,44px);line-height:1.02;font-weight:700;letter-spa
 #quoteMain .bar{display:flex;align-items:center;gap:4px;padding:2px 8px 2px 16px;border-bottom:1px solid var(--ink)}#quoteMain .bar p{flex:1;margin:0;font-size:15px;line-height:1.2}#quoteMain .bar button{flex:none;min-height:46px;padding:0 8px;color:var(--accent);font-weight:600;font-size:16px}
 #quoteRows [aria-pressed]{padding-left:52px;position:relative}#quoteRows [aria-pressed]::before{content:"";position:absolute;left:16px;top:14px;width:20px;height:20px;border:2px solid var(--ink)}#quoteRows [aria-pressed=true]::before{background:var(--accent);box-shadow:inset 0 0 0 3px var(--bar)}
 #quote #quoteWhy{margin:12px 0 0}
+
+/* uzun adlar: yazı küçülür, en çok dört satır; antet yükselir */
+#name #fname{white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;line-height:1.12}
+:root[data-lines="2"]{--name:54px}:root[data-lines="3"]{--name:62px}:root[data-lines="4"]{--name:72px}
+:root:not([data-lines="1"]) #name{grid-template-columns:minmax(0,1fr) 92px auto}:root:not([data-lines="1"]) #name #fsub{white-space:normal;font-size:14px;line-height:1.12}
+#tapped b{line-height:1.15;margin-top:2px;padding-bottom:4px}
+/* iPhone 16 pikselden küçük yazılı kutuya dokununca sayfayı büyütür */
+input,select,#bom input[type=text],#settings .pads input,#density,#noteText{font-size:17px!important}
+html,body{touch-action:pan-x pan-y;overscroll-behavior:none}
+
+/* geri al, onay, parçayı gör */
+[data-undo]:disabled{opacity:.35}
+#parts .row span,#paint .row span{flex:none}#parts [data-undo],#paint [data-undo]{min-height:44px;padding:0 8px;color:var(--accent);font-weight:600}
+#paint .row span{margin-right:-8px}#paint .row span button{margin:0}#parts .row{gap:4px}#partsTitle{line-height:1.15}
+#weightAsk{margin-top:10px;border:2px solid var(--ink)}#weightAsk p{max-width:none;padding:10px 12px;color:var(--ink);font-size:16px}#weightAsk .two{border-top:1px solid var(--ink)}#weightNo{color:var(--accent);font-weight:600}
+#bomSet>.bar{display:flex;align-items:center;justify-content:space-between}#bomSet>.bar button{color:var(--accent);font-weight:600;padding:0 8px;margin-right:-8px}
+#bomEdit header span{flex:none}
+#weight .row{flex-wrap:nowrap}
+.item{display:flex;align-items:stretch;border-bottom:1px solid var(--line)}
+.rows .item>button:first-child,#bomRows .item>button:first-child{flex:1;width:auto;border-bottom:0}
+.rows .item .see,#bomRows .item .see{flex:none;width:76px;display:grid;place-content:center;text-align:center;padding:0 6px;border-bottom:0;border-left:1px solid var(--line);color:var(--accent);font-weight:600;font-size:15px;line-height:1.15}
+#quotePart{padding:0!important;border:0!important;margin-top:8px}#quotePart p{font-size:16px!important}
+/* işler: işaretlenince ayrıntısı açılır */
+.job{border-bottom:0;border-top:1px solid var(--line)}.job .check{font-weight:600}
+.more{padding:0 0 12px 36px}.more .check{min-height:44px;font-size:16px;color:var(--soft)}
+#quote .more .wide{border:0;min-height:50px}#quote .more .cut>span:first-child{flex:1}.more .cut>span{flex:none}#quote .more .cut input{width:84px}.more button{color:var(--accent);font-weight:600;font-size:16px;min-height:44px;line-height:1.1;padding:0 8px}
+.choice{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0 8px}#quote .choice p{flex:1 1 130px;margin:0;font-size:16px;color:var(--soft);line-height:1.2}#quote .choice p.none{color:var(--accent)}.choice div{display:flex;gap:6px}.choice button{border:1px solid var(--ink);padding:0 10px}
+#quoteForm.many :is(#quotePart,.more>.cut){display:none!important}
+/* parçaya bakma ve seçim */
+#aside{padding:6px 14px 12px}#aside .row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px}#aside .row b{overflow-wrap:anywhere}#aside .row button,#asideBack{color:var(--accent);font-weight:600;padding:0 8px;flex:none}#aside .row button{margin-right:-8px}
+#asideLead{font-size:30px;line-height:1.1;font-weight:700;font-variant-numeric:tabular-nums}
+#aside p{max-width:none;font-size:16px;line-height:1.25}#asideLead:not([hidden])+p{min-height:2.5em}#aside .wide{display:flex;align-items:center;justify-content:space-between;margin-top:6px}#asideThickIn{width:110px;min-height:46px;font:inherit;color:var(--ink);text-align:right;background:var(--bar);border:1px solid var(--ink);border-radius:0;padding:0 10px}
+#asideKinds{margin-top:8px}#asideTools{margin-top:8px;border:1px solid var(--ink)}#asideTools.one{grid-template-columns:1fr}#asideTools button{color:var(--accent);font-weight:600}#asideTools button+button{border-left:1px solid var(--ink)}#asideTools.one button{border:0!important}
+#aside .ends{display:flex;gap:8px;margin-top:8px}#asideDone{flex:1;padding:0 10px;min-height:50px}#asideBack{min-width:96px}
+:root[data-aside] :is(#tools,#name){display:none}:root[data-aside] #aside{bottom:var(--bottom);border-bottom:2px solid var(--ink);max-height:calc(100% - var(--bottom) - var(--top))}
+#settings header>span{flex:none;display:flex;align-items:center;gap:4px;margin-right:12px;padding-bottom:4px}#settings header span button{padding:0 12px;font-size:16px;font-weight:600}#settingsClose{color:var(--accent)}#settingsSave{min-height:44px}
+@media(max-width:350px){.more{padding-left:0}.rows .item .see,#bomRows .item .see{width:64px;font-size:14px}}
+@media(max-height:600px){#aside{padding:2px 12px 8px}#asideLead{font-size:22px}#aside p{font-size:15px}#asideTools,#aside .ends,#asideKinds{margin-top:4px}}
+#quoteTimes b{display:block;margin:14px 0 6px;font-weight:600}#quoteTimes dl{font-size:16px;gap:5px 12px}#quoteTimes dt:nth-last-of-type(1),#quoteTimes dd:nth-last-of-type(1){font-weight:700;color:var(--ink);border-top:1px solid var(--ink);padding-top:5px}#quoteTimes dl{column-gap:0}

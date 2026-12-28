@@ -280,28 +280,74 @@ function faces(ids) {
   const axis = ids.flatMap(id => turned(id)).sort((a, b) => b.r - a.r)[0] || null;
   const off = p => { const v = p.map((x, i) => x - axis.p[i]), t = v[0] * axis.d[0] + v[1] * axis.d[1] + v[2] * axis.d[2]; return Math.hypot(...v.map((x, i) => x - axis.d[i] * t)); };
   const along = d => Math.abs(d[0] * axis.d[0] + d[1] * axis.d[1] + d[2] * axis.d[2]) > 1 - 1e-6;
-  const make = () => ({ flat: 0, round: 0, free: 0, found: new Map() }), main = make(), side = make();
+  const make = () => ({ flat: 0, round: 0, free: 0, found: new Map() }), main = make(), side = make(), tilted = [];
   for (const id of ids) shapes.get(id).face.forEach((face, n) => {
     const area = faceAreas.get(id)[n], kind = kernel.surfaceType(face);
-    if (kind === 'plane') { const to = !axis || along(unit(arr(kernel.surfaceData(face).normal))) ? main : side; to.flat += area; return; }
+    if (kind === 'plane') { const d = unit(arr(kernel.surfaceData(face).normal)), to = !axis || along(d) ? main : side; to.flat += area; if (!axis) tilted.push({ d, area }); return; }
     if (!['cylinder', 'cone', 'sphere', 'torus'].includes(kind)) { (axis ? side : main).free += area; return; }
     const s = kernel.surfaceData(face), p = arr(s.location), d = s.axis ? unit(arr(s.axis)) : null;
     const to = !axis || off(p) < 1e-3 * axis.r + 1e-3 && (kind === 'sphere' || d && along(d)) ? main : side;
     if (kind !== 'cylinder') { to[kind === 'cone' || to === main && axis ? 'round' : 'free'] += area; return; }
     if ((kernel.shapeOrientation(face) === 'reversed') === s.isDirect) { // delik: yarım yüzeyler birleşir
       const uv = kernel.uvBounds(face), t = p[0] * d[0] + p[1] * d[1] + p[2] * d[2], foot = p.map((v, i) => v - d[i] * t), sign = d[d.findIndex(v => Math.abs(v) > 1e-6)] < 0 ? -1 : 1;
-      const key = [...foot, ...d.map(v => v * sign * 100), s.radius].map(v => Math.round(v * 100) || 0).join(), h = to.found.get(key) || { r: s.radius, area: 0, sweep: 0 };
+      const key = [...foot, ...d.map(v => v * sign * 100), s.radius].map(v => Math.round(v * 100) || 0).join(), h = to.found.get(key) || { r: s.radius, d, area: 0, sweep: 0 };
       h.area += area; h.sweep += uv.uMax - uv.uMin;
       to.found.set(key, h);
     } else to.round += area;
   });
+  // Bloğun kaç ayrı yönden işlendiği: delik eksenleri ve belirgin eğik yüzeyler. Pah kadar küçük eğik yüzey yön saymaz.
+  const ways = [], meet = (a, b) => Math.abs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2]), way = d => { if (!ways.some(w => meet(w, d) > 0.9999)) ways.push(d); };
+  if (!axis) {
+    for (const h of main.found.values()) if (h.sweep > Math.PI * 1.9) way(h.d);
+    const all = main.flat + main.round + main.free, [first] = ways;
+    if (first) for (const { d, area } of tilted) if (area > all * 0.02 && meet(d, first) > 0.01 && meet(d, first) < 0.9999) way(d);
+  }
   const close = ({ found, ...f }) => { // tam dönmeyen iç silindir delik değil, cep köşesidir
     f.holes = [];
     for (const { r, area, sweep } of found.values()) if (sweep > Math.PI * 1.9) f.holes.push([r * 2, area / (2 * Math.PI * r), 1]); else f.round += area;
     return f;
   };
-  return { main: close(main), side: axis ? close(side) : null };
+  return { main: { ...close(main), ways: Math.min(ways.length, 5) }, side: axis ? close(side) : null };
 }
+
+/* ---------- teklif için parça üzerinde seçim ---------- */
+let holders = { shape: null }; // son bakılan gövdede kenar -> yüzeyler
+function around(shape, edge) {
+  if (holders.shape !== shape) holders = { shape, ...kernel.ancestorsIndexed(shape, 'edge', 'face') };
+  return [...holders.values.slice(holders.offsets[edge], holders.offsets[edge + 1])];
+}
+// Dokunulan kenardan geçen kapalı konturlar, büyük yüzeyinki önce. edge -1: en büyük düz yüzeyin dış konturu.
+// walls: kontura dik duvarlar, kesim kalınlığı onlardan okunur. single: yalnız dokunulan kenar.
+function contours({ part, edge, single }) {
+  const mark = kernel.checkpoint(), shape = protoShapes.get(part), { face } = shapes.get(part), areas = faceAreas.get(part);
+  const arr = v => Array.isArray(v) ? v : [v.x, v.y, v.z], big = (a, b) => areas[b] - areas[a];
+  try {
+    const flat = (edge < 0 ? face.map((_, i) => i) : [...new Set(around(shape, edge))]).filter(f => kernel.surfaceType(face[f]) === 'plane').sort(big);
+    const out = [];
+    for (const f of edge < 0 ? flat.slice(0, 1) : flat) {
+      const lists = single ? [[edge]] : (edge < 0 ? [kernel.outerWire(face[f])] : kernel.getSubShapes(face[f], 'wire')).map(w => [...new Set(kernel.subShapesIndexed(shape, w, 'edge'))].filter(e => e >= 0)).filter(l => edge < 0 || l.includes(edge));
+      for (const edges of lists) out.push({ edges, area: areas[f], normal: arr(kernel.surfaceData(face[f]).normal), walls: [...new Set(edges.flatMap(e => around(shape, e)))].filter(w => w !== f) });
+    }
+    return out.length ? out : edge < 0 ? [] : [{ edges: [edge], area: 0, normal: null, walls: [] }];
+  } finally { kernel.releaseSince(mark); }
+}
+// Seçilenlerin kesin toplamı. Yüzeyde alan ve birbirine değen yüzey öbekleri, kenarda uzunluk.
+function sums({ kind, items }) {
+  return items.map(([part, list]) => {
+    const { face, edge } = shapes.get(part);
+    if (kind === 'edge') return { value: list.reduce((n, e) => n + kernel.getLength(edge[e]), 0) };
+    const shape = protoShapes.get(part), group = new Map(list.map(f => [f, f])), root = f => { while (group.get(f) !== f) f = group.get(f); return f; };
+    around(shape, 0);
+    for (let e = 0; e + 1 < holders.offsets.length; e++) {
+      const near = around(shape, e).filter(f => group.has(f));
+      for (const f of near.slice(1)) group.set(root(f), root(near[0]));
+    }
+    const groups = new Map();
+    for (const f of list) groups.set(root(f), [...(groups.get(root(f)) || []), f]);
+    return { value: list.reduce((n, f) => n + kernel.getSurfaceArea(face[f]), 0), groups: [...groups.values()] };
+  });
+}
+
 // Ölçüler, yönler ve hacimler arkada tek tek hesaplanır, araya giren ölçü istekleri beklemez. Son istenen öne geçer.
 let waiting = [], busy = null, rested = 0, asked = -Infinity;
 async function rest() {
@@ -355,6 +401,13 @@ async function mass(id) {
 onmessage = async ({ data }) => {
   try { await ready; } catch { return; }
   if (data.ask) { measure(data); asked = performance.now(); return; }
+  if (data.choose) { // teklif: dokunulan kenarın konturları ya da seçilenlerin toplamı
+    const { ask, contour, sum } = data.choose;
+    try { postMessage({ type: 'chosen', ask, ...(contour ? { contours: contours(contour) } : { sums: sums(sum) }) }); }
+    catch (e) { console.warn('seçim', e); postMessage({ type: 'chosen', ask, failed: true }); }
+    asked = performance.now();
+    return;
+  }
   if (data.brep) { // teknik resim için parçanın kopyası
     try { const brep = new Uint8Array(kernel.toBREPBinary(protoShapes.get(data.brep))); postMessage({ type: 'brep', brep }, [brep.buffer]); }
     catch (e) { postMessage({ type: 'brep', detail: String(e?.message || e) }); }

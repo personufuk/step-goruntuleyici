@@ -1,7 +1,7 @@
 // Teknik resim: görünüşleri çıkarır, sayfaya yerleştirir, PDF yazar.
 // Görünüş düzeni ISO birinci açı (E): üst görünüş önün altında, soldan görünüş önün sağında.
 import FONT from './resim-yazi.js?v=2';
-import { t, LOCALE } from './dil.js?v=9';
+import { t, LOCALE } from './dil.js?v=10';
 
 const R2 = Math.SQRT1_2, R3 = 1 / Math.sqrt(3);
 // to: parçadan bakana doğru yön, right: ekranda sağ
@@ -283,6 +283,18 @@ export function layout(views, info, { paper = 'A4', scale = null, show = ALL, di
     text(t(title), bx + x + 1.5, by + y + h - 3.2, 2.1);
     text(clip(value, size, w - 3), bx + x + 1.5, by + y + 2, size);
   };
+  // Uzun ad önce küçülür, sığmazsa iki satıra bölünür.
+  const named = (x, y, w, h, title, value, sizes) => {
+    const room = w - 3, size = sizes.find(s => width(value, s) <= room);
+    if (size) return cell(x, y, w, h, title, value, size);
+    const last = sizes.at(-1), chars = [...value];
+    let n = chars.length;
+    while (n > 1 && width(chars.slice(0, n).join(''), last) > room) n--;
+    if (h < 12) return cell(x, y, w, h, title, value, last);
+    const at = chars.slice(0, n).join('').search(/[\s_-][^\s_-]*$/) + 1, cut = at > n * 0.4 ? at : n; // tire ya da boşluktan sonra bölünür
+    cell(x, y, w, h, title, chars.slice(cut).join(''), last);
+    text(chars.slice(0, cut).join(''), bx + x + 1.5, by + y + 2 + last * 1.15, last);
+  };
   // Firma bilgisi varsa parça adının sağında kendi hücresini alır; antet büyümez, resme kalan yer değişmez.
   const { firm } = info, side = firm ? 46 : 0;
   if (firm) {
@@ -292,10 +304,10 @@ export function layout(views, info, { paper = 'A4', scale = null, show = ALL, di
     let y = by + (firm.logo ? 11 + high : 20.5 + high / 2);
     for (const [s, size] of lines) { y -= size * 1.35; const short = clip(s, size, side - 3); text(short, fx + side / 2, y + size * 0.35, size, 0.5); }
   }
-  cell(0, 19, 110 - side, 12, 'Parça adı', info.name, 5);
+  named(0, 19, 110 - side, 12, 'Parça adı', info.name, [5, 4.3, 3.6, 3]);
   cell(110, 19, 30, 12, 'Ölçek', plan.scale, 5);
   cell(140, 19, 30, 12, 'Kâğıt', paper, 5);
-  cell(0, 10, 110 - side, 9, 'Dosya', info.file);
+  named(0, 10, 110 - side, 9, 'Dosya', info.file, [3.5, 3, 2.5, 2.1]);
   cell(110, 10, 30, 9, 'Tarih', info.date);
   cell(140, 10, 30, 9, 'Birim', 'mm');
   cell(0, 0, 60, 10, 'Dış ölçü (X × Y × Z)', info.size.map(num).join(' × '));

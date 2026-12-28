@@ -135,7 +135,8 @@ const EN = {
   // kaydetme, son açılanlar
   'Kaydet': 'Save', 'Farklı kaydet': 'Save as', 'Dosyayı kapat': 'Close file', 'Başlangıç ekranına ve son açılanlara döner': 'Returns to the start screen and recent files', 'Son açılanlar': 'Recent files',
   'Kaydedilmemiş bilgi var': 'Unsaved changes', '“{ad}” için girdiğin bilgiler kaydedilmedi. Kapatmadan önce kaydedilsin mi?': 'The data you entered for “{ad}” is not saved. Save it before closing?',
-  'Malzeme, renk ve teklif bilgileri STEP dosyasının içine yazılır. Geometri değişmez.': 'Material, color and quote data are written into the STEP file. The geometry does not change.',
+  'Malzeme, renk, teklif vb. bilgiler STEP dosyasının içine yazılır. Geometri değişmez.': 'Material, color, quote data, etc. are written into the STEP file. The geometry does not change.',
+  'Kaldığın yer geri geldi': 'Your work is back', 'Telefon, kaydetme sırasında sayfayı yeniden başlattı. Girdiğin bilgiler duruyor. Dosyayı kaydettiğin yerde göremiyorsan yeniden kaydet.': 'The phone restarted the page while saving. The data you entered is still here. If you cannot find the saved file, save it again.',
   'Hangi dosya': 'Which file', 'Dosya adı': 'File name', 'Fiyatları da yaz': 'Include prices', 'Dosyayı alan herkes birim fiyatlarını ve kârını görebilir': 'Anyone who gets the file can see your unit prices and profit',
   'Kaydetmeden kapat': 'Close without saving', 'Klasörü bir sonraki ekranda seçersin.': 'You choose the folder on the next screen.', 'Açılan ekranda “Dosyalar’a Kaydet”e dokun.': 'Tap “Save to Files” on the next screen.',
   'Açılan ekranda “Dosyalar’a Kaydet”e dokun. Aynı klasörü seçersen eskisinin yerine geçer.': 'Tap “Save to Files” on the next screen. Choose the same folder to replace the old file.',
@@ -162,8 +163,7 @@ const EN = {
   'Fiyatını istediğin parçaya dokun.': 'Tap a part to price it.', 'Aynı işlemi göreceklere dokun.': 'Tap the parts that get the same work.', '{n} çeşit parça için işlem seç': ['Choose work for {n} part type', 'Choose work for {n} part types'], '{n} çeşit parça': ['{n} part type', '{n} part types'],
   'Tornalama': 'Turning', 'Frezeleme': 'Milling', 'Isıl işlem': 'Heat treatment', 'Kaplama': 'Coating', 'Tornalama süresi, dakika': 'Turning time, minutes', 'Frezeleme süresi, dakika': 'Milling time, minutes', 'dk': 'min', 'Hesaplanana dön': 'Use estimate',
   'Isıl işlem türü': 'Heat treatment type', 'Kaplama türü': 'Coating type', 'Türünü seç': 'Select type', 'fiyat girilmemiş': 'no price', 'Hesapla': 'Calculate', 'Hepsini hesapla': 'Calculate all', 'Hesaplanıyor': 'Calculating',
-  'Parça {parca} mm, hammadde {ham} mm': 'Part {parca} mm, stock {ham} mm', '{is}: kaba {kaba}, ince {ince}, delik {delik}, bağlama ve takım {bos} dk': '{is}: roughing {kaba}, finishing {ince}, holes {delik}, loading and tools {bos} min',
-  'Süre kesme değerlerinden tahmin edilir, kendi süreni yazabilirsin.': 'Time is estimated from cutting data. You can type your own.', 'Malzeme seçilmediği için çelik sayıldı.': 'Steel is assumed because no material is selected.',
+  'Parça {parca} mm, hammadde {ham} mm': 'Part {parca} mm, stock {ham} mm', 'Malzeme seçilmediği için çelik sayıldı.': 'Steel is assumed because no material is selected.',
   'Bu parça kapalı bir gövde değil, süresi hesaplanamaz. Süreyi elle gir.': 'This part is not a closed solid, so time cannot be estimated. Type it in.',
   'Bu parçanın ağırlığı hesaplanamıyor.': 'The weight of this part cannot be calculated.', 'Önce malzemesini seç.': 'Select its material first.', 'Bu parçanın gövdeleri ayrı malzemeden. Tek malzeme seç.': 'The bodies of this part have different materials. Select one material.',
   '{is} için süre gir.': 'Enter a time for {is}.', 'Isıl işlem türünü seç.': 'Select the heat treatment type.', 'Kaplama türünü seç.': 'Select the coating type.', 'Birim fiyatı girilmemiş: {adlar}.': 'No unit price entered: {adlar}.', 'En az bir iş seç.': 'Select at least one process.',
@@ -173,6 +173,25 @@ const EN = {
   'Tahmini toplam': 'Estimated total', 'Tahmini toplam, KDV hariç': 'Estimated total, excl. VAT', 'Kâr': 'Profit', 'Birim fiyat': 'Unit price', 'Genel toplam': 'Grand total', 'İşlemler': 'Processes', 'Dış ölçü (mm)': 'Overall size (mm)',
   'Mavi değerleri değiştirebilirsin, toplamlar kendiliğinden yeniden hesaplanır.': 'You can change the values in blue. Totals recalculate automatically.',
   'Fiyatlar modelden otomatik hesaplanan tahmindir, yazılı onaydan sonra kesinleşir.': 'Prices are automatic estimates from the model and become final after written confirmation.',
+
+  // geri alma, onay
+  'Parça seçmedin. {malzeme}, görünen {n} parçanın hepsine atansın mı? Tek parça için Vazgeç’e, sonra modelde parçaya dokun.': 'No part is selected. Assign {malzeme} to all {n} visible parts? For a single part, tap Cancel, then tap the part on the model.', 'Hepsine ata': 'Assign to all',
+
+  // teklif: parça üzerinde seçim ve yeni işler
+  'Taşlama': 'Grinding', 'Tel erozyon': 'Wire EDM', 'Dalma erozyon': 'Sinker EDM', 'Polisaj': 'Polishing', 'Fiyatı kendim gireceğim': 'Enter my own price', 'Adet fiyatı (kâr hariç),': 'Price per piece (before profit),', 'Süre': 'Time',
+  '{is} için fiyat gir.': 'Enter a price for {is}.', 'kendi fiyatın': 'your price', '{is} için yüzey seç.': 'Select faces for {is}.', 'Tel erozyon için kontur seç.': 'Select a contour for wire EDM.',
+  'Tornalama süresi': 'Turning time', 'Frezeleme süresi': 'Milling time', 'Kaba operasyonlar': 'Roughing', 'Finiş operasyonlar': 'Finishing', 'Delik operasyonları': 'Holes', 'Bağlama ve sıfırlama': 'Clamping and zeroing', 'Diğer (takım değişimi, çapak, ölçme)': 'Other (tool changes, deburring, inspection)', 'TOPLAM': 'TOTAL',
+  'Süreler malzeme bilgisine göre kesme değerlerinden tahmin edilir. Bu tahmini bir süredir, yanılabilir. Süreyi yukarıda değiştirebilirsin.': 'Times are estimated from cutting data for the material. This is an estimate and can be wrong. You can change the time above.',
+  'Bütün yüzeyler': 'All faces', 'Tüm yüzeyler': 'All faces', 'Tüm dış kontur': 'Whole outer contour', 'Yüzey seçilmedi': 'No faces selected', 'Kontur seçilmedi': 'No contour selected', 'Yüzey seç': 'Select faces', 'Kontur seç': 'Select contour', 'Seçimi değiştir': 'Change selection',
+  '{n} yüzey seçildi': ['{n} face selected', '{n} faces selected'], 'Kontur {uzunluk} mm, kalınlık {kalinlik} mm': 'Contour {uzunluk} mm, thickness {kalinlik} mm', 'Seçim için listeden parçaya tek tek gir ya da kendi fiyatını yaz.': 'To select, open each part from the list, or enter your own price.',
+  'Parçaya bak': 'View part', 'Parçayı gör': 'View part', 'Teklife geri dön': 'Back to quote', 'Teklif listesine geri dön': 'Back to quote list', 'Parça listesine geri dön': 'Back to parts list', 'Yalnız bu parça görünüyor. Parmağınla çevirebilirsin.': 'Only this part is shown. Drag to rotate it.',
+  'Kalınlık, mm': 'Thickness, mm', 'Kapalı kontur': 'Closed contour', 'Tek kenar': 'Single edge', 'Burada kontur bulunamadı. Başka bir kenara dokun.': 'No contour found here. Tap another edge.',
+  'Kesilecek konturun bir kenarına dokun. Başka kontur seçilirse aynı kenara yeniden dokun.': 'Tap an edge of the contour to cut. If another contour gets selected, tap the same edge again.', 'Erozyonla açılacak cebin tabanına ve bütün yan duvarlarına dokun.': 'Tap the floor and all side walls of the cavity.', 'İşlenecek yüzeylere tek tek dokun.': 'Tap each face to be machined.',
+  'Kontur {uzunluk} mm × kalınlık {kalinlik} mm. Kalınlığı değiştirebilirsin.': 'Contour {uzunluk} mm × thickness {kalinlik} mm. You can change the thickness.', 'Kalınlık bulunamadı, elle yaz.': 'Thickness not found. Type it in.', 'Hacim bulunamadı. Cebin tabanıyla birlikte bütün yan duvarlarını seç.': 'No volume found. Select the floor and all side walls of the cavity.',
+  'PDF ve Excel’de yalnız fiyatı hesaplanan parçalar yer alır.': 'PDF and Excel contain only the parts with a price.',
+  'Diğer işler,': 'Other processes,', 'Taşlama, cm² başına': 'Grinding, per cm²', 'Tel erozyon, mm² başına (kontur × kalınlık)': 'Wire EDM, per mm² (contour × thickness)', 'Dalma erozyon, cm³ başına (oyuk hacmi)': 'Sinker EDM, per cm³ (cavity volume)', 'Polisaj, cm² başına': 'Polishing, per cm²',
+  'Süre düzeltmesi, %. Hesaplanan süre senin atölyene göre kısa ya da uzun çıkıyorsa değiştir: 150 yazarsan süre yarı oranında uzar.': 'Time correction, %. Change it if the estimates are too short or too long for your shop: 150 makes times one and a half times as long.', 'Torna süresi, %': 'Turning time, %', 'Freze süresi, %': 'Milling time, %',
+  'Değişiklikler Kaydet’e bastığında geçerli olur. Kapat dersen kaydedilmez.': 'Changes take effect when you tap Save. If you tap Close, they are not saved.',
 };
 
 function first() {

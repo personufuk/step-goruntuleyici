@@ -1,12 +1,12 @@
 // Kaydetme: girilen bilgiler (malzeme, renk, teklif) STEP dosyasının sonuna açıklama satırı olarak yazılır.
 // STEP kuralında açıklama satırlarını okuyucular atlar: geometriye dokunulmaz, dosya her CAD programında açılır.
-import { native, store } from './uygulama.js?v=4';
-import { safeName, share, download } from './paylas.js?v=5';
-import { t } from './dil.js?v=9';
+import { native, store } from './uygulama.js?v=5';
+import { safeName, share, download, IOS } from './paylas.js?v=6';
+import { hold, release } from './tasi.js?v=2';
+import { t } from './dil.js?v=10';
 
 const $ = id => document.getElementById(id);
 const OPEN = '/*CADSTEP1\n', CLOSE = '*/\n', LAST = 'END-ISO-10303-21', MOST = 20e6;
-const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
 
 /* ---------- dosya biçimi ---------- */
 // Dosyanın yalnız sonu okunur, büyük dosya belleğe alınmaz. note: eski kayıt; head ve tail: onun önü ve arkası.
@@ -35,7 +35,7 @@ export function join({ head, tail }, note, name) {
 
 /* ---------- kaydetme ekranı ---------- */
 const stem = name => name.replace(/\.(stp|step)$/i, ''), ending = name => name.match(/\.(stp|step)$/i)?.[0] || '.stp';
-// app: { docs(), note(doc, fiyatlarla) -> yazılacak kayıt, priced(doc), saved(doc, file, handle) }
+// app: { docs(), note(doc, fiyatlarla) -> yazılacak kayıt, whole(doc) -> eksiksiz kayıt (yalnız cihazda saklanır), priced(doc), saved(doc, file, handle) }
 export class Saver {
   constructor(app) {
     this.app = app;
@@ -53,9 +53,11 @@ export class Saver {
     this.pick(doc);
     $('keepPrice').checked = false;
     this.show();
+    // Kaydetme ekranı açıkken telefon sayfayı bellekten atabilir: açık dosyalar girilen bilgilerle birlikte saklanır.
+    hold(this.app.docs().map(d => join(d.cut, this.app.whole(d), d.name)));
     return new Promise(done => { this.done = done; });
   }
-  end(how) { $('keep').hidden = true; const { done } = this; this.done = null; done?.(how); }
+  end(how) { if (this.done) release(); $('keep').hidden = true; const { done } = this; this.done = null; done?.(how); }
   pick(doc) {
     this.doc = doc;
     $('keepName').value = stem(doc.name);
@@ -64,7 +66,7 @@ export class Saver {
     const { doc, rename, closing } = this, docs = this.app.docs();
     $('keep').hidden = false;
     $('keepTitle').textContent = closing ? t('Kaydedilmemiş bilgi var') : rename ? t('Farklı kaydet') : t('Kaydet');
-    $('keepText').textContent = closing ? t('“{ad}” için girdiğin bilgiler kaydedilmedi. Kapatmadan önce kaydedilsin mi?', { ad: doc.name }) : t('Malzeme, renk ve teklif bilgileri STEP dosyasının içine yazılır. Geometri değişmez.');
+    $('keepText').textContent = closing ? t('“{ad}” için girdiğin bilgiler kaydedilmedi. Kapatmadan önce kaydedilsin mi?', { ad: doc.name }) : t('Malzeme, renk, teklif vb. bilgiler STEP dosyasının içine yazılır. Geometri değişmez.');
     $('keepDocs').hidden = closing || docs.length < 2;
     $('keepDocs').replaceChildren(...docs.map((d, i) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.i = i; b.textContent = d.name; b.setAttribute('aria-pressed', d === doc); return b; }));
     $('keepNameRow').hidden = !rename;
@@ -87,7 +89,7 @@ export class Saver {
 // Kaydedilen dosyayı döndürür, vazgeçildiyse null. handle: tarayıcının üstüne yazmaya izin verdiği dosya.
 async function write(file, handle) {
   if (native) return await store(file) ? { file } : null;
-  if (IOS) return await share(file) ? { file } : null;
+  if (IOS) return await share(file, true) ? { file } : null;
   if (!globalThis.showSaveFilePicker) { download(file); return { file }; }
   try {
     handle ||= await showSaveFilePicker({ suggestedName: file.name, types: [{ description: 'STEP', accept: { 'model/step': ['.stp', '.step'] } }] });

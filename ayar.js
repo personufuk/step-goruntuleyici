@@ -1,9 +1,9 @@
 // Ayarlar ekranı: genel ayarlar, teklif ayarları, firma bilgisi ve logo. Hepsi yalnız cihazda saklanır.
-import { MATERIALS } from './agirlik.js?v=11';
-import { t, language, LOCALE } from './dil.js?v=9';
+import { MATERIALS } from './agirlik.js?v=12';
+import { t, language, LOCALE } from './dil.js?v=10';
 
 const $ = id => document.getElementById(id), KEY = 'ayarlar';
-const START = { theme: '', recent: true, raw: { block: [5, 5, 5], round: [5, 10] }, currency: language() === 'tr' ? 'TRY' : 'EUR', prices: {}, profit: 0, vat: 0, own: { heat: [], coat: [] }, weighed: [], firm: {}, logo: null };
+const START = { theme: '', recent: true, raw: { block: [5, 5, 5], round: [5, 10] }, currency: language() === 'tr' ? 'TRY' : 'EUR', prices: {}, profit: 0, vat: 0, own: { heat: [], coat: [] }, weighed: [], pace: { turn: 100, mill: 100 }, firm: {}, logo: null };
 const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
 export const settings = { ...START, ...load() };
 // Saklanamazsa (kapalı depolama, dolu telefon) ayar bu açılış için geçerli kalır.
@@ -30,10 +30,11 @@ export function addKind(what, text) {
 
 /* ---------- para ---------- */
 export const SYMBOL = { TRY: '₺', EUR: '€', USD: '$' };
-const EMPTY = () => ({ material: {}, heat: {}, coat: {}, turn: null, mill: null });
+export const WORKS = { turn: 'saat', mill: 'saat', grind: 'cm²', wire: 'mm²', sink: 'cm³', polish: 'cm²' }; // tek birim fiyatlı işler ve birimleri
+const EMPTY = () => ({ material: {}, heat: {}, coat: {}, ...Object.fromEntries(Object.keys(WORKS).map(k => [k, null])) });
 // Her para biriminin fiyatları ayrı durur: birim değişince eski fiyatlar yeni simgeyle gösterilmez.
 export const prices = () => settings.prices[settings.currency] || EMPTY();
-export const priced = p => !!p && ([p.turn, p.mill].some(v => v > 0) || ['material', 'heat', 'coat'].some(k => Object.values(p[k] || {}).some(v => v > 0)));
+export const priced = p => !!p && (Object.keys(WORKS).some(k => p[k] > 0) || ['material', 'heat', 'coat'].some(k => Object.values(p[k] || {}).some(v => v > 0)));
 export function setPrices(currency, all) { settings.currency = currency; settings.prices[currency] = all; save(); }
 export const percent = v => { const s = v.toLocaleString(LOCALE, { maximumFractionDigits: 2 }); return language() === 'tr' ? `%${s}` : `${s}%`; };
 export const money = v => v.toLocaleString(LOCALE, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -42,7 +43,7 @@ export const money = v => v.toLocaleString(LOCALE, { minimumFractionDigits: 2, m
 export function amount(text) {
   let s = String(text).replace(/[\s\u00a0]/g, '');
   const comma = s.lastIndexOf(','), dot = s.lastIndexOf('.'), [group, point] = comma >= 0 && dot >= 0 ? comma > dot ? ['.', ','] : [',', '.'] : LOCALE === 'tr-TR' ? ['.', ','] : [',', '.'];
-  if (comma >= 0 && dot >= 0 || new RegExp(`^\\d{1,3}(\\${group}\\d{3})+$`).test(s)) s = s.split(group).join('');
+  if (comma >= 0 && dot >= 0 || new RegExp(`^[1-9]\\d{0,2}(\\${group}\\d{3})+$`).test(s)) s = s.split(group).join('');
   else if (!s.includes(point)) s = s.replace(group, point);
   s = s.replace(point, '.');
   return /^\d*\.?\d*$/.test(s) && /\d/.test(s) && +s < 1e9 ? +s : null;
@@ -73,8 +74,8 @@ async function readLogo(file) {
 
 /* ---------- ekran ---------- */
 export function applyTheme() { if (settings.theme) document.documentElement.dataset.theme = settings.theme; else delete document.documentElement.dataset.theme; }
-let app = { changed() {}, forget() {} };
-// changed: bir ayar değişti. forget: son dosyaları sil.
+let app = { changed() {}, forget() {}, language() {} };
+// changed: ayarlar kaydedildi ya da eskisine döndü. forget: son dosyaları sil. language: dili değiştir.
 export function connectSettings(own) { app = own; }
 // Tür başına bir satır: ad, fiyat, birim. Kaplamada birime dokununca dm² ile kg arasında geçer, eklenen tür silinebilir.
 function row(what, name) {
@@ -99,11 +100,12 @@ export function showSettings() {
     const now = JSON.stringify([language(), kinds(what), settings.weighed]); // değişmeyen satırlar yenilenmez, yoksa dokunulan kutu odağını kaybeder
     if ($(id).dataset.now !== now) { $(id).dataset.now = now; $(id).replaceChildren(...kinds(what).map(name => row(what, name))); }
   }
-  const num = v => v ? v.toLocaleString(LOCALE, { maximumFractionDigits: 3 }) : '';
+  const num = v => v ? v.toLocaleString(LOCALE, { maximumFractionDigits: 4 }) : '';
   for (const i of $('settings').querySelectorAll('[data-price]')) if (i !== document.activeElement) i.value = num(get(i.dataset.price));
   for (const i of $('settings').querySelectorAll('[data-raw]')) { const [k, n] = i.dataset.raw.split('/'); i.value = settings.raw[k][n].toLocaleString(LOCALE); }
   for (const u of $('settings').querySelectorAll('.unit')) u.textContent = SYMBOL[settings.currency];
   const put = (id, v) => { if ($(id) !== document.activeElement) $(id).value = v; }; // yazılmakta olan kutuya dokunulmaz
+  for (const k of ['turn', 'mill']) put('pace_' + k, num(settings.pace[k]));
   put('setProfit', num(settings.profit));
   put('setVat', num(settings.vat));
   for (const k of FIRM) put('firm_' + k, settings.firm[k] || '');
@@ -113,19 +115,39 @@ export function showSettings() {
 }
 // at: açılınca görünecek bölüm; ilgili ekranlardan doğrudan oraya gelinir.
 export function openSettings(at = 'setGeneral') {
+  if ($('settings').hidden) before = { settings: JSON.stringify(settings), language: language() };
   $('settings').hidden = false;
   $('logoNote').textContent = '';
   showSettings();
   $('settings').scrollTop = 0;
   if (at !== 'setGeneral') $('settings').scrollTop = $(at).offsetTop - $('settings').querySelector('header').offsetHeight + 12;
-  $('settingsClose').focus({ preventScroll: true });
+  $('settingsSave').focus({ preventScroll: true });
 }
-const kept = () => { if (!save()) $('logoNote').textContent = t('Telefonda yer kalmadığı için ayarlar saklanamadı.'); showSettings(); app.changed(); };
-$('settingsClose').onclick = () => { document.activeElement?.blur(); $('settings').hidden = true; };
+// Değişiklikler Kaydet'e basılana kadar yalnız ekranda durur; Kapat, açılıştaki duruma döndürür.
+let before = null;
+const kept = () => showSettings();
+$('settingsSave').onclick = () => {
+  document.activeElement?.blur(); // yazılmakta olan kutu da kaydedilsin
+  for (const what of ['heat', 'coat']) { const box = $('own_' + what); if (box.value.trim() && addKind(what, box.value)) box.value = ''; }
+  const forget = !settings.recent && JSON.parse(before.settings).recent;
+  if (!save()) { showSettings(); $('logoNote').textContent = t('Telefonda yer kalmadığı için ayarlar saklanamadı.'); return $('logoNote').scrollIntoView({ block: 'center' }); }
+  $('settings').hidden = true;
+  if (forget) app.forget();
+  app.changed();
+};
+$('settingsClose').onclick = () => {
+  document.activeElement?.blur();
+  $('settings').hidden = true;
+  Object.assign(settings, JSON.parse(before.settings));
+  for (const what of ['heat', 'coat']) $('own_' + what).value = '';
+  applyTheme();
+  app.language(before.language);
+  app.changed();
+};
 $('setTabs').onclick = e => { const { at } = e.target.dataset; if (at) $('settings').scrollTo({ top: $(at).offsetTop - $('settings').querySelector('header').offsetHeight, behavior: 'smooth' }); };
 $('setTheme').onclick = e => { const { theme } = e.target.dataset; if (theme !== undefined) { settings.theme = theme; applyTheme(); kept(); } };
 $('setCurrency').onclick = e => { const { currency } = e.target.dataset; if (currency) { settings.currency = currency; kept(); } };
-$('setRecent').onchange = e => { settings.recent = e.target.checked; if (!settings.recent) app.forget(); kept(); };
+$('setRecent').onchange = e => { settings.recent = e.target.checked; kept(); };
 $('settings').addEventListener('click', e => {
   const { weigh, drop, name, add } = e.target.dataset;
   if (weigh) { settings.weighed = settings.weighed.includes(weigh) ? settings.weighed.filter(n => n !== weigh) : [...settings.weighed, weigh]; e.target.blur(); kept(); }
@@ -147,6 +169,7 @@ $('settings').addEventListener('change', e => {
     if (b) (all[a] ||= {})[b] = v; else all[a] = v;
   } else if (raw) { const [k, n] = raw.split('/'); if (v !== null && v < 1000) settings.raw[k][n] = v; }
   else if (id === 'setProfit') settings.profit = v || 0;
+  else if (id.startsWith('pace_')) settings.pace[id.slice(5)] = v >= 10 && v <= 1000 ? v : 100;
   else if (id === 'setVat') settings.vat = v || 0;
   else if (id.startsWith('firm_')) settings.firm[id.slice(5)] = e.target.value.trim().slice(0, 160);
   else return;
