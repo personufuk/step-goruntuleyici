@@ -11,6 +11,7 @@ const APP = self.name.includes('uygulama'), WEAK = self.name.includes('zayif'), 
 let kernel;
 const shapes = new Map(); // parça no -> { face, edge, vertex }
 const protoShapes = new Map(); // parça no -> şekil
+const turns = new Map(); // gövdeler -> parçanın kendi eksenleri
 const faceAreas = new Map(), boxes = new Map(), meshing = new Map(); // parça no -> yüzeylerin yaklaşık alanı, kesin dış kutu, üçgenleme inceliği
 const docs = new Map(); // dosya no -> açık STEP belgesi
 const surfaces = new Map(); // yüzey -> türü ve ölçüleri (yuzey.js)
@@ -117,7 +118,7 @@ function load(buffer, file, fresh, again) {
   const t0 = performance.now();
   if (fresh) {
     for (const d of docs.values()) d.close();
-    for (const m of [shapes, protoShapes, faceAreas, boxes, meshing, surfaces]) m.clear(); docs.clear(); split.clear();
+    for (const m of [shapes, protoShapes, faceAreas, boxes, meshing, surfaces, turns]) m.clear(); docs.clear(); split.clear();
     kernel.releaseAll();
   }
   const bytes = buffer.byteLength, text = decode(buffer), doc = kernel.importXCAFFromSTEP(text);
@@ -320,6 +321,27 @@ function outline(id) {
   const pick = out => [...new Set(tubes.filter(c => c.out === out).map(c => +(c.r * 2).toFixed(3)))];
   return { ...hex, out: pick(true), in: pick(false), length: at.length > 1 ? Math.max(...at) - Math.min(...at) : 0, flats: ends.length, rest };
 }
+// Taşlama için dış yüzeyler: parçanın kendi eksenlerindeki 6 yönün her birinde en dışta kalan düz yüzeyler.
+// Yuvarlak parçada en büyük dış çap ve iki alın. { area, list: gövde sırasıyla yüzey numaraları }
+function outer(ids) {
+  const arr = v => Array.isArray(v) ? v : [v.x, v.y, v.z], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], unit = v => { const n = Math.hypot(...v) || 1; return v.map(x => x / n); };
+  const points = ids.map(id => kernel.meshShape(protoShapes.get(id), meshing.get(id)).positions), key = ids.join(), NEAR = 0.01;
+  const reach = f => { let most = -Infinity; for (const p of points) for (let i = 0; i < p.length; i += 3) most = Math.max(most, f([p[i], p[i + 1], p[i + 2]])); return most; };
+  const off = (q, { p, d }) => { const v = q.map((x, i) => x - p[i]), t = dot(v, d); return Math.hypot(...v.map((x, i) => x - d[i] * t)); };
+  const top = ids.flatMap(turned).sort((a, b) => b.r - a.r)[0], round = top && reach(q => off(q, top)) < top.r + NEAR ? top : null;
+  if (!round && !turns.has(key)) turns.set(key, orient(kernel, ids.map(bodyOf)).axes);
+  const sides = (round ? [round.d] : turns.get(key)).flatMap(d => [d, d.map(v => -v)]).map(d => ({ d, most: reach(q => dot(q, d)) }));
+  let area = 0;
+  const list = ids.map(id => shapes.get(id).face.flatMap((face, n) => {
+    const { kind, data: s, out } = surface(face);
+    let on = false;
+    if (kind === 'plane') { const d = unit(arr(s.normal)).map(v => out ? v : -v), p = arr(s.location); on = sides.some(o => dot(o.d, d) > 1 - 1e-6 && dot(p, o.d) > o.most - NEAR); }
+    else if (kind === 'cylinder' && round) on = out && Math.abs(s.radius - round.r) < NEAR && off(arr(s.location), round) < NEAR && Math.abs(dot(unit(arr(s.axis)), round.d)) > 1 - 1e-6;
+    if (on) area += kernel.getSurfaceArea(face);
+    return on ? [n] : [];
+  }));
+  return { area, list };
+}
 // İşleme süresi için bir ürünün yüzey dökümü (mm², delikler [çap, derinlik, adet]).
 // Mil olabilecek parçada main: eksen etrafındaki yüzeyler (torna), side: geri kalanı (freze). Blokta hepsi main.
 function faces(ids) {
@@ -444,7 +466,7 @@ async function sizes({ unit, ids }) {
   }
   if (!ids.every(id => protoShapes.has(id))) return;
   let turn = { failed: true };
-  try { turn = orient(kernel, ids.map(bodyOf)); } catch (e) { console.warn('yön', e); check(e); }
+  try { turn = orient(kernel, ids.map(bodyOf)); turns.set(ids.join(), turn.axes); } catch (e) { console.warn('yön', e); check(e); }
   if (dead) return;
   postMessage({ type: 'oriented', unit, ...turn });
 }
@@ -487,8 +509,11 @@ onmessage = async ({ data }) => {
     if (ids.length === 1) try { form = outline(ids[0]); } catch (e) { console.warn('şekil', e); check(e); }
     if (dead) return;
     if (data.faces.only) return postMessage({ type: 'outline', unit, form });
-    try { postMessage({ type: 'faces', unit, form, ...faces(ids) }); }
-    catch (e) { console.warn('yüzey dökümü', e); check(e); if (!dead) postMessage({ type: 'faces', unit, main: { flat: ids.reduce((n, id) => n + faceAreas.get(id).reduce((a, b) => a + b, 0), 0), round: 0, free: 0, holes: [] }, side: null }); }
+    let rim = null;
+    try { rim = outer(ids); } catch (e) { console.warn('outer', e); check(e); }
+    if (dead) return;
+    try { postMessage({ type: 'faces', unit, form, outer: rim, ...faces(ids) }); }
+    catch (e) { console.warn('yüzey dökümü', e); check(e); if (!dead) postMessage({ type: 'faces', unit, outer: rim, main: { flat: ids.reduce((n, id) => n + faceAreas.get(id).reduce((a, b) => a + b, 0), 0), round: 0, free: 0, holes: [] }, side: null }); }
     return;
   }
   if (data.volumes) return volumes(data.volumes);

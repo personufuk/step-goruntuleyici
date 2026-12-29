@@ -3,7 +3,7 @@
 import { fitCircle } from './olcu.js?v=7';
 import { surfaceOf } from './yuzey.js?v=1';
 import FONT from './resim-yazi.js?v=2';
-import { t, LOCALE } from './dil.js?v=16';
+import { t, LOCALE } from './dil.js?v=17';
 
 const R2 = Math.SQRT1_2, R3 = 1 / Math.sqrt(3);
 // to: parçadan bakana doğru yön, right: ekranda sağ

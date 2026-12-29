@@ -1,16 +1,16 @@
 // Parça listesi: aynı parçaları toplar, hammadde ölçüsünü hesaplar, PDF ve Excel tablosu yazar.
-import { send, safeName } from './paylas.js?v=12';
-import { materialButtons } from './agirlik.js?v=18';
-import { pdf, width, clip, heading } from './resim.js?v=18';
-import { t, today, LOCALE } from './dil.js?v=16';
-import { xlsx, STYLE, column, firmRows } from './excel.js?v=3';
-import { settings, firm, openSettings, kindName } from './ayar.js?v=8';
+import { send, safeName } from './paylas.js?v=13';
+import { materialButtons } from './agirlik.js?v=19';
+import { pdf, width, clip, heading } from './resim.js?v=19';
+import { t, today, LOCALE } from './dil.js?v=17';
+import { xlsx, STYLE, column, firmRows } from './excel.js?v=4';
+import { digits, settings, firm, openSettings, kindName } from './ayar.js?v=9';
 import { fill, finds, MANY } from './satir.js?v=2';
 
 const $ = id => document.getElementById(id);
 const fmt = (n, d = 2) => n.toLocaleString(LOCALE, { maximumFractionDigits: d });
 const fixed = (n, d) => n.toLocaleString(LOCALE, { minimumFractionDigits: d, maximumFractionDigits: d });
-const kg = g => fixed(g / 1000, 3);
+const kg = g => fixed(g / 1000, digits(g / 1000, 3, 0.01));
 const AXES = [0, 1, 2], LOOSE = 'Parça yönü belirlenemedi, dış ölçü en küçük sınırlayıcı kutuya göredir.';
 const number = text => { const v = parseFloat(String(text).replace(',', '.')); return v >= 0 && v < 1000 ? v : null; };
 
@@ -246,7 +246,7 @@ function columns(raw) {
     ['No', 9, (r, i) => String(i + 1), 1], ['Parça adı', 0, r => r.name], ['Adet', 11, r => String(r.count), 1], ['Malzeme', 23, r => materialName(r.material)],
     ['Dış ölçü (mm)\nX × Y × Z veya Ø × boy', 42, r => dims(r) + (r.loose ? ' *' : '')],
     ['Ağırlık\n(kg / adet)', 19, r => r.grams === null ? '' : kg(r.grams), 1], ['Toplam\nağırlık (kg)', 20, r => r.grams === null ? '' : kg(r.grams * r.count), 1],
-    ['Yüzey alanı\n(cm² / adet)', 21, r => fixed(r.area / 100, 2), 1], ['Hacim\n(cm³ / adet)', 21, r => r.volume === null ? '' : fixed(r.volume / 1000, 2), 1],
+    ['Yüzey alanı\n(cm² / adet)', 21, r => fixed(r.area / 100, digits(r.area / 100, 2, 0.1)), 1], ['Hacim\n(cm³ / adet)', 21, r => r.volume === null ? '' : fixed(r.volume / 1000, digits(r.volume / 1000, 2, 0.1)), 1],
     ...(raw ? [['Min. hammadde\nölçüsü (mm)', 40, r => stock(r)], ['Hammadde\n(kg / adet)', 20, r => r.stockGrams === null ? '' : kg(r.stockGrams), 1]] : []),
   ];
 }
@@ -289,8 +289,8 @@ export function book(rows, total, { title, date, raw, only, firm }) {
   add('density', 'Yoğunluk\n(g/cm³)', 11, put('density', S.anyIn, r => r.material?.density ?? ''));
   add('type', 'Tür', 9, r => ({ v: t(r.type === 'round' ? 'Mil' : 'Blok'), s: S.text }));
   ['Dış ölçü (mm)\nX veya Ø', 'Dış ölçü (mm)\nY veya boy', 'Dış ölçü (mm)\nZ'].forEach((head, n) => add('size' + n, head, 13, put('size' + n, S.anyIn, r => n in sides(r) ? r3(sides(r)[n]) : '')));
-  add('volume', 'Hacim\n(cm³ / adet)', 13, put('volume', S.two, r => r.volume === null ? '' : r.volume / 1000));
-  add('area', 'Yüzey alanı\n(cm² / adet)', 13, put('area', S.two, r => r.area / 100));
+  add('volume', 'Hacim\n(cm³ / adet)', 13, put('volume', S.small, r => r.volume === null ? '' : r.volume / 1000));
+  add('area', 'Yüzey alanı\n(cm² / adet)', 13, put('area', S.small, r => r.area / 100));
   const mixed = r => r.material?.mixed && r.grams !== null; // gövdeleri ayrı malzemeden: tek yoğunluk yoktur, ağırlık sayı olarak yazılır
   add('weight', 'Ağırlık\n(kg / adet)', 12, (r, i, y) => mixed(r) ? put('weight', S.three, r => r.grams / 1000)(r, i, y) : put('weight', S.three, product('volume', 'density', 1000), times('volume', 'density', 1000))(r, i, y));
   add('weights', 'Toplam\nağırlık (kg)', 13, put('weights', S.three, product('count', 'weight', 1), times('count', 'weight', 1)));
@@ -298,8 +298,8 @@ export function book(rows, total, { title, date, raw, only, firm }) {
     ['İşleme payı (mm)\nX veya Ø', 'İşleme payı (mm)\nY veya boy', 'İşleme payı (mm)\nZ'].forEach((head, n) => add('pad' + n, head, 11, put('pad' + n, S.anyIn, r => n in sides(r) ? r.pads[n] : '')));
     ['Hammadde (mm)\nX veya Ø', 'Hammadde (mm)\nY veya boy', 'Hammadde (mm)\nZ'].forEach((head, n) => add('raw' + n, head, 17, (r, i, y) => n in sides(r) ? put('raw' + n, S.any, (r, k) => k['size' + n] + k['pad' + n], (r, c) => `${c('size' + n)}+${c('pad' + n)}`)(r, i, y) : { v: '', s: S.any }));
     const bar = r => r.type === 'round', [a, b, c] = ['raw0', 'raw1', 'raw2'];
-    add('rawVolume', 'Hammadde\nhacmi (cm³)', 13, put('rawVolume', S.two, (r, k) => (bar(r) ? Math.PI / 4 * k[a] ** 2 * k[b] : k[a] * k[b] * k[c]) / 1000, (r, x) => bar(r) ? `PI()/4*${x(a)}^2*${x(b)}/1000` : `${x(a)}*${x(b)}*${x(c)}/1000`));
-    add('rawArea', 'Hammadde\nalanı (cm²)', 13, put('rawArea', S.two, (r, k) => (bar(r) ? Math.PI / 2 * k[a] ** 2 + Math.PI * k[a] * k[b] : 2 * (k[a] * k[b] + k[a] * k[c] + k[b] * k[c])) / 100, (r, x) => bar(r) ? `(PI()/2*${x(a)}^2+PI()*${x(a)}*${x(b)})/100` : `2*(${x(a)}*${x(b)}+${x(a)}*${x(c)}+${x(b)}*${x(c)})/100`));
+    add('rawVolume', 'Hammadde\nhacmi (cm³)', 13, put('rawVolume', S.small, (r, k) => (bar(r) ? Math.PI / 4 * k[a] ** 2 * k[b] : k[a] * k[b] * k[c]) / 1000, (r, x) => bar(r) ? `PI()/4*${x(a)}^2*${x(b)}/1000` : `${x(a)}*${x(b)}*${x(c)}/1000`));
+    add('rawArea', 'Hammadde\nalanı (cm²)', 13, put('rawArea', S.small, (r, k) => (bar(r) ? Math.PI / 2 * k[a] ** 2 + Math.PI * k[a] * k[b] : 2 * (k[a] * k[b] + k[a] * k[c] + k[b] * k[c])) / 100, (r, x) => bar(r) ? `(PI()/2*${x(a)}^2+PI()*${x(a)}*${x(b)})/100` : `2*(${x(a)}*${x(b)}+${x(a)}*${x(c)}+${x(b)}*${x(c)})/100`));
     add('rawWeight', 'Hammadde\n(kg / adet)', 13, put('rawWeight', S.three, product('rawVolume', 'density', 1000), times('rawVolume', 'density', 1000)));
     add('rawWeights', 'Toplam\nhammadde (kg)', 14, put('rawWeights', S.three, product('count', 'rawWeight', 1), times('count', 'rawWeight', 1)));
   }

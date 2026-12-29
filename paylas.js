@@ -1,6 +1,6 @@
 // Dosyayı telefonun paylaşma ekranına verir; desteklenmiyorsa indirir. Android uygulamasında paylaşmayı uygulama yapar.
-import { t } from './dil.js?v=16';
-import { native, offer } from './uygulama.js?v=11';
+import { t } from './dil.js?v=17';
+import { native, offer } from './uygulama.js?v=12';
 
 export const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
 export const safeName = s => s.replace(/[\\/:*?"<>|]+/g, '-');

@@ -1,9 +1,9 @@
 // Teknik resim ekranı: önizleme, kâğıt, ölçek ve görünüş seçimi, PDF paylaşma.
-import { send, safeName } from './paylas.js?v=12';
-import { ALL, SCALES, unmarked, layout, svg, pdf, fontFace } from './resim.js?v=18';
-import { native } from './uygulama.js?v=11';
-import { firm } from './ayar.js?v=8';
-import { t, today } from './dil.js?v=16';
+import { send, safeName } from './paylas.js?v=13';
+import { ALL, SCALES, unmarked, layout, svg, pdf, fontFace } from './resim.js?v=19';
+import { native } from './uygulama.js?v=12';
+import { firm } from './ayar.js?v=9';
+import { t, today } from './dil.js?v=17';
 
 const $ = id => document.getElementById(id);
 const STEPS = { front: 'Ön görünüş', top: 'Üst görünüş', left: 'Soldan görünüş', iso: 'İzometrik' };
@@ -48,7 +48,7 @@ export async function openDrawing({ name, file, brep, about }) {
   let data;
   try { data = await brep; } catch (e) { if (mine === turn) failed(e); return; }
   if (mine !== turn) return;
-  worker = new Worker(new URL('./resim-worker.js?v=18', import.meta.url), { type: 'module', name: native ? 'uygulama' : '' });
+  worker = new Worker(new URL('./resim-worker.js?v=19', import.meta.url), { type: 'module', name: native ? 'uygulama' : '' });
   worker.onerror = e => failed(e.message);
   worker.onmessage = ({ data: m }) => {
     if (m.type === 'step') { nth = m.nth; tick(); }

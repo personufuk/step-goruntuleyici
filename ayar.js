@@ -1,5 +1,5 @@
 // Ayarlar ekranı: genel ayarlar, teklif ayarları, firma bilgisi ve logo. Hepsi yalnız cihazda saklanır.
-import { t, language, LOCALE } from './dil.js?v=16';
+import { t, language, LOCALE } from './dil.js?v=17';
 
 // Hazır malzemelerin anma yoğunlukları, g/cm³
 export const MATERIALS = [['Çelik', 7.85], ['Paslanmaz', 7.9], ['Alüminyum', 2.7], ['Bronz', 8.8], ['Pirinç', 8.5], ['Dökme demir', 7.2], ['Delrin', 1.42], ['Polyamid', 1.14]];
@@ -44,6 +44,8 @@ export const prices = () => settings.prices[settings.currency] || EMPTY();
 export const priced = p => !!p && (Object.keys(WORKS).some(k => p[k] > 0) || ['material', 'heat', 'coat'].some(k => Object.values(p[k] || {}).some(v => v > 0)));
 export function setPrices(currency, all) { settings.currency = currency; settings.prices[currency] = all; save(); }
 export const percent = v => { const s = v.toLocaleString(LOCALE, { maximumFractionDigits: 2 }); return language() === 'tr' ? `%${s}` : `${s}%`; };
+// Küçük miktar 0 görünmesin: from değerinin altında üç basamak daha yazılır.
+export const digits = (v, d, from = 1) => v > 0 && v < from ? d + 3 : d;
 export const money = v => v.toLocaleString(LOCALE, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 // "1.250,50", "1250.5", "1 250": yazılışı ne olursa olsun sayıya çevirir. Geçersizse null.
