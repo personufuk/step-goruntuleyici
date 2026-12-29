@@ -1,8 +1,8 @@
 // İşleme süresi tahmini: kaba talaş + ince işleme + delikler + bağlama + diğer işler. Sonuç dakikadır.
 // Hesap küçük adetli iş yapan atölyeye göredir; seri üretimde parça başı süre daha kısadır.
 //   freze: gerçek takım yollarından çıkarılmış ortalama debi ve alan hızları, çelik için
-//   yumuşak malzeme (alüminyum, pirinç, bronz, plastik): kaba, ince ve delik hızı çeliğin 1,5 katı (atölye değeri)
-//   paslanmaz: çeliğin 0,6 katı hız (quotedpart.com: ince freze çelikte 4, paslanmazda 2,4 in²/dk)
+//   yumuşak malzeme (alüminyum, pirinç, bronz, plastik): kaba, ince ve delik hızı çeliğin 1,35 katı, kesme süresi dörtte bir kısa (atölye değeri: %25-40 daha hızlı)
+//   paslanmaz: kesme süresi çeliğin 1,2 katı (atölye değeri: %15-25 daha uzun)
 //   torna: kaba, ince ve delik süresi freze hesabının %80'i (atölye değeri)
 //   delik: kobaltlı HSS matkapla gagalayarak delme, bir atölyenin ilerleme değerlerine uydurulmuştur
 //   diğer: tezgâh dışı küçük işler (markalama, paketleme, sevkiyat), 5 dk; tesviye ve ölçme saat ücretine dahildir
@@ -11,7 +11,7 @@ const REAL = 1.35; // tezgâhtaki süre, CAM programının hesapladığının 1,
 // rough: kaba debi, cm³/dk (takma uçlu Ø25, paso 0,25 mm, yana kayma yarıçap; teorik değerin 0,7'si). İnce işleme cm²/dk: face alın ve taban, edge dış çevre, wall cep ve basamak duvarı, mixed ayırt edilemeyen, free serbest yüzey. peck: gaga, mm
 const STEEL = { rough: 7, face: 25, edge: 70, wall: 7, mixed: 15, free: 2.3, peck: 2 };
 // Malzemenin işlenme hızı, çeliğe oranla.
-const PACE = { steel: 1, iron: 1, stainless: 0.6, aluminium: 1.5, brass: 1.5, plastic: 1.5 };
+const PACE = { steel: 1, iron: 1, stainless: 1 / 1.2, aluminium: 1.35, brass: 1.35, plastic: 1.35 };
 const NAMES = { 'Çelik': 'steel', 'Paslanmaz': 'stainless', 'Alüminyum': 'aluminium', 'Bronz': 'brass', 'Pirinç': 'brass', 'Dökme demir': 'iron', 'Delrin': 'plastic', 'Polyamid': 'plastic' };
 // soft: kullanıcının kendi malzemesi için seçtiği sertlik; yoğunluğa bakılmaz.
 const kindOf = m => !m?.density ? 'steel' : typeof m.soft === 'boolean' ? m.soft ? 'aluminium' : 'steel' : NAMES[m.name] || (m.density < 2.2 ? 'plastic' : m.density < 4 ? 'aluminium' : m.density < 7.4 && m.density > 6.8 ? 'iron' : m.density > 8.2 ? 'brass' : 'steel');
