@@ -129,6 +129,7 @@ def main():
     say('Success' in adb('install', '-r', APK, timeout=240), 'kuruldu')
     for f in ('ornek-parca.stp', 'ornek-montaj.stp'): adb('push', f'{SAMPLES}/{f}', f'/sdcard/Download/{f}')
     sh('am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/ornek-parca.stp')
+    sh('am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/ornek-montaj.stp')
     engine = re.search(r'versionName=(\S+)', sh('dumpsys package com.google.android.webview') + sh('dumpsys package com.android.webview') + sh('dumpsys package com.android.chrome'))
     engine = engine.group(1) if engine else '?'
     say(True, 'WebView', engine)
@@ -266,7 +267,7 @@ def main():
 
     # Uygulama kapalıyken telefonun kendi Dosyalar uygulamasından açma
     sh(f'am force-stop {PKG}')
-    sh('rm -f /sdcard/Download/ornek-parca-*') # az önce kaydedilenler; aranan dosya listenin altında kalmasın
+    sh('rm -f /sdcard/Download/ornek-parca-* /sdcard/Download/deneme-kayit*') # az önce kaydedilenler; aranan dosya listenin altında kalmasın
     sh("am start -W -a android.intent.action.VIEW -d content://com.android.externalstorage.documents/document/primary%3ADownload -t vnd.android.document/directory")
     time.sleep(3)
     if tap_text(r'ornek-parca\.stp', 15):
