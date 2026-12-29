@@ -235,6 +235,7 @@ html,body{touch-action:pan-x pan-y;overscroll-behavior:none}
 #aside{padding:6px 14px 12px}#aside .row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px}#aside .row b{overflow-wrap:anywhere}#aside .row button,#asideBack{color:var(--accent);font-weight:600;padding:0 8px;flex:none}#aside .row button{margin-right:-8px}
 #asideLead{font-size:30px;line-height:1.1;font-weight:700;font-variant-numeric:tabular-nums}
 #aside p{max-width:none;font-size:16px;line-height:1.25}#asideLead:not([hidden])+p{min-height:2.5em}#aside .wide{display:flex;align-items:center;justify-content:space-between;margin-top:6px}#asideThickIn{width:110px;min-height:46px;font:inherit;color:var(--ink);text-align:right;background:var(--bar);border:1px solid var(--ink);border-radius:0;padding:0 10px}
+#asideTools #asideAll[hidden]+button{border-left:0}
 #asideKinds{margin-top:8px}#asideTools{margin-top:8px;border:1px solid var(--ink)}#asideTools.one{grid-template-columns:1fr}#asideTools button{color:var(--accent);font-weight:600}#asideTools button+button{border-left:1px solid var(--ink)}#asideTools.one button{border:0!important}
 #aside .ends{display:flex;gap:8px;margin-top:8px}#asideDone{flex:1;padding:0 10px;min-height:50px}#asideBack{min-width:96px}
 :root[data-aside] :is(#tools,#name){display:none}:root[data-aside] #aside{bottom:var(--bottom);border-bottom:2px solid var(--ink);max-height:calc(100% - var(--bottom) - var(--top))}
@@ -248,4 +249,3 @@ html,body{touch-action:pan-x pan-y;overscroll-behavior:none}
 #settings select{width:100%;min-height:48px;font:inherit;color:inherit;background:var(--bar);border:1px solid var(--ink);border-radius:0;padding:0 10px}
 .stuff{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.stuff #own_material,.stuff button{grid-column:1/-1}.stuff input{min-width:0;width:100%}.stuff button{min-height:48px}#own_note:empty{display:none}#own_note{color:var(--accent)}#settings .wide small{display:block;font-size:14px;color:var(--soft)}
 [data-own][data-name="+"]{color:var(--accent);font-weight:600}
-#asideTools.three{grid-template-columns:1.3fr 1.2fr 1fr}#asideTools.three button{padding:0 4px;font-size:15px;line-height:1.15}
