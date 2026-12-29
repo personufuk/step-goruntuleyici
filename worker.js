@@ -5,7 +5,7 @@ import { describe, single, pair, anchor } from './olcu.js?v=5';
 
 const WASM = new URL('./vendor/occt/occt-wasm.wasm', import.meta.url);
 const WASM_BYTES = 21533730;
-const APP = self.name.includes('uygulama'), WEAK = self.name.includes('zayif'); // zayif: az bellekli telefon
+const APP = self.name.includes('uygulama'), WEAK = self.name.includes('zayif'), LIGHT = self.name.includes('hafif'); // zayif: az bellekli telefon, hafif: bellek yetmeyince ikinci deneme
 let kernel;
 const shapes = new Map(); // parça no -> { face, edge, vertex }
 const protoShapes = new Map(); // parça no -> şekil
@@ -43,6 +43,11 @@ const ready = (async () => {
   postMessage({ type: 'ready' });
 })();
 ready.catch(e => postMessage({ type: 'error', code: 'motor', detail: String(e?.message || e) }));
+
+// Motorun belleği bir kez biterse motor bir daha çalışmaz; ana ekran yeni okuyucu başlatıp dosyaları yeniden okutur.
+let dead = false;
+const full = e => e?.code === 'OUT_OF_MEMORY' || /allocation failed|invalid (string|array buffer|typed array) length|out of memory/i.test(e?.message || '');
+function check(e) { if (full(e) && !dead) { dead = true; postMessage({ type: 'lost' }); } }
 
 function decode(buffer) {
   try { return new TextDecoder('utf-8', { fatal: true }).decode(buffer); }
@@ -103,21 +108,24 @@ function closed(shape) {
 const NO_MESH = { positions: new Float32Array(), normals: new Float32Array(), indices: new Uint32Array(), faceGroups: [], faceGroupsIndexed: [], vertexCount: 0, triangleCount: 0 };
 const DEFAULT = [0.66, 0.69, 0.72];
 
-function load(buffer, file, fresh) {
+// again: ekranda zaten açık olan dosya yeni okuyucuya yeniden okutulur, parçalar gönderilmez.
+function load(buffer, file, fresh, again) {
   const t0 = performance.now();
   if (fresh) {
     for (const d of docs.values()) d.close();
     for (const m of [shapes, protoShapes, faceAreas, boxes]) m.clear(); docs.clear(); split.clear();
     kernel.releaseAll();
   }
-  const bytes = buffer.byteLength, doc = kernel.importXCAFFromSTEP(decode(buffer));
+  const bytes = buffer.byteLength, text = decode(buffer), doc = kernel.importXCAFFromSTEP(text);
+  const outside = text.includes('DOCUMENT_FILE') ? [...new Set([...text.matchAll(/DOCUMENT_FILE\s*\(\s*'([^']+\.(?:stp|step))'/gi)].map(m => m[1]))] : []; // montajın başka dosyalarda duran parçaları
   if (self.structuredClone) structuredClone(buffer, { transfer: [buffer] }); // dosyanın kopyası artık gerekmez
   docs.set(file, doc);
   const readMs = performance.now() - t0;
 
   // Ağacı gez: aynı parça kaç kez kullanılırsa kullanılsın bir kez işlenir.
   // nodes: ekrandaki parça listesi { parent, name }; instances: çizilecek parçalar.
-  const instances = [], protos = new Map(), nodes = [];
+  const instances = [], protos = new Map(), nodes = [], order = new Map();
+  const no = target => { if (!order.has(target)) order.set(target, order.size); return order.get(target); }; // dosya yeniden okununca da aynı kalan sıra numarası
   const clean = raw => { const n = raw?.replace(/\s+/g, ' ').trim(); return !n || n.startsWith('=>') || /^(SOLID|ASSEMBLY|COMPOUND|SHELL|COMPSOLID|Open CASCADE.*)$/i.test(n) ? '' : n; };
   // unit: parça listesindeki ürün. Okuyucunun ürünü böldüğü adsız alt şekiller (=>[…]) ürünün kendisine sayılır.
   const walk = (label, parentMatrix, inherited, fallback, parent, owner) => {
@@ -128,25 +136,25 @@ function load(buffer, file, fresh) {
     const matrix = own.isComponent ? mul(parentMatrix, doc.getLocation(label)) : parentMatrix;
     const color = inherited || (own.hasColor && ref != null ? rgb(own.color) : null);
     const node = nodes.push({ parent, name: clean(own.name) || clean(info.name), part: clean(info.name) }) - 1;
-    const unit = owner && own.name?.startsWith('=>') ? owner : { id: `${file}:${target}`, node };
+    const unit = owner && own.name?.startsWith('=>') ? owner : { id: `${file}:${no(target)}`, node };
     const kids = doc.getChildren(target);
     if (kids.length) { for (const k of kids) walk(k, matrix, color, info.hasColor ? rgb(info.color) : fallback, node, unit); return; }
     if (info.shapeHandle == null || !kernel.subShapeCount(info.shapeHandle, 'edge') && !kernel.subShapeCount(info.shapeHandle, 'face')) return; // boş parça
     const base = info.hasColor ? rgb(info.color) : fallback, solids = bodies(info.shapeHandle);
     solids.forEach((shape, i) => {
-      const id = `${file}:${target}/${i}`;
+      const id = `${file}:${no(target)}/${i}`;
       if (!protos.has(id)) protos.set(id, { label: target, shape, color: base });
       instances.push({ proto: id, matrix, color, unit, node: solids.length === 1 ? node : nodes.push({ parent: node, body: i + 1 }) - 1 });
     });
   };
   for (const root of doc.getRoots()) walk(root, IDENTITY, null, null, -1);
-  postMessage({ type: 'read', file, parts: instances.length, unique: protos.size, nodes, readMs });
+  if (!again) postMessage({ type: 'read', file, outside, parts: instances.length, unique: protos.size, nodes, readMs });
 
   const users = new Map();
   for (const i of instances) users.set(i.proto, [...(users.get(i.proto) || []), i]);
 
   const t1 = performance.now();
-  const angular = bytes > 12e6 || WEAK ? 0.55 : 0.4, linear = WEAK ? 0.003 : 0.002;
+  const angular = LIGHT ? 0.7 : bytes > 12e6 || WEAK ? 0.55 : 0.4, linear = LIGHT ? 0.005 : WEAK ? 0.003 : 0.002;
   let done = 0, failed = 0;
   for (const [id, p] of protos) {
     done++;
@@ -165,7 +173,7 @@ function load(buffer, file, fresh) {
         const s = wire.edgeGroups[g] / 3, n = wire.edgeGroups[g + 1] / 3; // gruplar sayı cinsinden, nokta değil
         for (let i = s; i < s + n - 1; i++) lines.push(i, i + 1);
       }
-      if (!mesh.triangleCount && !lines.length) continue;
+      if (again || !mesh.triangleCount && !lines.length) continue;
       const base = p.color || DEFAULT;
       const colors = faceColors(doc, p.label, p.shape, mesh, base);
       const msg = {
@@ -176,9 +184,9 @@ function load(buffer, file, fresh) {
       };
       const buffers = [msg.positions, msg.normals, msg.indices, msg.edgePoints, msg.edgeIndices, colors, picks.faceRanges, picks.edgeRanges, picks.vertices, picks.vertexIds].filter(Boolean).map(a => a.buffer);
       postMessage(msg, [...new Set(buffers)].filter(b => b.byteLength));
-    } catch (e) { failed++; console.warn('parça işlenemedi', e); }
+    } catch (e) { if (full(e)) throw e; failed++; console.warn('parça işlenemedi', e); }
   }
-  postMessage({ type: 'done', file, readMs, meshMs: performance.now() - t1, failed });
+  postMessage(again ? { type: 'revived', file } : { type: 'done', file, readMs, meshMs: performance.now() - t1, failed });
 }
 
 // Yüzeylerin alanı üçgenlerden: yön ararken yeter, tek tek kesin hesaptan çok hızlıdır.
@@ -250,8 +258,9 @@ function measure({ ask, items }) {
     postMessage({ type: 'measured', ask, singles, anchors: parts.map(anchor), pair: parts.length === 2 ? pair(kernel, ...parts, items.map(i => i.hit)) : null });
   } catch (e) {
     console.warn('ölçülemedi', e);
+    check(e);
     postMessage({ type: 'measured', ask, failed: true });
-  } finally { kernel.releaseSince(mark); }
+  } finally { if (!dead) kernel.releaseSince(mark); }
 }
 
 // Mil olabilecek parçalar için en büyük dış silindirler: { p, d, r }.
@@ -405,6 +414,7 @@ async function volumes(ids) {
   while (waiting.length) {
     busy = waiting.shift();
     try { await (busy.unit ? sizes(busy) : mass(busy)); } catch (e) { console.warn('hesap', e); }
+    if (dead) return;
     await rest();
   }
   busy = null;
@@ -417,13 +427,15 @@ async function sizes({ unit, ids }) {
     if (!shape) return;
     if (boxes.has(id)) continue;
     let box = null, round = [];
-    try { box = boxOf(kernel, [bodyOf(id)]); boxes.set(id, box); round = turned(id); } catch (e) { console.warn('dış ölçü', e); }
+    try { box = boxOf(kernel, [bodyOf(id)]); boxes.set(id, box); round = turned(id); } catch (e) { console.warn('dış ölçü', e); check(e); }
+    if (dead) return;
     postMessage({ type: 'size', id, box, round });
     await rest();
   }
   if (!ids.every(id => protoShapes.has(id))) return;
   let turn = { failed: true };
-  try { turn = orient(kernel, ids.map(bodyOf)); } catch (e) { console.warn('yön', e); }
+  try { turn = orient(kernel, ids.map(bodyOf)); } catch (e) { console.warn('yön', e); check(e); }
+  if (dead) return;
   postMessage({ type: 'oriented', unit, ...turn });
 }
 // Hacim ve alan. Büyük parçada saniyeler sürer: gövde gövde ve yüzey yüzey toplanır, arada beklenir.
@@ -437,37 +449,40 @@ async function mass(id) {
     if (closed(shape)) {
       for (const body of bodies(shape)) { volume += kernel.getVolume(body); if (!await pause()) return; }
     }
-  } catch (e) { console.warn('hacim', e); }
+  } catch (e) { console.warn('hacim', e); check(e); }
+  if (dead) return;
   postMessage({ type: 'volume', id, volume: Math.abs(volume), area });
 }
 
 onmessage = async ({ data }) => {
   try { await ready; } catch { return; }
+  if (dead) return;
   if (data.ask) { measure(data); asked = performance.now(); return; }
   if (data.choose) { // teklif: dokunulan kenarın konturları ya da seçilenlerin toplamı
     const { ask, contour, sum } = data.choose;
     try { postMessage({ type: 'chosen', ask, ...(contour ? { contours: contours(contour) } : { sums: sums(sum) }) }); }
-    catch (e) { console.warn('seçim', e); postMessage({ type: 'chosen', ask, failed: true }); }
+    catch (e) { console.warn('seçim', e); check(e); postMessage({ type: 'chosen', ask, failed: true }); }
     asked = performance.now();
     return;
   }
   if (data.brep) { // teknik resim için parçanın kopyası
     try { const brep = new Uint8Array(kernel.toBREPBinary(protoShapes.get(data.brep))); postMessage({ type: 'brep', brep }, [brep.buffer]); }
-    catch (e) { postMessage({ type: 'brep', detail: String(e?.message || e) }); }
+    catch (e) { check(e); postMessage({ type: 'brep', detail: String(e?.message || e) }); }
     return;
   }
   if (data.faces) { // teklif: işleme süresi için
     const { unit, ids } = data.faces;
     if (!ids.every(id => shapes.has(id))) return;
     let form = null;
-    if (ids.length === 1) try { form = outline(ids[0]); } catch (e) { console.warn('şekil', e); }
+    if (ids.length === 1) try { form = outline(ids[0]); } catch (e) { console.warn('şekil', e); check(e); }
+    if (dead) return;
     if (data.faces.only) return postMessage({ type: 'outline', unit, form });
     try { postMessage({ type: 'faces', unit, form, ...faces(ids) }); }
-    catch (e) { console.warn('yüzey dökümü', e); postMessage({ type: 'faces', unit, main: { flat: ids.reduce((n, id) => n + faceAreas.get(id).reduce((a, b) => a + b, 0), 0), round: 0, free: 0, holes: [] }, side: null }); }
+    catch (e) { console.warn('yüzey dökümü', e); check(e); if (!dead) postMessage({ type: 'faces', unit, main: { flat: ids.reduce((n, id) => n + faceAreas.get(id).reduce((a, b) => a + b, 0), 0), round: 0, free: 0, holes: [] }, side: null }); }
     return;
   }
   if (data.volumes) return volumes(data.volumes);
   if (data.forget) return forget(data.forget);
-  try { load(data.buffer, data.file, data.fresh); }
-  catch (e) { postMessage({ type: 'error', code: 'dosya', file: data.file, detail: String(e?.message || e) }); }
+  try { load(data.buffer, data.file, data.fresh, data.again); }
+  catch (e) { if (full(e)) dead = true; postMessage({ type: 'error', again: data.again, code: dead ? 'bellek' : 'dosya', file: data.file, detail: String(e?.message || e) }); }
 };

@@ -1,13 +1,14 @@
 // Teklif: parça için gereken işler işaretlenir, birim fiyatlar ayarlardan gelir, fiyat hesaplanır. PDF ve Excel çıktısı verir.
-import { share, safeName } from './paylas.js?v=8';
-import { materialButtons } from './agirlik.js?v=14';
-import { dims, stock, materialName, wrap, fold, seeable } from './liste.js?v=14';
-import { settings, prices, amount, money, percent, openSettings, firm, SYMBOL, WORKS, kinds, kindName, perKg } from './ayar.js?v=4';
+import { share, safeName } from './paylas.js?v=9';
+import { materialButtons } from './agirlik.js?v=15';
+import { fill } from './satir.js?v=1';
+import { dims, stock, materialName, wrap, fold, seeable } from './liste.js?v=15';
+import { settings, prices, amount, money, percent, openSettings, firm, SYMBOL, WORKS, kinds, kindName, perKg } from './ayar.js?v=5';
 import { estimate } from './sure.js?v=4';
 import { byName, byShape } from './tani.js?v=1';
-import { pdf, width, clip, heading } from './resim.js?v=14';
+import { pdf, width, clip, heading } from './resim.js?v=15';
 import { xlsx, STYLE, firmRows } from './excel.js?v=3';
-import { t, today, LOCALE } from './dil.js?v=12';
+import { t, today, LOCALE } from './dil.js?v=13';
 
 const $ = id => document.getElementById(id);
 const fmt = (n, d = 2) => n.toLocaleString(LOCALE, { maximumFractionDigits: d });
@@ -101,6 +102,7 @@ export class Quote {
   }
   // Kullanıcı seçmediyse yalnız adından kesin tanınan parça standarttır; daha önce fiyatı hesaplanmışsa öyle kalır.
   standard(key) { const p = this.picks.get(key); return p?.std ?? (!!this.named.get(key)?.sure && !p?.done); }
+  again() { for (const key of this.asked) if (!this.faces.has(key)) this.asked.delete(key); for (const [key, form] of this.forms) if (!form) this.forms.delete(key); }
   // Adı bir şey söylemeyen küçük parçaların şekline arkada bakılır.
   look(rows) {
     for (const r of rows) { const { key, ids } = r.units[0]; if (this.forms.has(key) || this.guess(r) || ids.length > 1) continue; this.forms.set(key, null); this.app.features(key, ids, true); }
@@ -178,21 +180,22 @@ export class Quote {
     $('quotePickFoot').hidden = !marked;
     $('quotePicked').disabled = !marked?.size;
     $('quotePicked').textContent = t('{n} çeşit parça için işlem seç', { n: marked?.size || 0 });
-    const ready = [], y = $('quoteRows').scrollTop;
+    const ready = [];
     let sum = 0, pending = false;
-    $('quoteRows').replaceChildren(...all.map((r, i) => {
+    fill($('quoteRows'), all.map((r, i) => {
       const guess = this.guess(r), std = this.standard(r.units[0].key), done = std ? !!this.picks.get(r.units[0].key)?.buy : r.units.some(u => this.picks.get(u.key)?.done), w = done ? this.work(r) : null, maybe = !std && guess && this.picks.get(r.units[0].key)?.std == null, c = w && this.cost(w), good = c && !c.problems.length && !w.waiting;
       if (good) { ready.push({ ...w, ...c }); sum += c.total; }
       if (c && w.waiting) pending = true;
-      const b = el('button', '', ''), head = el('span', 'top', '');
-      b.type = 'button'; b.dataset.i = i;
-      if (marked) b.setAttribute('aria-pressed', marked.has(r.units[0].key));
-      head.append(el('b', '', r.name), el('span', '', t('{n} adet', { n: w?.qty || this.picks.get(r.units[0].key)?.qty || r.count })));
-      b.append(head, el('span', 'soft', [materialName(r.material), `${dims(r)} mm`].filter(Boolean).join(' · ')), el('span', good ? 'price' : 'soft none', good ? t('Birim {birim}, toplam {toplam}', { birim: price(c.unit), toplam: price(c.total) }) : !c ? std ? t('Standart parça, hesaba katılmaz') : t('Fiyat hesapla') : w.waiting ? t('Hesaplanıyor') : t('Eksik bilgi var')));
-      if (maybe) b.append(el('span', 'soft', t('Standart olabilir: {ad}', { ad: guess.why })));
-      return seeable(b, i);
+      return () => {
+        const b = el('button', '', ''), head = el('span', 'top', '');
+        b.type = 'button'; b.dataset.i = i;
+        if (marked) b.setAttribute('aria-pressed', marked.has(r.units[0].key));
+        head.append(el('b', '', r.name), el('span', '', t('{n} adet', { n: w?.qty || this.picks.get(r.units[0].key)?.qty || r.count })));
+        b.append(head, el('span', 'soft', [materialName(r.material), `${dims(r)} mm`].filter(Boolean).join(' · ')), el('span', good ? 'price' : 'soft none', good ? t('Birim {birim}, toplam {toplam}', { birim: price(c.unit), toplam: price(c.total) }) : !c ? std ? t('Standart parça, hesaba katılmaz') : t('Fiyat hesapla') : w.waiting ? t('Hesaplanıyor') : t('Eksik bilgi var')));
+        if (maybe) b.append(el('span', 'soft', t('Standart olabilir: {ad}', { ad: guess.why })));
+        return seeable(b, i);
+      };
     }));
-    $('quoteRows').scrollTop = y;
     const vat = cent(sum * settings.vat / 100);
     $('quoteNote').textContent = !ready.length ? pending ? t('Hesaplanıyor') : t('Henüz fiyat hesaplanmadı.') : t('{n} çeşit parçanın toplamı', { n: ready.length }) + (ready.length < all.length ? ` (${t('listede {n} çeşit var', { n: all.length })})` : '') + (settings.vat ? `, ${t('KDV dahil')}` : '') + (ready.length < all.length ? `. ${t('PDF ve Excel’de yalnız fiyatı hesaplanan parçalar yer alır.')}` : '');
     $('quoteSum').textContent = ready.length ? price(sum + vat) : '';

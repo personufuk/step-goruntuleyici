@@ -1,20 +1,21 @@
 import * as THREE from 'three';
 import { Section } from './kesit.js?v=2';
-import { openDrawing } from './cizim.js?v=15';
-import { Weight, MATERIALS } from './agirlik.js?v=14';
-import { PartList } from './liste.js?v=14';
+import { openDrawing } from './cizim.js?v=16';
+import { Weight, MATERIALS } from './agirlik.js?v=15';
+import { PartList } from './liste.js?v=15';
+import { fill } from './satir.js?v=1';
 import { spread } from './ayir.js?v=1';
-import { Notes } from './notlar.js?v=13';
-import { share, safeName } from './paylas.js?v=8';
-import { native, weak, connect } from './uygulama.js?v=7';
-import { Quote } from './teklif.js?v=5';
-import { Saver, open as openRecord } from './kaydet.js?v=4';
+import { Notes } from './notlar.js?v=14';
+import { share, safeName } from './paylas.js?v=9';
+import { native, weak, connect } from './uygulama.js?v=8';
+import { Quote } from './teklif.js?v=6';
+import { Saver, open as openRecord } from './kaydet.js?v=5';
 import { recent, remember as keepRecent, take, clearRecent } from './son.js?v=1';
-import { settings, KINDS, kinds, addKind, prices, priced, setPrices, percent, WORKS, amount, openSettings, connectSettings, showSettings } from './ayar.js?v=4';
+import { settings, KINDS, kinds, addKind, prices, priced, setPrices, percent, WORKS, amount, openSettings, connectSettings, showSettings } from './ayar.js?v=5';
 import { Undo } from './geri.js?v=1';
 import { indexOf, thickness, cavity } from './secim.js?v=1';
 import { remember, forget, unfinished } from './tasi.js?v=2';
-import { t, today, translatePage, setLanguage, language, LOCALE } from './dil.js?v=12';
+import { t, today, translatePage, setLanguage, language, LOCALE } from './dil.js?v=13';
 
 const $ = id => document.getElementById(id);
 const canvas = $('view');
@@ -34,6 +35,7 @@ const headlight = new THREE.DirectionalLight(0xffffff, 2.1);
 headlight.position.set(-0.5, 0.8, 1);
 camera.add(headlight, headlight.target);
 headlight.target.position.set(0, 0, -1);
+camera.layers.enable(1); // 1: kenar çizgileri
 scene.add(camera, new THREE.HemisphereLight(0xffffff, 0x8a8f96, 1.5));
 let mode = '', fitted = false; // fitted: kullanıcı görünümü elle değiştirmedi
 let model = new THREE.Group();
@@ -62,6 +64,7 @@ const ratio = () => rough ? Math.min(devicePixelRatio, 1) * 0.75 : Math.min(devi
 function setRough(on) {
   if (rough === on) return;
   rough = on;
+  if (on && model.children.length > 600) camera.layers.disable(1); else camera.layers.enable(1); // çok parçalı montaj dönerken kenar çizgileri çizilmez
   renderer.setPixelRatio(ratio());
 }
 function pace() { // istenen kare ne kadar geç geldi
@@ -422,11 +425,16 @@ function listParts() {
   $('arrangeText').textContent = t('Açık {n} farklı STEP dosyası {yer}', { n: docs.length, yer: t(LAYOUT[layout]) });
   for (const b of $('layouts').children) b.setAttribute('aria-pressed', b.dataset.layout === layout);
   const rows = [];
-  let unnamed = 0;
+  let unnamed = 0, at = 0; // at: seçili satır
   const add = (i, depth, doc) => {
     const meshes = under(i);
     if (!meshes.length) return;
     const leaf = leafOf(i) || !tree.kids[i].length, name = tree.nodes[i].name || t('Adsız parça {n}', { n: ++unnamed });
+    rows.push(() => line(i, depth, doc, meshes, leaf, name));
+    if (i === tree.picked) at = rows.length;
+    if (!leaf && !tree.folded.has(i)) tree.kids[i].forEach(k => add(k, depth + 1));
+  };
+  const line = (i, depth, doc, meshes, leaf, name) => {
     const on = meshes.some(m => m.visible), li = document.createElement('li');
     li.style.setProperty('--d', Math.min(depth, 6));
     li.dataset.i = i;
@@ -453,14 +461,11 @@ function listParts() {
     if (doc) li.className = 'file';
     if (all.length > 1 && meshes.length < all.length) button('only', t('Yalnız {ad}', { ad: name }), '', t('Yalnız'));
     if (doc) button('drop', t('{ad}: kapat', { ad: name }), ICON.drop);
-    rows.push(li);
-    if (!leaf && !tree.folded.has(i)) tree.kids[i].forEach(k => add(k, depth + 1));
+    return li;
   };
   if (docs.length > 1) docs.forEach(d => add(d.node, 0, d));
   else docs.forEach(d => tree.kids[d.node].forEach(i => add(i, 0)));
-  const y = $('list').scrollTop;
-  $('list').replaceChildren(...rows);
-  $('list').scrollTop = y;
+  fill($('list'), rows, at + 20);
 }
 $('list').onclick = e => {
   const b = e.target.closest('button');
@@ -612,8 +617,8 @@ function lone(mesh) {
   if (!loners.has(move)) loners.set(move, new Set(under(doc.node).filter(drawable).map(m => m.userData.unit.id)).size === 1);
   return loners.get(move);
 }
-let listing = 0;
-function listSoon() { listing ||= setTimeout(() => { listing = 0; partList.show(); quote.show(); }, 250); } // sonuçlar tek tek gelir, liste seyrek yenilenir
+let listing = 0, pause = 250;
+function listSoon() { listing ||= setTimeout(() => { listing = 0; const from = performance.now(); partList.show(); quote.show(); pause = Math.min(5000, Math.max(250, (performance.now() - from) * 6)); }, pause); } // sonuçlar tek tek gelir, liste seyrek yenilenir; yenilemesi uzun süren liste daha seyrek
 $('bomBtn').onclick = () => partList.open();
 
 /* ---------- teklif ve ayarlar ---------- */
@@ -1307,13 +1312,58 @@ let queue = [];   // sıradaki dosyalar
 let docs = [];    // açık dosyalar
 let problems = []; // iş bitince gösterilecek sorunlar
 let working = 0;  // okuyucunun şu an işlediği dosya no (vazgeçilse de sürebilir)
+let light = false, lost = 0; // light: bellek yetmediği için sade ayrıntıyla okunuyor. lost: açık dosyalarla okuyucu kaç kez kapandı
 let lastId = 0, run = 0, batchStart = 0, adding = false;
-function startWorker() {
+function startWorker(plain = false) {
   worker?.terminate();
+  light = plain;
   engineReady = false; engineRatio = 0; usedMB = 0; working = 0;
-  worker = new Worker(new URL('./worker.js?v=20', import.meta.url), { type: 'module', name: `${native ? 'uygulama' : ''} ${weak ? 'zayif' : ''}` });
-  worker.onmessage = ({ data }) => onWorker(data);
-  worker.onerror = e => onWorker({ type: 'error', code: 'motor', detail: e.message || '' });
+  worker = new Worker(new URL('./worker.js?v=21', import.meta.url), { type: 'module', name: `${native ? 'uygulama' : ''} ${weak ? 'zayif' : ''} ${light ? 'hafif' : ''}` });
+  const mine = worker;
+  worker.onmessage = ({ data }) => { if (mine === worker) onWorker(data); };
+  worker.onerror = e => { if (mine === worker) onWorker(!engineReady ? { type: 'error', code: 'motor', detail: e.message || '' } : job && working === job.id ? { type: 'error', code: 'bellek', file: job.id, detail: e.message } : { type: 'lost' }); };
+}
+// Okuyucunun belleği dosya açılırken bitti: temiz okuyucuyla ve sade ayrıntıyla bir kez daha denenir.
+async function short() {
+  const j = job, mine = run, retry = !light;
+  dropJob();
+  if (retry) queue.unshift({ file: j.source, nth: j.nth, of: j.of });
+  else problems.push(t('“{ad}” için telefonun belleği yetmedi. Açık diğer uygulamaları kapatıp yalnız bu dosyayı açmayı dene.', { ad: j.name }));
+  if (docs.length) await revive(); else startWorker(retry);
+  if (mine === run) next();
+}
+// Ekranda açık olan dosyaları yeni okuyucuya yeniden okutur ki ölçü ve hesaplar çalışmaya devam etsin.
+let reviving = 0;
+async function revive() {
+  startWorker(true);
+  const mine = worker;
+  reviving = docs.length;
+  working = -1;
+  for (const d of [...docs]) {
+    const buffer = await new Blob([d.cut.head, d.cut.tail]).arrayBuffer().catch(() => null);
+    if (mine !== worker) return;
+    if (!buffer || !docs.includes(d)) { revived(); continue; }
+    usedMB += buffer.byteLength / 1e6;
+    worker.postMessage({ buffer, file: d.id, again: true }, [buffer]);
+  }
+}
+function revived() { if (--reviving <= 0 && working === -1) working = 0; }
+// Okuyucu, dosyalar açıkken kapandı. Model ekranda durur; hesaplar bir kez daha denenir, yine olmazsa bırakılır.
+async function gone() {
+  if (job) return short();
+  working = 0;
+  copying?.reject('bellek'); copying = null;
+  if (!docs.length) return startWorker();
+  if (++lost > 2) {
+    worker.terminate();
+    worker = null;
+    return fail(t('Telefonun belleği yetmedi'), t('Model ekranda kalır, ama ölçü alınamaz. Bilgilerini kaydet, açık diğer uygulamaları kapat ve dosyayı yeniden aç.'));
+  }
+  await revive();
+  if (tool.picks.length && !tool.result) ask(); // yarıda kalan ölçü
+  if (lost > 1) return fail(t('Telefonun belleği yetmedi'), t('Ağırlık ve parça listesi hesabının bir bölümü tamamlanamadı. Modele bakmaya ve ölçü almaya devam edebilirsin.'));
+  weight.again(); partList.again(); quote.again();
+  partList.prepare();
 }
 function onWorker(m) {
   if (m.type === 'engine') { engineRatio = m.ratio; if (job && !engineReady) stage(t('Okuyucu hazırlanıyor'), t('İlk açılışta indirilir: %{n}', { n: Math.round(m.ratio * 100) }), m.ratio * 0.4); return; }
@@ -1330,6 +1380,10 @@ function onWorker(m) {
     dropJob();
     return settle();
   }
+  if (m.type === 'revived') return revived();
+  if (m.type === 'lost') return gone();
+  if (m.type === 'error' && m.code === 'bellek') { console.warn(m.detail); return job && m.file === job.id ? short() : gone(); }
+  if (m.type === 'error' && m.again) { console.warn(m.detail); return revived(); }
   if (m.type === 'measured') return onMeasured(m);
   if (m.type === 'chosen') return onChosen(m);
   if (m.type === 'faces' || m.type === 'outline') { quote.learn(m); return listSoon(); }
@@ -1346,7 +1400,7 @@ function onWorker(m) {
     if (!docs.length) startWorker(); // hata sonrası belleği boşalt
     return next();
   }
-  if (m.type === 'read') { Object.assign(job, { parts: m.parts, unique: m.unique, node: growTree(job.name, m.nodes) }); stage(t('Parçalar çiziliyor'), t('{n} gövde', { n: m.parts }), 0.7); return; }
+  if (m.type === 'read') { Object.assign(job, { parts: m.parts, unique: m.unique, outside: m.outside, node: growTree(job.name, m.nodes) }); stage(t('Parçalar çiziliyor'), t('{n} gövde', { n: m.parts }), 0.7); return; }
   if (m.type === 'part') { addPart(m); stage(t('Parçalar çiziliyor'), `${m.done} / ${m.total}`, 0.7 + 0.3 * m.done / m.total); return; }
   if (m.type === 'done') finish(m);
 }
@@ -1388,7 +1442,8 @@ async function openFiles(files, add = false, again = false) {
   if (!add && !job && !await mayClose(docs)) return;
   if (!add) {
     run++;
-    if (!worker || working || usedMB > 25) startWorker();
+    lost = 0;
+    if (!worker || working || light || again || usedMB > 25) startWorker(again && !resuming); // bellek yüzünden kapanan sayfada ikinci deneme sade ayrıntıyla yapılır
     job = null;
     clear();
     docs = []; problems = [];
@@ -1431,10 +1486,11 @@ function finish(m) {
     try { restore(j); } catch (e) { console.warn('kayıt uygulanamadı', e); j.kept = JSON.stringify(recordOf(j)); }
     if (resuming) j.kept = null; // kaydetme yarım kaldı, bilgiler henüz dosyada değil
     view.clear(); data.clear();
+    if (light) plainly = true;
     if (settings.recent && !resuming) keepRecent(j.source).then(showRecent);
     delete j.source;
   }
-  else problems.push(t('“{ad}” içinde gösterilecek parça yok.', { ad: j.name }));
+  else problems.push(j.outside?.length ? t('“{ad}” yalnız montajın listesini taşıyor, parçalar ayrı dosyalarda: {adlar}. O dosyaları seç ya da montajı CAD programından tek STEP dosyası olarak kaydet.', { ad: j.name, adlar: j.outside.slice(0, 4).join(', ') + (j.outside.length > 4 ? '…' : '') }) : t('“{ad}” içinde gösterilecek parça yok.', { ad: j.name }));
   if (m.failed) problems.push(t('“{ad}” içindeki {n} parça çizilemedi, diğerleri açık.', { ad: j.name, n: m.failed }));
   next();
 }
@@ -1469,6 +1525,7 @@ async function closeDoc(d) {
   fit();
 }
 // Kuyruk bitti: görünümü, bilgiyi ve varsa sorunları göster.
+let plainly = false; // son açılan dosyalardan biri sade ayrıntıyla okundu
 let resuming = false; // kaydederken kapanan sayfanın dosyaları açılıyor
 function settle() {
   forget();
@@ -1482,6 +1539,8 @@ function settle() {
     if (docs.length > 1) setMode('parts');
     partList.prepare();
   } else { clear(); home(); }
+  if (plainly && docs.length) fail(t('Model sade açıldı'), t('Telefonun belleği az kaldığı için yuvarlak yüzeyler biraz köşeli görünebilir. Ölçüler bundan etkilenmez.'));
+  plainly = false;
   if (resuming && docs.length) fail(t('Kaldığın yer geri geldi'), t('Telefon, kaydetme sırasında sayfayı yeniden başlattı. Girdiğin bilgiler duruyor. Dosyayı kaydettiğin yerde göremiyorsan yeniden kaydet.'));
   resuming = false;
   if (problems.length) fail(docs.length ? t('Bazı şeyler açılamadı') : t('Dosya açılamadı'), problems.join(' '));
@@ -1516,6 +1575,7 @@ function describeDocs(ms) {
 }
 function clear() {
   if (aside) { dropGlow(); aside = null; delete document.documentElement.dataset.aside; }
+  lost = 0;
   view.clear(); data.clear();
   section.stop();
   notes.clear();
@@ -1573,6 +1633,7 @@ function addPart(p) {
     const mesh = new THREE.Mesh(g, material(i.color || p.color, own, job.id % 4));
     const lines = new THREE.LineSegments(e, edgeMaterial);
     lines.visible = $('edges').getAttribute('aria-pressed') === 'true';
+    lines.layers.set(1);
     const m = i.matrix;
     for (const o of [mesh, lines]) {
       o.matrixAutoUpdate = false;
@@ -1584,7 +1645,7 @@ function addPart(p) {
     model.add(mesh, lines);
     job.triangles += p.indices.length / 3;
   }
-  if (!job.shown || performance.now() - job.shown > 600) {
+  if (!job.shown || performance.now() - job.shown > 600 + model.children.length / 2) {
     job.shown = performance.now();
     measure();
     if (adding) fit(); else look(VIEWS[0][1]);

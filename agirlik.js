@@ -1,5 +1,5 @@
 // Ağırlık ve hacim: hacim okuyucudan kesin geometriyle gelir, malzeme parçaya atanır.
-import { t, LOCALE } from './dil.js?v=12';
+import { t, LOCALE } from './dil.js?v=13';
 
 const $ = id => document.getElementById(id);
 const fmt = (n, d) => n.toLocaleString(LOCALE, { maximumFractionDigits: d });
@@ -58,6 +58,7 @@ export class Weight {
     if (!this.pending) this.app.track(() => { for (const m of this.app.all()) if (ids.has(m.userData.picks.id)) m.userData.material = material; });
     this.show();
   }
+  again() { for (const id of this.asked) if (this.known.get(id)?.rough !== false) this.asked.delete(id); } // okuyucu yeniden başladı: yarım kalanlar yeniden istenir
   receive({ id, volume, area }, visible) { this.known.set(id, { ...this.known.get(id), volume, area, rough: false }); if (visible) this.show(); }
   measured({ id, box, round }) { this.known.set(id, { ...this.known.get(id), box, round }); }
   // Yaklaşık değerleri hemen koyar, kesinleri okuyucudan ister.

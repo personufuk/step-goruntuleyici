@@ -204,6 +204,29 @@ def main():
     keep('#bomExcel', b'PK', '.xlsx')
     sh('input keyevent 4'); time.sleep(1); sh('input keyevent 4'); time.sleep(1)
 
+    # Teklif: fiyat gir, hesapla
+    js("document.getElementById('quoteBtn').click()"); time.sleep(1.5)
+    say(js("document.querySelectorAll('#quoteRows .item').length") > 0 or shown('quoteForm'), 'teklif açıldı')
+    if not shown('quoteForm'): tap('#quoteRows .item button'); time.sleep(1)
+    js("document.querySelector('#quoteMaterials button').click()"); time.sleep(1)
+    js("document.getElementById('quoteGo').click()")
+    say(wait(lambda: js("document.querySelectorAll('#quoteTimes *').length") > 0, 60), 'işleme süresi hesaplandı', js("document.getElementById('quoteTimes').textContent.slice(0,120)"))
+    shot('7-teklif')
+    for _ in range(4):
+        if shown('quote'): sh('input keyevent 4'); time.sleep(1)
+    say(not shown('quote'), 'geri tuşu teklifi kapattı')
+
+    # STEP olarak farklı kaydet: klasör seçerken uygulama arka plana geçer, model ve bilgiler durmalı
+    js("document.getElementById('keepAsBtn').click()"); time.sleep(1.5)
+    js("document.getElementById('keepName').value='deneme-kayit'"); shot('7-kaydet'); tap('#keepGo')
+    wait(lambda: 'documentsui' in top().lower(), 20)
+    ok = tap_text('save|kaydet', 20); wait(lambda: PKG in top(), 15); time.sleep(3)
+    saved = sh('find /sdcard/ -type f -name "deneme-kayit*" 2>/dev/null').splitlines()
+    text = adb('exec-out', 'cat', saved[0], binary=True) if saved else b''
+    say(ok and text.startswith(b'ISO-10303-21') and b'/*CADSTEP1' in text, 'STEP olarak kaydedildi', f'{saved} {len(text)} bayt')
+    say(js(OPEN) and 'deneme-kayit' in js("document.getElementById('fname').textContent"), 'kaydettikten sonra model açık', js("document.getElementById('fname').textContent"))
+    if shown('keep'): sh('input keyevent 4'); time.sleep(1)
+
     # Not: klavye, yazı ve resim
     tap('#viewBtn'); time.sleep(0.5); tap('#notes'); time.sleep(0.7); tap('[data-tool=text]'); time.sleep(0.5)
     x, y = js("[innerWidth*devicePixelRatio/2,innerHeight*devicePixelRatio*0.35]")
@@ -278,7 +301,7 @@ def main():
         time.sleep(2)
         busy = not js("document.getElementById('busy').hidden")
         kill_page(); time.sleep(3)
-        say(not busy or wait(lambda: js(OPEN), 240, 2), 'yarım kalan montaj kendiliğinden açıldı', f'açılırken kapatıldı: {busy}')
+        say(not busy or wait(lambda: js(OPEN), 240, 2), 'yarım kalan montaj kendiliğinden açıldı', f'açılırken kapatıldı: {busy}; ' + str(js("document.getElementById('failTitle').textContent")))
     log = adb('logcat', '-d', timeout=60)
     crash = [l for l in log.splitlines() if 'FATAL EXCEPTION' in l or f'ANR in {PKG}' in l]
     say(not crash, 'çökme ya da donma kaydı yok', crash[:3] or '')
