@@ -1,20 +1,20 @@
 import * as THREE from 'three';
 import { Section } from './kesit.js?v=2';
-import { openDrawing } from './cizim.js?v=15';
-import { Weight, MATERIALS } from './agirlik.js?v=14';
-import { PartList } from './liste.js?v=14';
+import { openDrawing } from './cizim.js?v=16';
+import { Weight, ownMaterials } from './agirlik.js?v=15';
+import { PartList } from './liste.js?v=15';
 import { spread } from './ayir.js?v=1';
-import { Notes } from './notlar.js?v=13';
-import { share, safeName } from './paylas.js?v=8';
-import { native, weak, connect } from './uygulama.js?v=7';
-import { Quote } from './teklif.js?v=5';
-import { Saver, open as openRecord } from './kaydet.js?v=4';
+import { Notes } from './notlar.js?v=14';
+import { share, safeName } from './paylas.js?v=9';
+import { native, weak, connect } from './uygulama.js?v=8';
+import { Quote } from './teklif.js?v=6';
+import { Saver, open as openRecord } from './kaydet.js?v=5';
 import { recent, remember as keepRecent, take, clearRecent } from './son.js?v=1';
-import { settings, KINDS, kinds, addKind, prices, priced, setPrices, percent, WORKS, amount, openSettings, connectSettings, showSettings } from './ayar.js?v=4';
+import { MATERIALS, addMaterial, settings, KINDS, kinds, addKind, prices, priced, setPrices, percent, WORKS, amount, openSettings, connectSettings, showSettings } from './ayar.js?v=5';
 import { Undo } from './geri.js?v=1';
 import { indexOf, thickness, cavity } from './secim.js?v=1';
 import { remember, forget, unfinished } from './tasi.js?v=2';
-import { t, today, translatePage, setLanguage, language, LOCALE } from './dil.js?v=12';
+import { t, today, translatePage, setLanguage, language, LOCALE } from './dil.js?v=13';
 
 const $ = id => document.getElementById(id);
 const canvas = $('view');
@@ -135,26 +135,29 @@ function fit() {
   cam.c.copy(mid).add(new THREE.Vector3((w - r.left - r.right) / 2 * px, (r.top + r.bottom - h) / 2 * px, 0).applyQuaternion(cam.q));
   draw();
 }
-// Uzun ad antete sığana kadar küçülür ve en çok dört satıra bölünür; gerekirse antet yükselir.
-function snug(el) {
-  const steps = [[16, 1], [14, 2], [12.5, 3], [11.5, 4]];
-  let lines = 1;
+// Antet: hepsi tek satıra sığıyorsa yan yana üç hücre; sığmıyorsa ad üstte, ölçü ve parça sayısı altta durur.
+// Yazı küçülür, yine sığmazsa satır eklenir ve antet yükselir. Hiçbir bilgi kesilmez.
+function snug(el, steps = [[16, 1], [14, 2], [12.5, 3], [11.5, 99]]) {
   for (const [size, most] of steps) {
     el.style.fontSize = `${size}px`;
-    lines = Math.round(el.scrollHeight / parseFloat(getComputedStyle(el).lineHeight));
-    if (lines <= most) break;
+    if (Math.round(el.scrollHeight / parseFloat(getComputedStyle(el).lineHeight)) <= most) return;
   }
-  return Math.min(lines, 4);
 }
 function fitName() {
   if ($('name').hidden) return;
-  const root = document.documentElement, was = root.dataset.lines;
+  const root = document.documentElement, values = ['fname', 'fsub', 'fcount'].map($), tall = () => getComputedStyle(root).getPropertyValue('--name'), was = tall();
+  for (const e of values) e.style.fontSize = '';
+  root.style.removeProperty('--name');
   root.dataset.lines = 1;
-  let now = snug($('fname'));
-  if (now > 1) { root.dataset.lines = 2; now = Math.max(2, snug($('fname'))); } // ölçü hücresi daralır, ada yer açılır
-  root.dataset.lines = now;
-  if (was !== String(now) && fitted) fit();
+  if (values.some(e => e.scrollWidth > e.clientWidth)) {
+    root.dataset.lines = 2;
+    snug($('fname'), [[16, 1], [14.5, 2], [13, 99]]);
+    snug($('fsub'), [[16, 1], [14.5, 1], [13, 99]]);
+    root.style.setProperty('--name', `${$('name').offsetHeight}px`);
+  }
+  if (was !== tall() && fitted) fit();
 }
+document.fonts?.ready.then(fitName); // yazı tipi sonradan gelirse genişlikler değişir
 new ResizeObserver(fitName).observe($('name'));
 $('views').prepend(...VIEWS.map(([label, dir]) => {
   const b = document.createElement('button');
@@ -631,7 +634,7 @@ const quote = new Quote({
   },
 });
 $('quoteBtn').onclick = () => { const picked = tree.picked >= 0 ? new Set(under(tree.picked).map(m => m.userData.picks.id)) : null; setMode(''); quote.open(picked); };
-connectSettings({ changed() { partList.show(); quote.show(); showRecent(); }, forget: () => clearRecent().then(showRecent), language: name => { if (name !== language()) { setLanguage(name); relabel(); } } });
+connectSettings({ changed() { ownMaterials(); weight.show(); partList.show(); quote.show(); showRecent(); }, forget: () => clearRecent().then(showRecent), language: name => { if (name !== language()) { setLanguage(name); relabel(); } } });
 $('startSettings').onclick = $('infoSettings').onclick = () => openSettings();
 
 /* ---------- teklif ve listeden parçaya bakma, parça üzerinde seçim ---------- */
@@ -780,7 +783,7 @@ $('asideDone').onclick = () => {
 function recordOf(d, withPrices = true) {
   const first = d.node + 1, groups = new Map(), units = new Map();
   for (const m of under(d.node)) {
-    const { paint, alpha, material, node } = m.userData, look = { ...(paint && { c: hex(paint) }), ...(alpha < 1 && { a: alpha }), ...(material && { m: [material.density, material.name] }) };
+    const { paint, alpha, material, node } = m.userData, look = { ...(paint && { c: hex(paint) }), ...(alpha < 1 && { a: alpha }), ...(material && { m: [material.density, material.name, ...(typeof material.soft === 'boolean' ? [+material.soft] : [])] }) };
     const key = JSON.stringify(look);
     if (key !== '{}') groups.set(key, [...(groups.get(key) || []), node - first]);
     if (!drawable(m)) continue;
@@ -807,7 +810,10 @@ function restore(d) {
       if (!mesh) continue;
       if (/^#[0-9a-f]{6}$/.test(c)) mesh.userData.paint = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255);
       if (num(a, 1)) mesh.userData.alpha = a;
-      if (Array.isArray(m) && num(m[0], 100)) mesh.userData.material = { density: m[0], name: typeof m[1] === 'string' && MATERIALS.some(([n]) => n === m[1]) ? m[1] : '' };
+      if (Array.isArray(m) && num(m[0], 100)) {
+        const ready = typeof m[1] === 'string' && MATERIALS.some(([n]) => n === m[1]) ? m[1] : '', own = !ready && typeof m[1] === 'string' && [0, 1].includes(m[2]) && addMaterial(m[1], m[0], !!m[2]);
+        mesh.userData.material = { density: m[0], name: ready || own || '', ...(own && !MATERIALS.some(([n]) => n === own) && { soft: !!m[2] }) };
+      }
       dress(mesh);
     }
     for (const u of [note.units].flat().filter(Boolean)) {
@@ -817,6 +823,7 @@ function restore(d) {
       if (u.quote || typeof u.std === 'boolean') quote.picks.set(key, { std: typeof u.std === 'boolean' ? u.std : null, on: Object.fromEntries(JOBS.flatMap((k, i) => typeof u.quote?.on?.[i] === 'boolean' ? [[k, u.quote?.on[i]]] : [])), qty: num(u.quote?.qty) || null, turn: num(u.quote?.turn), mill: num(u.quote?.mill), ...Object.fromEntries(['heat', 'coat'].map(k => [k, typeof u.quote?.[k] === 'string' ? addKind(k, u.quote?.[k]) : null])), own: ownOf(u.quote?.own), sel: selOf(u.quote?.sel), done: !!u.quote?.done, buy: CASH.includes(u.quote?.buy?.c) && count(u.quote?.buy.v) !== null ? { v: u.quote?.buy.v, c: u.quote?.buy.c } : null });
     }
     if (docs.length === 1 && note.raw) for (const [k, n] of [['block', 3], ['round', 2]]) partList.raw[k] = three(note.raw[k], n) || partList.raw[k];
+    ownMaterials();
     offerPrices(note.prices);
   }
   d.kept = JSON.stringify(recordOf(d));
@@ -1311,7 +1318,7 @@ let lastId = 0, run = 0, batchStart = 0, adding = false;
 function startWorker() {
   worker?.terminate();
   engineReady = false; engineRatio = 0; usedMB = 0; working = 0;
-  worker = new Worker(new URL('./worker.js?v=20', import.meta.url), { type: 'module', name: `${native ? 'uygulama' : ''} ${weak ? 'zayif' : ''}` });
+  worker = new Worker(new URL('./worker.js?v=21', import.meta.url), { type: 'module', name: `${native ? 'uygulama' : ''} ${weak ? 'zayif' : ''}` });
   worker.onmessage = ({ data }) => onWorker(data);
   worker.onerror = e => onWorker({ type: 'error', code: 'motor', detail: e.message || '' });
 }
@@ -1645,6 +1652,7 @@ $('file').onchange = e => { openFiles(e.target.files); e.target.value = ''; };
 $('fileAdd').onchange = e => { openFiles(e.target.files, true); e.target.value = ''; };
 // Dil değişince açık dosya ve paneller yerinde kalır, yalnız yazılar yenilenir.
 function relabel() {
+  ownMaterials();
   translatePage();
   for (const b of document.querySelectorAll('.lang button')) b.setAttribute('aria-pressed', b.dataset.lang === language());
   for (const n of tree.nodes) if (n.body) n.name = t('Gövde {n}', { n: n.body });

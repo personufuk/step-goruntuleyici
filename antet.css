@@ -204,10 +204,10 @@ h1{font-size:clamp(32px,10.4vw,44px);line-height:1.02;font-weight:700;letter-spa
 #quoteRows [aria-pressed]{padding-left:52px;position:relative}#quoteRows [aria-pressed]::before{content:"";position:absolute;left:16px;top:14px;width:20px;height:20px;border:2px solid var(--ink)}#quoteRows [aria-pressed=true]::before{background:var(--accent);box-shadow:inset 0 0 0 3px var(--bar)}
 #quote #quoteWhy{margin:12px 0 0}
 
-/* uzun adlar: yazı küçülür, en çok dört satır; antet yükselir */
-#name #fname{white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;line-height:1.12}
-:root[data-lines="2"]{--name:54px}:root[data-lines="3"]{--name:62px}:root[data-lines="4"]{--name:72px}
-:root:not([data-lines="1"]) #name{grid-template-columns:minmax(0,1fr) 92px auto}:root:not([data-lines="1"]) #name #fsub{white-space:normal;font-size:14px;line-height:1.12}
+/* antet tek satıra sığmazsa: ad üstte, ölçü ve parça sayısı altta; yükseklik içeriğe göre (app.js fitName) */
+:root[data-lines="2"] #name{height:auto;grid-template-columns:minmax(0,1fr) auto}
+:root[data-lines="2"] #name>div{display:flex;align-items:baseline;gap:8px;padding:4px 9px}:root[data-lines="2"] #name>div:first-child{grid-column:1/-1;border-bottom:1px solid var(--ink)}:root[data-lines="2"] #name>div:nth-child(2){border-left:0}
+:root[data-lines="2"] #name small{flex:none}:root[data-lines="2"] #name :is(b,span){flex:1;min-width:0;white-space:normal;overflow:visible;overflow-wrap:anywhere;line-height:1.2}
 #tapped b{line-height:1.15;margin-top:2px;padding-bottom:4px}
 /* iPhone 16 pikselden küçük yazılı kutuya dokununca sayfayı büyütür */
 input,select,#bom input[type=text],#settings .pads input,#density,#noteText{font-size:17px!important}
@@ -245,3 +245,6 @@ html,body{touch-action:pan-x pan-y;overscroll-behavior:none}
 #quoteStdNote:empty{display:none}#quoteForm #quoteStdNote.none{color:var(--accent)}
 #quoteForm.std :is(#quoteMaterials,#quoteType,#quoteStock,.job,.more,#quoteTimes,#quoteWhy){display:none!important}
 #quoteStdNote{margin-bottom:12px}
+#settings select{width:100%;min-height:48px;font:inherit;color:inherit;background:var(--bar);border:1px solid var(--ink);border-radius:0;padding:0 10px}
+.stuff{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.stuff #own_material,.stuff button{grid-column:1/-1}.stuff input{min-width:0;width:100%}.stuff button{min-height:48px}#own_note:empty{display:none}#own_note{color:var(--accent)}#settings .wide small{display:block;font-size:14px;color:var(--soft)}
+[data-own][data-name="+"]{color:var(--accent);font-weight:600}

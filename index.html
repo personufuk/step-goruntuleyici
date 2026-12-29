@@ -244,7 +244,7 @@ button:disabled{opacity:.35}
 @media (max-height:480px) and (min-width:520px){#drawViews{grid-template-columns:repeat(2,minmax(0,1fr))}#bomFoot{position:sticky;bottom:0;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);align-items:center;padding:6px 16px}#bomFoot .main{min-height:46px}#bomNote{font-size:13px}}
 #drop{position:absolute;inset:12px;border:3px dashed var(--accent);border-radius:18px;pointer-events:none}
 </style>
-<link rel="stylesheet" href="antet.css?v=6">
+<link rel="stylesheet" href="antet.css?v=7">
 </head>
 <body>
 <script>try{if(localStorage.getItem('yarim'))document.documentElement.dataset.yarim=''}catch{}</script>
@@ -548,7 +548,7 @@ button:disabled{opacity:.35}
     <h2 id="setQuote">Teklif ayarları</h2>
     <p>Para birimi. Her birimin fiyatları ayrı tutulur, kurla çevrilmez.</p>
     <div class="kinds" id="setCurrency" role="group" aria-label="Para birimi"><button type="button" data-currency="TRY">₺ TL</button><button type="button" data-currency="EUR">€ Euro</button><button type="button" data-currency="USD">$ Dolar</button></div>
-    <h3>Tezgâh saat ücreti (hazırlık, CAM ve ölçme süreleri dahil), <span class="unit"></span>/saat</h3>
+    <h3>Tezgâh saat ücreti (hazırlık, CAM, kesici takım masrafı, tesviye, ölçme/kontrol süreleri vb. dahil), <span class="unit"></span>/saat</h3>
     <label class="wide"><span>Torna</span><input type="text" inputmode="decimal" autocomplete="off" data-price="turn"></label>
     <label class="wide"><span>Freze</span><input type="text" inputmode="decimal" autocomplete="off" data-price="mill"></label>
     <p>Süre düzeltmesi, %. Hesaplanan süre senin atölyene göre kısa ya da uzun çıkıyorsa değiştir: 150 yazarsan süre yarı oranında uzar.</p>
@@ -559,8 +559,11 @@ button:disabled{opacity:.35}
     <label class="wide"><span>Tel erozyon, mm² başına (kontur × kalınlık)</span><input type="text" inputmode="decimal" autocomplete="off" data-price="wire"></label>
     <label class="wide"><span>Dalma erozyon, cm³ başına (oyuk hacmi)</span><input type="text" inputmode="decimal" autocomplete="off" data-price="sink"></label>
     <label class="wide"><span>Polisaj, cm² başına</span><input type="text" inputmode="decimal" autocomplete="off" data-price="polish"></label>
-    <h3>Malzeme, <span class="unit"></span>/kg</h3>
+    <h3 id="setMaterial">Malzeme, <span class="unit"></span>/kg</h3>
     <div id="setMaterials"></div>
+    <div class="own stuff"><input id="own_material" type="text" maxlength="40" autocomplete="off" aria-label="Eklenecek malzeme" placeholder="Başka bir malzeme"><input id="own_density" type="text" inputmode="decimal" autocomplete="off" aria-label="Yoğunluk, g/cm³" placeholder="Yoğunluk, g/cm³"><select id="own_soft" aria-label="Sertlik"><option value="">Sertlik seç</option><option value="0">Sert (çelik gibi)</option><option value="1">Yumuşak (alüminyum gibi)</option></select><button type="button" data-add="material">Ekle</button></div>
+    <p id="own_note" role="status"></p>
+    <p>Yoğunluk ağırlığı, sertlik işleme süresini belirler.</p>
     <h3>Isıl işlem, <span class="unit"></span>/kg</h3>
     <div id="setHeat"></div>
     <div class="own"><input id="own_heat" type="text" maxlength="40" autocomplete="off" enterkeyhint="done" aria-label="Eklenecek ısıl işlem" placeholder="Başka bir ısıl işlem"><button type="button" data-add="heat">Ekle</button></div>
@@ -609,6 +612,6 @@ button:disabled{opacity:.35}
 <input id="file" type="file" multiple hidden aria-label="STEP dosyası seç">
 
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="./app.js?v=29"></script>
+<script type="module" src="./app.js?v=30"></script>
 </body>
 </html>

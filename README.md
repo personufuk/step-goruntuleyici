@@ -19,6 +19,7 @@ Dosya cihazda işlenir, hiçbir sunucuya yüklenmez.
 - `liste.js`, `excel.js`: parça listesi, PDF ve formüllü Excel
 - `teklif.js`, `sure.js`: parça fiyatı, teklif çıktıları ve işleme süresi tahmini (kesme değerlerinin kaynakları `sure.js` içinde)
 - `ayar.js`: Ayarlar ekranı (genel, birim fiyatlar, firma bilgisi ve logo), yalnız cihazda saklanır
+- `baglama.js`: parçanın kaç bağlamada işleneceği (takımın girebildiği yönler)
 - `tani.js`: standart parçayı (civata, Schunk, Fibro vb.) adından ve şeklinden tanıma
 - `secim.js`: teklif için seçilen yüzey ve konturlardan oyuk hacmi ve kesim kalınlığı
 - `geri.js`: gizleme, renk, malzeme ve teklif değişikliklerini geri alma

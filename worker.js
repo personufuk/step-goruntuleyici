@@ -1,6 +1,7 @@
 // STEP okuma işi burada, ana ekranı dondurmadan yapılır.
 import { OcctKernel } from './vendor/occt/index.js';
 import { orient, boxOf } from './yon.js?v=2';
+import { setups } from './baglama.js?v=1';
 import { describe, single, pair, anchor } from './olcu.js?v=5';
 
 const WASM = new URL('./vendor/occt/occt-wasm.wasm', import.meta.url);
@@ -9,7 +10,7 @@ const APP = self.name.includes('uygulama'), WEAK = self.name.includes('zayif'); 
 let kernel;
 const shapes = new Map(); // parça no -> { face, edge, vertex }
 const protoShapes = new Map(); // parça no -> şekil
-const faceAreas = new Map(), boxes = new Map(); // parça no -> yüzeylerin yaklaşık alanı, kesin dış kutu
+const faceAreas = new Map(), boxes = new Map(), meshing = new Map(); // parça no -> yüzeylerin yaklaşık alanı, kesin dış kutu, üçgenleme inceliği
 const docs = new Map(); // dosya no -> açık STEP belgesi
 
 // Motor bir adres olarak verilir: baytların kopyası bellekte kalmaz.
@@ -107,7 +108,7 @@ function load(buffer, file, fresh) {
   const t0 = performance.now();
   if (fresh) {
     for (const d of docs.values()) d.close();
-    for (const m of [shapes, protoShapes, faceAreas, boxes]) m.clear(); docs.clear(); split.clear();
+    for (const m of [shapes, protoShapes, faceAreas, boxes, meshing]) m.clear(); docs.clear(); split.clear();
     kernel.releaseAll();
   }
   const bytes = buffer.byteLength, doc = kernel.importXCAFFromSTEP(decode(buffer));
@@ -156,7 +157,9 @@ function load(buffer, file, fresh) {
       if (solid) {
         const b = kernel.getBoundingBox(p.shape, { precise: false }); // kesin kutu büyük montajda saniyeler alır
         const diag = Math.hypot(b.xmax - b.xmin, b.ymax - b.ymin, b.zmax - b.zmin) || 1;
-        mesh = kernel.meshShape(p.shape, { linearDeflection: diag * linear, angularDeflection: angular });
+        const fine = { linearDeflection: diag * linear, angularDeflection: angular };
+        mesh = kernel.meshShape(p.shape, fine);
+        meshing.set(id, fine);
       }
       const wire = kernel.wireframe(p.shape, solid ? { source: 'triangulation' } : { source: 'curve', deflection: 0.05 });
       const picks = pickData(id, p.shape, mesh, wire);
@@ -236,7 +239,7 @@ function forget(file) { // kapatılan dosyanın belleğini bırakır
   for (const [id, s] of shapes) if (id.startsWith(file + ':')) {
     for (const list of [s.face, s.edge, s.vertex]) for (const h of list) kernel.release(h);
     shapes.delete(id);
-    for (const m of [protoShapes, faceAreas, boxes]) m.delete(id);
+    for (const m of [protoShapes, faceAreas, boxes, meshing]) m.delete(id);
   }
   docs.get(file)?.close();
   docs.delete(file);
@@ -310,31 +313,33 @@ function faces(ids) {
   const axis = ids.flatMap(id => turned(id)).sort((a, b) => b.r - a.r)[0] || null;
   const off = p => { const v = p.map((x, i) => x - axis.p[i]), t = v[0] * axis.d[0] + v[1] * axis.d[1] + v[2] * axis.d[2]; return Math.hypot(...v.map((x, i) => x - axis.d[i] * t)); };
   const along = d => Math.abs(d[0] * axis.d[0] + d[1] * axis.d[1] + d[2] * axis.d[2]) > 1 - 1e-6;
-  const make = () => ({ flat: 0, round: 0, free: 0, found: new Map() }), main = make(), side = make(), tilted = [];
-  for (const id of ids) shapes.get(id).face.forEach((face, n) => {
-    const area = faceAreas.get(id)[n], kind = kernel.surfaceType(face);
-    if (kind === 'plane') { const s = kernel.surfaceData(face), d = unit(arr(s.normal)), to = !axis || along(d) ? main : side; to.flat += area; tilted.push({ d, area, p: arr(s.location) }); return; }
-    if (!['cylinder', 'cone', 'sphere', 'torus'].includes(kind)) { (axis ? side : main).free += area; return; }
+  const make = () => ({ flat: 0, round: 0, free: 0, found: new Map() }), main = make(), side = make(), tilted = [], seen = ids.map(() => []);
+  ids.forEach((id, k) => shapes.get(id).face.forEach((face, n) => {
+    const area = faceAreas.get(id)[n], kind = kernel.surfaceType(face), note = (to, more) => seen[k].push({ n, kind, area, side: to === side, ...more });
+    if (kind === 'plane') { const s = kernel.surfaceData(face), d = unit(arr(s.normal)), to = !axis || along(d) ? main : side; to.flat += area; tilted.push({ d, area, p: arr(s.location) }); note(to, { d: (kernel.shapeOrientation(face) === 'reversed') === s.isDirect ? d.map(v => -v) : d }); return; }
+    if (!['cylinder', 'cone', 'sphere', 'torus'].includes(kind)) { (axis ? side : main).free += area; note(axis ? side : main); return; }
     const s = kernel.surfaceData(face), p = arr(s.location), d = s.axis ? unit(arr(s.axis)) : null;
     const to = !axis || off(p) < 1e-3 * axis.r + 1e-3 && (kind === 'sphere' || d && along(d)) ? main : side;
-    if (kind !== 'cylinder') { to[kind === 'cone' || to === main && axis ? 'round' : 'free'] += area; return; }
+    if (kind !== 'cylinder') { to[kind === 'cone' || to === main && axis ? 'round' : 'free'] += area; note(to); return; }
     if ((kernel.shapeOrientation(face) === 'reversed') === s.isDirect) { // delik: yarım yüzeyler birleşir
       const uv = kernel.uvBounds(face), t = p[0] * d[0] + p[1] * d[1] + p[2] * d[2], foot = p.map((v, i) => v - d[i] * t), sign = d[d.findIndex(v => Math.abs(v) > 1e-6)] < 0 ? -1 : 1;
       const key = [...foot, ...d.map(v => v * sign * 100), s.radius].map(v => Math.round(v * 100) || 0).join(), h = to.found.get(key) || { r: s.radius, d, area: 0, sweep: 0 };
       h.area += area; h.sweep += uv.uMax - uv.uMin;
       to.found.set(key, h);
-    } else to.round += area;
+      note(to, { d, bore: h });
+    } else { to.round += area; note(to, { d }); }
+  }));
+  // Bağlama sayısı gövde gövde bulunur, en çoğu alınır. Ekrana çizilen üçgenler kullanılır.
+  const loads = { all: 0, side: 0 };
+  ids.forEach((id, k) => {
+    const found = setups(kernel.meshShape(protoShapes.get(id), meshing.get(id)), seen[k].map(f => ({ ...f, hole: f.bore?.sweep > Math.PI * 1.9 })));
+    for (const n of ['all', 'side']) loads[n] = Math.max(loads[n], found[n].length);
   });
-  // Bloğun kaç ayrı yönden işlendiği: delik eksenleri ve belirgin eğik yüzeyler. Pah kadar küçük eğik yüzey yön saymaz.
-  const ways = [], meet = (a, b) => Math.abs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2]), way = d => { if (!ways.some(w => meet(w, d) > 0.9999)) ways.push(d); };
-  for (const h of [...main.found.values(), ...side.found.values()]) if (h.sweep > Math.PI * 1.9) way(h.d);
-  const all = [main, side].reduce((n, f) => n + f.flat + f.round + f.free, 0), [first] = ways;
-  if (first) for (const { d, area } of tilted) if (area > all * 0.02 && meet(d, first) > 0.01 && meet(d, first) < 0.9999) way(d);
   // Bloğun düz yüzeyleri: face: en geniş yöndeki alın ve tabanlar, edge: parçanın dış çevresi, wall: cep ve basamak duvarları.
   const sort = () => {
     const groups = [];
     for (const { d, area, p } of tilted) {
-      let g = groups.find(o => meet(o.d, d) > 0.9999);
+      let g = groups.find(o => Math.abs(o.d[0] * d[0] + o.d[1] * d[1] + o.d[2] * d[2]) > 0.9999);
       if (!g) groups.push(g = { d, total: 0, list: [] });
       g.total += area; g.list.push([g.d[0] * p[0] + g.d[1] * p[1] + g.d[2] * p[2], area]);
     }
@@ -350,7 +355,7 @@ function faces(ids) {
     for (const { r, area, sweep } of found.values()) if (sweep > Math.PI * 1.9) f.holes.push([r * 2, area / (2 * Math.PI * r), 1]); else f.round += area;
     return f;
   };
-  return { main: { ...close(main), ways: Math.min(ways.length, 5), flats: sort() }, side: axis ? close(side) : null };
+  return { main: { ...close(main), loads: Math.min(6, Math.max(2, loads.all)), flats: sort() }, side: axis ? { ...close(side), loads: Math.min(6, Math.max(1, loads.side)) } : null };
 }
 
 /* ---------- teklif için parça üzerinde seçim ---------- */
