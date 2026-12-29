@@ -3,10 +3,10 @@
 //   freze: ortalama debi ve alan hızları, çelik için; gerçek CAM programlarının süreleriyle karşılaştırılıp toplamda CAM süresinin kabada 1,4-1,6, ince işlemede 1,2-1,4, delikte 1,1-1,3 katına gelecek biçimde ayarlanmıştır (atölye hedefi)
 //   yumuşak malzeme (alüminyum, pirinç, bronz, plastik): kaba, ince ve delik hızı çeliğin 1,3 katı (atölye değeri: %30-40 daha hızlı)
 //   paslanmaz: kesme süresi çeliğin 1,18 katı (atölye değeri: %15-20 daha uzun)
-//   torna: kaba, ince ve delik süresi freze hesabının %80'i (atölye değeri)
+//   torna: kaba, ince ve delik süresi freze hesabının %70'i (atölye değeri)
 //   delik: kobaltlı HSS matkapla gagalayarak delme, bir atölyenin ilerleme değerlerine uydurulmuştur; EXTRA bunu CAM karşılaştırmasına göre büyütür
 //   diğer: tezgâh dışı küçük işler (markalama, paketleme, sevkiyat), 5 dk; tesviye ve ölçme saat ücretine dahildir
-const CLAMP = { mill: 10, turn: 5 }, LATHE = 0.8; // CLAMP: bağlama başına söküp takma, hizalama ve sıfırlama, dk; LATHE: tornanın kesme süresi, frezeye oranla (atölye değerleri)
+const CLAMP = { mill: 10, turn: 5 }, LATHE = 0.7; // CLAMP: bağlama başına söküp takma, hizalama ve sıfırlama, dk; LATHE: tornanın kesme süresi, frezeye oranla (atölye değerleri)
 const REAL = 1.35; // tezgâhtaki süre, CAM programının hesapladığının 1,3-1,5 katıdır (atölye değeri); takım değişimi buna dahildir
 // rough: kaba debi, cm³/dk (takma uçlu Ø25, paso 0,25 mm, yana kayma yarıçap; teorik değerin 0,52'si). İnce işleme cm²/dk: face alın ve taban, edge dış çevre, wall cep ve basamak duvarı, mixed ayırt edilemeyen, free serbest yüzey. peck: gaga, mm
 const STEEL = { rough: 5.19, face: 20, edge: 56, wall: 5.6, mixed: 12, free: 1.84, peck: 2 };
