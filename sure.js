@@ -1,11 +1,11 @@
-// İşleme süresi tahmini: kaba talaş + ince işleme + delikler + bağlama + çapak alma ve ölçme. Sonuç dakikadır.
+// İşleme süresi tahmini: kaba talaş + ince işleme + delikler + bağlama + diğer işler. Sonuç dakikadır.
 // Hesap küçük adetli iş yapan atölyeye göredir; seri üretimde parça başı süre daha kısadır.
 //   freze: gerçek takım yollarından çıkarılmış ortalama debi ve alan hızları, çelik için
 //   yumuşak malzeme (alüminyum, pirinç, bronz, plastik): kaba, ince ve delik hızı çeliğin 1,5 katı (atölye değeri)
 //   paslanmaz: çeliğin 0,6 katı hız (quotedpart.com: ince freze çelikte 4, paslanmazda 2,4 in²/dk)
 //   torna: kaba, ince ve delik süresi freze hesabının %80'i (atölye değeri)
 //   delik: kobaltlı HSS matkapla gagalayarak delme, bir atölyenin ilerleme değerlerine uydurulmuştur
-//   çapak alma 3 dk ve ölçme 2 dk (quotebuddy.therness.com, braket örneği)
+//   diğer: tezgâh dışı küçük işler (markalama, paketleme, sevkiyat), 5 dk; tesviye ve ölçme saat ücretine dahildir
 const CLAMP = { mill: 15, turn: 10 }, LATHE = 0.8; // CLAMP: bağlama başına söküp takma, hizalama ve sıfırlama, dk; LATHE: tornanın kesme süresi, frezeye oranla (atölye değerleri)
 const REAL = 1.35; // tezgâhtaki süre, CAM programının hesapladığının 1,25-1,5 katıdır (atölye değeri); takım değişimi buna dahildir
 // rough: kaba debi, cm³/dk (takma uçlu Ø25, paso 0,25 mm, yana kayma yarıçap; teorik değerin 0,7'si). İnce işleme cm²/dk: face alın ve taban, edge dış çevre, wall cep ve basamak duvarı, mixed ayırt edilemeyen, free serbest yüzey. peck: gaga, mm
@@ -29,11 +29,11 @@ function drilling(holes) {
 const drilled = holes => holes.reduce((s, [d, depth, n]) => s + (d <= SMALL ? Math.PI / 4 * d * d * depth * n : 0), 0);
 const bores = holes => holes.reduce((s, [d, depth, n]) => s + (d > SMALL ? Math.PI * d * depth * n : 0), 0);
 
-// Çapak alma ve ölçme 5 dk; küçük parçada azalır, büyükte artar. cm²: parçanın yüzeyi.
+// Diğer işler 5 dk; küçük parçada azalır, büyükte artar. cm²: parçanın yüzeyi.
 const after = (cm2, base) => base * Math.min(2, Math.max(0.3, cm2 / 300));
 
 // removed: mm³. Dar parçaya büyük takım girmez: Ø12 ve altında debi üçte bire iner.
-// loads: bağlama sayısı (baglama.js); own: çapak alma ve ölçme, dk (0: tornada zaten sayıldı)
+// loads: bağlama sayısı (baglama.js); own: diğer işler, dk (0: tornada zaten sayıldı)
 function milling({ removed, faces, wide, pace, loads, own, clamp = CLAMP.mill }) {
   const m = STEEL, k = REAL / pace, { face, edge, wall } = faces.flats || { face: 0, edge: 0, wall: 0 }, rest = faces.flats ? 0 : faces.flat;
   const rough = Math.max(0, removed - drilled(faces.holes)) / 1000 / (m.rough * Math.min(1, Math.max(0.33, wide / 60)));
@@ -45,7 +45,7 @@ const turning = ({ faces, pace, ...rest }) => milling({ ...rest, pace: pace / LA
 const NONE = { flat: 0, round: 0, free: 0, holes: [] };
 const together = (a, b) => ({ flats: a.flats, flat: a.flat + b.flat, round: a.round + b.round, free: a.free + b.free, holes: [...a.holes, ...b.holes] });
 const area = f => f.flat + f.round + f.free + f.holes.reduce((s, [d, depth, n]) => s + Math.PI * d * depth * n, 0);
-// other: çapak alma ve ölçme. Bölümler 0,1 dakikaya yuvarlanır ki ekrandaki satırlar toplamı tutsun.
+// other: markalama, paketleme, sevkiyat. Bölümler 0,1 dakikaya yuvarlanır ki ekrandaki satırlar toplamı tutsun.
 export const PARTS = ['rough', 'finish', 'holes', 'setup', 'other'];
 const total = (p, k) => { const o = Object.fromEntries(PARTS.map(n => [n, Math.round(p[n] * (n === 'setup' ? 1 : k) * 10) / 10])); return { ...o, loads: p.loads, clamp: p.clamp, min: Math.round(PARTS.reduce((s, n) => s + o[n], 0) * 10) / 10 }; };
 
