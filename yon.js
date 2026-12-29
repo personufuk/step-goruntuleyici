@@ -1,4 +1,5 @@
 // Parçanın kendi yönü: eğik modellenmiş parçanın gerçek dış ölçüsü, eksenlere değil parçaya paralel kutudan alınır.
+import { surfaceOf } from './yuzey.js?v=1';
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const unit = v => { const n = Math.hypot(...v); return v.map(x => x / n); };
@@ -38,11 +39,11 @@ export function boxOf(kernel, bodies, axes = null, precise = true) {
 function directions(kernel, bodies) {
   const found = [], list = bodies.flatMap(b => b.faces || kernel.getSubShapes(b.shape, 'face').map(face => ({ face, area: kernel.getSurfaceArea(face) })));
   const total = list.reduce((n, f) => n + f.area, 0);
-  for (const { face: f, area } of list) {
+  for (const { face: f, area, known } of list) {
     if (area < total * 1e-5) continue;
-    const type = kernel.surfaceType(f);
+    const { kind: type, data } = known || surfaceOf(kernel, f);
     if (type === 'plane' || type === 'cylinder') {
-      const data = kernel.surfaceData(f), d = unit(arr(type === 'plane' ? data.normal : data.axis)), old = found.find(o => Math.abs(dot(o.d, d)) > SAME);
+      const d = unit(arr(type === 'plane' ? data.normal : data.axis)), old = found.find(o => Math.abs(dot(o.d, d)) > SAME);
       if (old) old.area += area; else found.push({ d, area });
     }
   }

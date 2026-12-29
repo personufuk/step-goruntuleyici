@@ -249,3 +249,6 @@ html,body{touch-action:pan-x pan-y;overscroll-behavior:none}
 #settings select{width:100%;min-height:48px;font:inherit;color:inherit;background:var(--bar);border:1px solid var(--ink);border-radius:0;padding:0 10px}
 .stuff{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.stuff #own_material,.stuff button{grid-column:1/-1}.stuff input{min-width:0;width:100%}.stuff button{min-height:48px}#own_note:empty{display:none}#own_note{color:var(--accent)}#settings .wide small{display:block;font-size:14px;color:var(--soft)}
 [data-own][data-name="+"]{color:var(--accent);font-weight:600}
+.find{flex:none;display:block;width:100%;min-height:46px;margin:0;padding:0 16px;color:var(--ink);background:var(--bar);border:0;border-bottom:1px solid var(--ink);border-radius:0;-webkit-appearance:none;appearance:none}.find[hidden]{display:none}
+#parts .find{width:auto;margin:0 -16px;padding:0 16px;width:calc(100% + 32px);border-top:1px solid var(--ink)}#list .empty{padding:12px 0;color:var(--soft)}#quoteRows .empty{padding:16px}
+#quote .foot .two .link{text-align:left;line-height:1.15}#quote .foot .two .link+.link{text-align:right}

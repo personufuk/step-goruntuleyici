@@ -1,4 +1,8 @@
 // Uzun listeler: önce ekranda görünecek satırlar yazılır, kalanı kaydırdıkça eklenir. Binlerce parçalı montajda telefon donmasın diye.
+// Aramada büyük küçük harf, Türkçe harf ve boşluk farkı gözetilmez.
+const plain = s => s.toLowerCase().replaceAll('\u0131', 'i').normalize('NFD').replace(/[\u0300-\u036f\s]/g, '');
+export const finds = (name, query) => plain(name).includes(plain(query));
+export const MANY = 8; // bundan uzun listede arama kutusu görünür
 const PAGE = 150, watchers = new WeakMap();
 // rows: her biri satırı üreten işlev. least: en az bu kadar satır yazılır (seçili satır görünsün diye).
 export function fill(box, rows, least = 0) {

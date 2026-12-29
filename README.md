@@ -27,6 +27,7 @@ Dosya cihazda işlenir, hiçbir sunucuya yüklenmez.
 - `kaydet.js`: malzeme, renk, teklif vb. bilgileri STEP dosyasının sonuna yorum olarak yazar, geometriye dokunmaz
 - `son.js`: son açılan 3 dosya, yalnız cihazda saklanır
 - `cizim.js`, `resim.js`: teknik resim ve PDF
+- `yuzey.js`: serbest yüzey olarak saklanmış düzlem, silindir ve konileri tanır
 - `tools/dil-denetim.mjs`: iki dilde eksik metin denetimi, her değişiklikten sonra çalıştırılır (`node tools/dil-denetim.mjs`)
 - `tasi.js`: bellek yetmeyip sayfa yeniden başlarsa yarım kalan büyük dosyayı sade ayrıntıyla bir kez daha açar
 - Sayfa kapanmadan yalnız okuyucunun belleği biterse `app.js` (`short`, `gone`) temiz okuyucu başlatır, açık dosyaları ona yeniden okutur

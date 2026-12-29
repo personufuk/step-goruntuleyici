@@ -1,7 +1,9 @@
 // Teknik resim: görünüşleri çıkarır, sayfaya yerleştirir, PDF yazar.
 // Görünüş düzeni ISO birinci açı (E): üst görünüş önün altında, soldan görünüş önün sağında.
+import { fitCircle } from './olcu.js?v=6';
+import { surfaceOf } from './yuzey.js?v=1';
 import FONT from './resim-yazi.js?v=2';
-import { t, LOCALE } from './dil.js?v=13';
+import { t, LOCALE } from './dil.js?v=14';
 
 const R2 = Math.SQRT1_2, R3 = 1 / Math.sqrt(3);
 // to: parçadan bakana doğru yön, right: ekranda sağ
@@ -19,9 +21,69 @@ const xyz = ([x, y, z]) => ({ x, y, z }), arr = v => [v.x, v.y, v.z];
 // Parçanın bütün görünüşlerde ortak bilgisi. size: kesin dış ölçü.
 export function measure(kernel, shape) {
   const b = kernel.getBoundingBox(shape, { precise: true }), size = [b.xmax - b.xmin, b.ymax - b.ymin, b.zmax - b.zmin];
-  return { size, holes: findHoles(kernel, shape) };
+  const faces = kernel.getSubShapes(shape, 'face').map(f => ({ f, ...surfaceOf(kernel, f) })), near = neighbours(kernel, shape, faces.length);
+  const holes = findHoles(kernel, faces, near), low = [b.xmin, b.ymin, b.zmin];
+  return { size, holes, round: findRound(kernel, faces, holes, low, size), ...findPockets(kernel, shape, faces, near, low, size) };
 }
-export function project(kernel, shape, name, { size, holes }) {
+const boxOf = (kernel, s) => { const b = kernel.getBoundingBox(s, { precise: true }); return [[b.xmin, b.ymin, b.zmin], [b.xmax, b.ymax, b.zmax]]; };
+// Her yüzeyin komşuları ve her kenarın yüzeyleri.
+function neighbours(kernel, shape, count) {
+  const { offsets, values } = kernel.ancestorsIndexed(shape, 'edge', 'face'), faces = Array.from({ length: count }, () => new Set()), edges = [];
+  for (let e = 0; e + 1 < offsets.length; e++) { const l = [...values.slice(offsets[e], offsets[e + 1])]; edges.push(l); for (const a of l) for (const b of l) if (a !== b) faces[a].add(b); }
+  return { faces, edges };
+}
+// Yuvarlak parça: eksen, kademeler { r, from, to } ve omuzların eksen boyunca yerleri (levels).
+function findRound(kernel, faces, holes, low, size) {
+  const main = faces.filter(s => s.kind === 'cylinder' && s.out).sort((a, b) => b.data.radius - a.data.radius)[0];
+  if (!main) return null;
+  const axis = arr(main.data.axis).findIndex(v => Math.abs(v) > 1 - 1e-6), r = main.data.radius, eps = 0.01 + r * 1e-4, rest = [0, 1, 2].filter(i => i !== axis), at = arr(main.data.location);
+  if (axis < 0 || rest.some(i => Math.abs(size[i] - r * 2) > eps || Math.abs(low[i] + size[i] / 2 - at[i]) > eps)) return null;
+  const steps = [];
+  for (const { kind, out, data, uv } of faces) {
+    if (kind !== 'cylinder' || !out || uv.uMax - uv.uMin < 0.5) continue;
+    const d = arr(data.axis), p = arr(data.location);
+    if (Math.abs(d[axis]) < 1 - 1e-6 || rest.some(i => Math.abs(p[i] - at[i]) > eps)) continue;
+    const [from, to] = [uv.vMin, uv.vMax].map(v => p[axis] + v * Math.sign(d[axis])).sort((a, b) => a - b), old = steps.find(s => Math.abs(s.r - data.radius) < 1e-3 && from < s.to + eps && to > s.from - eps);
+    if (old) Object.assign(old, { from: Math.min(old.from, from), to: Math.max(old.to, to), sweep: old.sweep + uv.uMax - uv.uMin }); else steps.push({ r: data.radius, from, to, sweep: uv.uMax - uv.uMin });
+  }
+  const levels = [low[axis], low[axis] + size[axis]], real = steps.filter(s => s.sweep > Math.PI).sort((a, b) => a.from - b.from);
+  for (const { f, kind, data } of faces) {
+    if (kind !== 'plane' || Math.abs(arr(data.normal)[axis]) < 1 - 1e-6) continue;
+    const [a, b] = boxOf(kernel, f), wide = (b[rest[0]] - a[rest[0]]) / 2;
+    if (rest.some(i => Math.abs((a[i] + b[i]) / 2 - at[i]) > eps) || holes.some(h => Math.abs(h.r - wide) < eps) && !real.some(s => Math.abs(s.r - wide) < eps)) continue; // kama yeri ucu ya da delik dibi
+    if (!levels.some(v => Math.abs(v - a[axis]) < 0.01)) levels.push(a[axis]);
+  }
+  return { axis, r, center: [0, 1, 2].map(i => i === axis ? 0 : at[i]), steps: real, levels: levels.sort((a, b) => a - b) };
+}
+// Düz yüzeye açılan cepler ve pencereler: açıklığın dış ölçüsü ve derinliği. skipped: eksenlere eğik olduğu için ölçüsü yazılamayanlar.
+function findPockets(kernel, shape, faces, near, low, size) {
+  const pockets = [];
+  let skipped = 0;
+  for (const { f, kind, data } of faces) {
+    if (kind !== 'plane') continue;
+    const n = arr(data.normal), i = n.findIndex(v => Math.abs(v) > 1 - 1e-6);
+    if (i < 0) continue;
+    const wires = kernel.getSubShapes(f, 'wire');
+    if (wires.length < 2) continue;
+    const outer = boxOf(kernel, kernel.outerWire(f)), s = Math.sign(n[i]), level = s * outer[0][i], flat = [0, 1, 2].filter(k => k !== i);
+    for (const w of wires) {
+      const b = boxOf(kernel, w);
+      if (flat.every(k => Math.abs(b[0][k] - outer[0][k]) < 1e-4 && Math.abs(b[1][k] - outer[1][k]) < 1e-4)) continue; // yüzeyin kendi dış çevresi
+      const edges = [...new Set(kernel.subShapesIndexed(shape, w, 'edge'))].filter(e => e >= 0), curves = kernel.getSubShapes(w, 'edge').map(e => { const c = kernel.curveData(e), like = ['line', 'circle'].includes(c.kind) ? null : fitCircle(kernel, e, kernel.curveLength(e)); return like ? { kind: 'circle', center: xyz(like.p), radius: like.r } : c; });
+      if (curves.every(c => c.kind === 'circle' && Math.hypot(...arr(c.center).map((v, k) => v - arr(curves[0].center)[k])) < 0.01)) continue; // delik ya da göbek
+      const walls = new Set(edges.flatMap(e => near.edges[e]).filter(k => faces[k].f !== f));
+      for (const k of [...walls]) for (const m of near.faces[k]) if (faces[m].f !== f) walls.add(m);
+      const reach = [...walls].map(k => boxOf(kernel, faces[k].f)).filter(([a, c]) => flat.every(k => a[k] > b[0][k] - size[k] * 0.02 - 0.01 && c[k] < b[1][k] + size[k] * 0.02 + 0.01)).map(c => Math.min(s * c[0][i], s * c[1][i]));
+      const depth = level - Math.min(level, ...reach), end = Math.min(s * low[i], s * (low[i] + size[i]));
+      if (depth < 0.01) continue; // çıkıntı
+      if (curves.some(c => !['line', 'circle'].includes(c.kind) || c.kind === 'line' && flat.every(k => Math.abs(arr(c.direction)[k]) < 1 - 1e-6))) { skipped++; continue; }
+      const arcs = curves.filter(c => c.kind === 'circle').map(c => c.radius);
+      pockets.push({ n: n.map(Math.round), low: b[0], high: b[1], depth, through: level - depth < end + 0.01, corner: arcs.length && arcs.every(r => Math.abs(r - arcs[0]) < 1e-3) ? arcs[0] : 0 });
+    }
+  }
+  return { pockets, skipped };
+}
+export function project(kernel, shape, name, { size, holes, pockets }) {
   const { to, right } = VIEWS[name], up = cross(to, right), fine = Math.hypot(...size) * 2e-4;
   const p = kernel.projectEdges(shape, xyz([0, 0, 0]), xyz(to), xyz(right));
   const lines = (...keys) => keys.flatMap(k => p[k] ? polylines(kernel.wireframe(p[k], { source: 'curve', deflection: fine })) : []);
@@ -29,7 +91,7 @@ export function project(kernel, shape, name, { size, holes }) {
   const smooth = tidy(lines('visibleSmooth'), visible, fine);
   const hidden = name === 'iso' ? [] : tidy(lines('hiddenSharp', 'hiddenOutline'), visible, fine);
   for (const h of Object.values(p)) if (h) kernel.release(h);
-  return { visible, smooth, hidden, axes: name === 'iso' ? [] : axes(holes, to, right, up), box: extent([visible, smooth, hidden].flat()) };
+  return { visible, smooth, hidden, axes: name === 'iso' ? [] : axes(holes, to, right, up), pockets: name === 'iso' ? [] : pockets.filter(p => dot(p.n, to) > 0.99).map(p => { const [a, b] = [p.low, p.high].map(q => [dot(q, right), dot(q, up)]); return { ...p, a: [0, 1].map(i => Math.min(a[i], b[i])), b: [0, 1].map(i => Math.max(a[i], b[i])) }; }), box: extent([visible, smooth, hidden].flat()) };
 }
 function polylines({ points, edgeGroups }) {
   const out = [];
@@ -82,21 +144,31 @@ function tidy(lines, over, fine) {
   return out;
 }
 // Tam dönen delikler: eksen çizgileri için.
-function findHoles(kernel, shape) {
+function findHoles(kernel, faces, near) {
   const found = new Map();
-  for (const f of kernel.getSubShapes(shape, 'face')) {
-    if (kernel.surfaceType(f) !== 'cylinder') continue;
-    const s = kernel.surfaceData(f), uv = kernel.uvBounds(f);
-    if ((kernel.shapeOrientation(f) === 'reversed') !== s.isDirect) continue; // dış yüzey
+  for (const [index, { f, kind, data: s, uv, out }] of faces.entries()) {
+    if (kind !== 'cylinder' || out) continue;
     let d = arr(s.axis), p = arr(s.location);
     const n = Math.hypot(...d), i = d.findIndex(v => Math.abs(v) > 1e-6), sign = d[i] < 0 ? -1 : 1;
     d = d.map(v => v / n * sign);
     const along = dot(p, d), foot = p.map((v, k) => v - d[k] * along), span = [uv.vMin, uv.vMax].map(v => along + v * sign).sort((a, b) => a - b);
     const key = [...foot, ...d.map(v => v * 100), s.radius].map(v => Math.round(v * 100)).join();
-    const h = found.get(key) || { foot, d, r: s.radius, sweep: 0, from: Infinity, to: -Infinity };
-    found.set(key, Object.assign(h, { sweep: h.sweep + uv.uMax - uv.uMin, from: Math.min(h.from, span[0]), to: Math.max(h.to, span[1]) }));
+    const h = { foot, d, r: s.radius, sweep: uv.uMax - uv.uMin, from: span[0], to: span[1] };
+    h.blind = [...near.faces[index]].some(m => { // dibi ya da kademesi deliğin içinde kalan yüzey
+      const g = faces[m];
+      if (g.kind === 'cylinder' || !['plane', 'cone', 'sphere', 'torus'].includes(g.kind)) return false;
+      const [a, b] = boxOf(kernel, g.f);
+      return [0, 1, 2].every(i => { const span = h.r * Math.sqrt(Math.max(0, 1 - d[i] ** 2)) * 1.001 + 0.01 + Math.abs(d[i]) * 1e6; return a[i] > foot[i] + d[i] * along - span && b[i] < foot[i] + d[i] * along + span; });
+    });
+    found.set(key, [...(found.get(key) || []), h]);
   }
-  return [...found.values()].filter(h => h.sweep > 2 * Math.PI - 0.2);
+  // Aynı eksende ama arası boş olanlar ayrı deliktir (karşılıklı iki kör delik gibi).
+  const whole = [...found.values()].flatMap(l => l.sort((a, b) => a.from - b.from).reduce((out, h) => {
+    const o = out.at(-1);
+    if (o && h.from < o.to + 0.02) Object.assign(o, { sweep: o.sweep + h.sweep, to: Math.max(o.to, h.to), blind: o.blind || h.blind }); else out.push(h);
+    return out;
+  }, []));
+  return whole.filter(h => h.sweep > 2 * Math.PI - 0.2);
 }
 // Seçilen görünüşlerin hiçbirinde karşıdan görünmeyen, bu yüzden çapı yazılamayan deliklerin sayısı.
 export function unmarked(holes, show) {
@@ -106,16 +178,21 @@ export function unmarked(holes, show) {
 }
 function axes(holes, to, right, up) {
   const flat = p => [dot(p, right), dot(p, up)], out = new Map();
-  for (const { foot, d, r, from, to: end } of holes) {
+  for (const { foot, d, r, from, to: end, blind } of holes) {
     const facing = Math.abs(dot(d, to)), at = t => flat(foot.map((v, k) => v + d[k] * t));
     if (facing > 1 - 1e-6) {
       const c = at(0), key = c.map(v => v.toFixed(2)).join(), h = out.get(key) || { c, r: 0, radii: [] };
-      if (!h.radii.some(v => Math.abs(v - r) < 1e-4)) h.radii.push(r);
+      const front = dot(d, to) > 0 ? -end : from, far = front + end - from, old = h.radii.find(v => Math.abs(v.r - r) < 1e-4), part = { front, far, blind }; // front: bakana yakın ucu
+      if (old) old.parts.push(part); else h.radii.push({ r, parts: [part] });
       out.set(key, Object.assign(h, { r: Math.max(h.r, r) }));
     } else if (facing < 1e-6) {
       const [a, b] = [at(from), at(end)].sort((p, q) => p[0] - q[0] || p[1] - q[1]);
       out.set([a, b].flat().map(v => v.toFixed(2)).join(), { a, b });
     }
+  }
+  for (const h of out.values()) for (const v of h.radii || []) {
+    const l = v.parts.sort((a, b) => a.front - b.front), last = l[0].blind ? l[0] : l.find(p => p.blind);
+    v.deep = last ? last.far - l[0].front : 0;
   }
   return [...out.values()];
 }
@@ -131,7 +208,7 @@ export function clip(text, size, room) {
   return text + '…';
 }
 
-const num = v => v.toLocaleString(LOCALE, { maximumFractionDigits: 3, useGrouping: false });
+const num = v => (Math.abs(v) < 5e-4 ? 0 : v).toLocaleString(LOCALE, { maximumFractionDigits: 3, useGrouping: false });
 export const ALL = ['front', 'top', 'left', 'iso'];
 const NAMES = { front: 'Ön görünüş', top: 'Üst görünüş', left: 'Soldan görünüş' };
 
@@ -144,25 +221,63 @@ function overall(show, [x, y, z]) {
   return out;
 }
 // Aynı çaptaki delikler tek yazıda toplanır: 4× Ø8, kademeliyse Ø5,5 / Ø10
-function holeNotes(axes) {
+// center: yuvarlak parçada parçanın ekseni; çevresine dizili deliklerin dizildiği dairenin çapı da yazılır.
+function holeNotes(axes, center) {
   const groups = new Map();
   for (const a of axes) if (a.c) {
-    const text = [...a.radii].sort((p, q) => p - q).map(r => 'Ø' + num(r * 2)).join(' / ');
+    const off = center ? Math.hypot(a.c[0] - center[0], a.c[1] - center[1]) : 0;
+    const text = [...a.radii].sort((p, q) => p.r - q.r).map(({ r, deep }) => 'Ø' + num(r * 2) + (deep ? ` ${t('({n} derin)', { n: num(deep) })}` : '')).join(' / ') + (off > 0.01 ? `, ${t('Ø{n} daire üzerinde', { n: num(+(off * 2).toFixed(3)) })}` : '');
     groups.set(text, [...(groups.get(text) || []), a]);
   }
   return [...groups].map(([text, at]) => ({ text: at.length > 1 ? `${at.length}× ${text}` : text, at: at.reduce((p, q) => q.c[0] > p.c[0] + 1e-6 || Math.abs(q.c[0] - p.c[0]) < 1e-6 && q.c[1] > p.c[1] ? q : p) }));
 }
+// Aynı ölçüdeki cepler tek yazıda toplanır; ok sağdakini gösterir.
+function pocketNotes(pockets) {
+  const groups = new Map();
+  for (const p of pockets) { const text = pocketNote(p); groups.set(text, [...(groups.get(text) || []), p]); }
+  return [...groups].map(([text, l]) => { const p = l.reduce((a, b) => b.b[0] > a.b[0] ? b : a); return { text: l.length > 1 ? `${l.length}× ${text}` : text, at: { c: [p.b[0], (p.a[1] + p.b[1]) / 2], r: 0 } }; });
+}
+const pocketNote = p => `${num(p.b[0] - p.a[0])} × ${num(p.b[1] - p.a[1])}${p.corner ? ` R${num(p.corner)}` : ''} ${p.through ? t('(boydan boya)') : t('({n} derin)', { n: num(p.depth) })}`;
+// Kenardan ölçülen yerler: delik merkezleri ve cep kenarları, sol alt köşeden. Aynı yer bir kez yazılır.
+function places(v, axis) {
+  const list = [0, ...v.axes.filter(a => a.c).map(a => a.c[axis] - v.box[axis]), ...v.pockets.flatMap(p => [p.a[axis] - v.box[axis], p.b[axis] - v.box[axis]])].sort((a, b) => a - b);
+  return list.filter((p, i) => !i || p - list[i - 1] > 0.005);
+}
+// Yazılar üst üste binmesin diye sırayı bozmadan aralarını açar. Sığmazsa null.
+function apart(at, step, low, high) {
+  if ((at.length - 1) * step > high - low) return null;
+  const out = [];
+  for (const [i, v] of at.entries()) out.push(Math.max(v, i ? out[i - 1] + step : low));
+  for (let i = out.length - 1, end = high; i >= 0; i--, end -= step) out[i] = Math.min(out[i], end);
+  return out;
+}
 const hits = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
 
-// info: { name, file, size: [x, y, z], date }. Birim mm, başlangıç sol alt köşe.
+// info: { name, file, size: [x, y, z], date, round, material, weight }. Birim mm, başlangıç sol alt köşe.
 // scale: [2, 1] gibi ya da null (otomatik). Sığmazsa 'sığmadı' hatası verir.
 export function layout(views, info, { paper = 'A4', scale = null, show = ALL, dims = true } = {}) {
   const [W, H] = PAPERS[paper], frame = { x0: 20, y0: 10, x1: W - 10, y1: H - 10 }, big = paper === 'A3';
   const block = { w: 170, h: 31 }, gap = big ? 14 : 8, pad = big ? 10 : 6, label = big ? 9 : 7, ts = big ? 3.5 : 3;
   const flat = ALL.slice(0, 3).filter(n => show.includes(n)), iso = show.includes('iso') && views.iso;
   const size = v => [v.box[2] - v.box[0], v.box[3] - v.box[1]];
-  const total = dims ? overall(show, info.size) : { front: {}, top: {}, left: {} };
-  const notes = Object.fromEntries(flat.map(n => [n, dims ? holeNotes(views[n].axes) : []]));
+  const total = dims ? overall(show, info.size) : { front: {}, top: {}, left: {} }, { round } = info;
+  // Yuvarlak parça: çap bir kez ve Ø ile yazılır, kademelerin çapı ve boyu ekseni yandan gösteren ilk görünüşe konur.
+  const DIMS = { front: { across: 0, down: 2 }, top: { across: 0, down: 1 }, left: { across: 1, down: 2 } }, turned = new Set();
+  let wide = false;
+  if (round) for (const n of flat) for (const k of ['across', 'down']) if (total[n][k] && DIMS[n][k] !== round.axis) { if (wide) delete total[n][k]; else { wide = true; turned.add(`${n}/${k}`); } }
+  const long = dims && round && flat.find(n => [DIMS[n].across, DIMS[n].down].includes(round.axis)), lying = long && DIMS[long].across === round.axis;
+  const steps = long ? round.steps.filter(s => s.r < round.r - 1e-3 && s.to - s.from > 0.01) : [], levels = long && round.levels.length > 2 ? round.levels : null;
+  const alongAxis = v => VIEWS[long][lying ? 'right' : 'up'][round.axis] * v; // eksendeki yerin görünüşteki karşılığı
+  const middle = n => round && ![DIMS[n].across, DIMS[n].down].includes(round.axis) ? [dot(round.center, VIEWS[n].right), dot(round.center, cross(VIEWS[n].to, VIEWS[n].right))] : null;
+  const rim = r => (views[long].box[lying ? 1 : 2] + (lying ? 1 : -1) * (round.r - r)); // kademenin görünüşteki kenarı
+  const notes = Object.fromEntries(flat.map(n => [n, !dims ? [] : [...holeNotes(views[n].axes, middle(n)), ...pocketNotes(views[n].pockets), ...(n === long && !lying ? steps.map(s => ({ text: 'Ø' + num(s.r * 2), at: { c: [rim(s.r), (s.from + s.to) / 2], r: 0 } })) : [])]]));
+  const under = n => n === long && lying && steps.length ? (big ? 9 : 7.5) : 0; // yatan milde kademe çapları görünüşün altına yazılır
+  // Yer ölçüleri: üstte soldan, solda alttan uzaklık. tall: yazılara ayrılan pay.
+  const spots2 = Object.fromEntries(flat.map(n => {
+    const v = views[n], x = !dims ? [] : n === long && lying && levels ? levels.map(l => alongAxis(l) - v.box[0]).sort((a, b) => a - b) : round ? [0] : places(v, 0), y = !dims ? [] : n === long && !lying && levels ? levels.map(l => l - v.box[1]) : round ? [0] : places(v, 1);
+    const tall = l => l.length > 1 ? 6 + Math.max(...l.map(p => width(num(+p.toFixed(3)), ts))) : 0;
+    return [n, { x, y, tx: tall(x), ty: tall(y), chain: n === long && !!levels }];
+  }));
   const blockBox = [frame.x1 - block.w, frame.y0, frame.x1, frame.y0 + block.h];
   const spacing = ts + 1.8, away = big ? 10 : 8;
 
@@ -171,8 +286,8 @@ export function layout(views, info, { paper = 'A4', scale = null, show = ALL, di
   const rows = [flat.filter(n => n !== 'top'), flat.filter(n => n === 'top')].filter(r => r.length);
   const span = (list, k, axis) => list.reduce((m, n) => {
     const length = size(views[n])[axis] * k, extra = Math.max(0, (notes[n].length * spacing - size(views[n])[1] * k) / 2);
-    const before = axis ? label + 2 + extra : total[n].down ? away + ts + 1 : 3; // alt ya da sol pay
-    const after = axis ? Math.max(extra, total[n].across ? away + ts + 1 : 3) : notes[n].length ? 9 + Math.max(...notes[n].map(h => width(h.text, ts))) : 3;
+    const before = axis ? label + 2 + Math.max(extra, under(n)) : (total[n].down ? away + ts + 1 : 3) + spots2[n].ty; // alt ya da sol pay
+    const after = axis ? Math.max(extra, (total[n].across ? away + ts + 1 : 3) + spots2[n].tx) : notes[n].length ? 9 + Math.max(...notes[n].map(h => width(h.text, ts))) : 3;
     return { before: Math.max(m.before, before), length: Math.max(m.length, length), after: Math.max(m.after, after) };
   }, { before: 0, length: 0, after: 0 });
   const sum = list => list.reduce((n, s) => n + s.before + s.length + s.after, 0) + gap * Math.max(0, list.length - 1);
@@ -213,7 +328,7 @@ export function layout(views, info, { paper = 'A4', scale = null, show = ALL, di
   const pen = big ? { edge: 0.5, thin: 0.25, fine: 0.18 } : { edge: 0.35, thin: 0.2, fine: 0.13 };
   const HIDDEN = big ? [3, 1.5] : [2, 1], AXIS = big ? [8, 1.5, 1, 1.5] : [5, 1, 0.7, 1], tip = big ? 3 : 2.4;
   const arrow = ([x, y], [dx, dy]) => items.push({ fill: [[x, y], [x - dx * tip - dy * tip / 6, y - dy * tip + dx * tip / 6], [x - dx * tip + dy * tip / 6, y - dy * tip - dx * tip / 6]] }); // uç (x, y), yön (dx, dy)
-  const put = (v, x, y, k, name) => {
+  const put = (v, x, y, k, name, drop = 0) => {
     const at = ([a, b]) => [x + (a - v.box[0]) * k, y + (b - v.box[1]) * k];
     for (const a of v.axes) {
       const o = big ? 3 : 2;
@@ -230,28 +345,50 @@ export function layout(views, info, { paper = 'A4', scale = null, show = ALL, di
     for (const l of v.hidden) line(l.map(at), pen.thin, HIDDEN);
     for (const l of v.smooth) line(l.map(at), pen.fine);
     for (const l of v.visible) line(l.map(at), pen.edge);
-    text(name, x + (v.box[2] - v.box[0]) * k / 2, y - label + (big ? 1.5 : 1.2), ts, 0.5);
+    text(name, x + (v.box[2] - v.box[0]) * k / 2, y - label - drop + (big ? 1.5 : 1.2), ts, 0.5);
     return at;
   };
   const { k } = plan;
   // Genel boyut: a ve b ölçülen uçlar, at ölçü çizgisinin yeri
-  const across = (a, b, y, at, value) => {
-    for (const x of [a, b]) line([[x, y + 1], [x, at + 1.5]], pen.fine);
-    const s = num(value), w = width(s, ts), mid = (a + b) / 2;
+  const across = (a, b, y, at, value, sign = '', gap = 1) => {
+    for (const x of [a, b]) line([[x, y + gap], [x, at + 1.5]], pen.fine);
+    const s = sign + num(value), mid = (a + b) / 2;
     if (b - a > 2 * tip + 2) { line([[a, at], [b, at]], pen.fine); arrow([a, at], [-1, 0]); arrow([b, at], [1, 0]); }
     else { line([[a - tip * 2, at], [b + tip * 2, at]], pen.fine); arrow([a, at], [1, 0]); arrow([b, at], [-1, 0]); }
-    text(s, w < b - a - 1 ? mid : mid, at + 0.9, ts, 0.5);
+    text(s, mid, at + 0.9, ts, 0.5);
   };
-  const downward = (a, b, x, at, value) => {
-    for (const y of [a, b]) line([[x - 1, y], [at - 1.5, y]], pen.fine);
+  const downward = (a, b, x, at, value, sign = '', gap = 1) => {
+    for (const y of [a, b]) line([[x - gap, y], [at - 1.5, y]], pen.fine);
     if (b - a > 2 * tip + 2) { line([[at, a], [at, b]], pen.fine); arrow([at, a], [0, -1]); arrow([at, b], [0, 1]); }
     else { line([[at, a - tip * 2], [at, b + tip * 2]], pen.fine); arrow([at, a], [0, 1]); arrow([at, b], [0, -1]); }
-    text(num(value), at - 0.9, (a + b) / 2, ts, 0.5, true);
+    text(sign + num(value), at - 0.9, (a + b) / 2, ts, 0.5, true);
+  };
+  // Yer ölçüleri. chain: milin kademe boyları art arda; sığmazsa hepsi baştan ölçülür.
+  let crowded = false;
+  const ruler = (list, from, edge, depth, upright, chain, length) => { // upright: üst kenarda, değilse sol kenarda
+    const at = list.map(p => from + p * k), point = (a, b) => upright ? [a, b] : [b, a], dir = upright ? 1 : -1;
+    if (chain && list.every((p, i) => !i || (p - list[i - 1]) * k > Math.max(width(num(+(p - list[i - 1]).toFixed(3)), ts) + 2, 2 * tip + 2))) {
+      for (let i = 1; i < at.length; i++) (upright ? across : downward)(at[i - 1], at[i], edge, edge + dir * away * 0.8, +(list[i] - list[i - 1]).toFixed(3));
+      return true;
+    }
+    const spread = apart(at, ts + 0.9, from - 3, from + length * k + 3);
+    if (!spread) { crowded = true; return; }
+    list.forEach((p, i) => {
+      const s = num(+p.toFixed(3)), foot = edge + dir * 1, bend = edge + dir * 2.2, head = edge + dir * 4.2;
+      line([point(at[i], foot), point(at[i], bend), point(spread[i], head)], pen.fine);
+      if (upright) text(s, spread[i] + ts * 0.36, head + 0.8, ts, 0, true); else text(s, head - 0.8, spread[i] - ts * 0.36, ts, 1);
+    });
   };
   for (const n of flat) {
-    const v = views[n], [x, y] = plan.at[n], [w, h] = size(v).map(l => l * k), at = put(v, x, y, k, t(NAMES[n]));
-    if (total[n].across) across(x, x + w, y + h, y + h + away, total[n].across);
-    if (total[n].down) downward(y, y + h, x, x - away, total[n].down);
+    const v = views[n], [x, y] = plan.at[n], [w, h] = size(v).map(l => l * k), at = put(v, x, y, k, t(NAMES[n]), under(n)), near = spots2[n];
+    const chained = [near.tx && ruler(near.x, x, y + h, near.tx, true, near.chain, v.box[2] - v.box[0]), near.ty && ruler(near.y, y, x, near.ty, false, near.chain, v.box[3] - v.box[1])];
+    if (total[n].across) across(x, x + w, y + h, y + h + away + near.tx, total[n].across, turned.has(`${n}/across`) ? 'Ø' : '', chained[0] ? 1 : near.tx + 1);
+    if (total[n].down) downward(y, y + h, x, x - away - near.ty, total[n].down, turned.has(`${n}/down`) ? 'Ø' : '', chained[1] ? 1 : near.ty + 1);
+    if (under(n)) {
+      const list = steps.map(s => ({ s: 'Ø' + num(s.r * 2), p: at([(alongAxis(s.from) + alongAxis(s.to)) / 2, rim(s.r)]) })).sort((a, b) => a.p[0] - b.p[0]), step = Math.max(...list.map(o => width(o.s, ts))) + 2, tx = apart(list.map(o => o.p[0]), step, x, x + w);
+      if (!tx) crowded = true;
+      else list.forEach((o, i) => { const base = y - under(n) + ts; line([o.p, [o.p[0], y - 1.2], [tx[i], base + 0.2]], pen.fine); arrow(o.p, [0, 1]); text(o.s, tx[i], base - ts, ts, 0.5); });
+    }
     // delik yazıları: sağda alt alta, çizgiler kesişmeyecek sırayla
     const list = notes[n].map(o => ({ ...o, c: at(o.at.c), r: o.at.r * k })).sort((a, b) => b.c[1] - a.c[1]), tx = x + w + 8, ex = tx - 1;
     const ty = [];
@@ -310,15 +447,18 @@ export function layout(views, info, { paper = 'A4', scale = null, show = ALL, di
   named(0, 10, 110 - side, 9, 'Dosya', info.file, [3.5, 3, 2.5, 2.1]);
   cell(110, 10, 30, 9, 'Tarih', info.date);
   cell(140, 10, 30, 9, 'Birim', 'mm');
-  cell(0, 0, 60, 10, 'Dış ölçü (X × Y × Z)', info.size.map(num).join(' × '));
-  cell(60, 0, 80, 10, 'Not', t('Otomatik taslak. Üretimden önce kontrol et.'), 3);
+  named(0, 0, 47, 10, 'Dış ölçü (X × Y × Z)', info.size.map(num).join(' × '), [3.5, 3, 2.5, 2.1]);
+  named(47, 0, 33, 10, 'Malzeme', info.material || '', [3.5, 3, 2.5, 2.1]);
+  named(80, 0, 22, 10, 'Ağırlık', info.weight || '', [3.5, 3, 2.5, 2.1]);
+  cell(102, 0, 38, 10, 'Not', '');
+  text(clip(t('Otomatik taslak.'), 2.5, 35), bx + 103.5, by + 4.2, 2.5); text(clip(t('Üretimden önce kontrol et.'), 2.5, 35), bx + 103.5, by + 1.4, 2.5);
   // birinci açı işareti: kesik koni ve soldan görünüşü
   rect(bx + 140, by, bx + 170, by + 10, 0.25);
   const sx = bx + 147, sy = by + 5;
   line([[sx, sy - 1.6], [sx + 6, sy - 3], [sx + 6, sy + 3], [sx, sy + 1.6], [sx, sy - 1.6]], 0.3);
   for (const r of [1.6, 3]) line(Array.from({ length: 49 }, (_, i) => [sx + 13 + r * Math.cos(i * Math.PI / 24), sy + r * Math.sin(i * Math.PI / 24)]), 0.3);
   line([[sx - 1.5, sy], [sx + 7.5, sy]], 0.13, [2, 0.6, 0.5, 0.6]); line([[sx + 8.8, sy], [sx + 17.2, sy]], 0.13, [2, 0.6, 0.5, 0.6]); line([[sx + 13, sy - 4.2], [sx + 13, sy + 4.2]], 0.13, [2, 0.6, 0.5, 0.6]);
-  return { width: W, height: H, items, scale: plan.scale, isoScale: iso ? plan.isoScale.join(':') : '', title: info.name };
+  return { width: W, height: H, items, scale: plan.scale, isoScale: iso ? plan.isoScale.join(':') : '', crowded, title: info.name };
 }
 
 /* ---------- firma ---------- */

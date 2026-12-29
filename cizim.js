@@ -1,9 +1,9 @@
 // Teknik resim ekranı: önizleme, kâğıt, ölçek ve görünüş seçimi, PDF paylaşma.
-import { share, safeName } from './paylas.js?v=9';
-import { ALL, SCALES, unmarked, layout, svg, pdf, fontFace } from './resim.js?v=15';
-import { native } from './uygulama.js?v=8';
-import { firm } from './ayar.js?v=5';
-import { t, today } from './dil.js?v=13';
+import { share, safeName } from './paylas.js?v=10';
+import { ALL, SCALES, unmarked, layout, svg, pdf, fontFace } from './resim.js?v=16';
+import { native } from './uygulama.js?v=9';
+import { firm } from './ayar.js?v=6';
+import { t, today } from './dil.js?v=14';
 
 const $ = id => document.getElementById(id);
 const STEPS = { front: 'Ön görünüş', top: 'Üst görünüş', left: 'Soldan görünüş', iso: 'İzometrik' };
@@ -23,10 +23,11 @@ const state = (title, text = '', busy = false) => {
 function stop() { worker?.terminate(); worker = null; clearInterval(timer); }
 
 // brep: parçanın kendisi (söz), name: antetteki ad, file: dosya adı
-export async function openDrawing({ name, file, brep }) {
+// about(): { material, weight }, antete yazılır
+export async function openDrawing({ name, file, brep, about }) {
   stop();
   const mine = ++turn, start = performance.now();
-  part = { name, file, views: null };
+  part = { name, file, about, views: null };
   $('draw').hidden = false;
   $('drawPage').replaceChildren();
   $('drawNote').textContent = '';
@@ -47,12 +48,12 @@ export async function openDrawing({ name, file, brep }) {
   let data;
   try { data = await brep; } catch (e) { if (mine === turn) failed(e); return; }
   if (mine !== turn) return;
-  worker = new Worker(new URL('./resim-worker.js?v=15', import.meta.url), { type: 'module', name: native ? 'uygulama' : '' });
+  worker = new Worker(new URL('./resim-worker.js?v=16', import.meta.url), { type: 'module', name: native ? 'uygulama' : '' });
   worker.onerror = e => failed(e.message);
   worker.onmessage = ({ data: m }) => {
     if (m.type === 'step') { nth = m.nth; tick(); }
     if (m.type === 'error') failed(m.detail);
-    if (m.type === 'views') { stop(); Object.assign(part, { views: m.views, size: m.size, holes: m.holes, turned: m.turned, sure: m.sure }); render(); }
+    if (m.type === 'views') { stop(); Object.assign(part, { views: m.views, size: m.size, holes: m.holes, round: m.round, skipped: m.skipped, turned: m.turned, sure: m.sure }); render(); }
   };
   worker.postMessage({ brep: data, names: ALL }, [data.buffer]);
 }
@@ -71,7 +72,7 @@ async function render() {
   if (!part?.views) return;
   const mine = part, date = today();
   let page;
-  try { page = layout(part.views, { name: part.name, file: part.file, size: part.size, date, firm: firm() }, choice); }
+  try { page = layout(part.views, { name: part.name, file: part.file, size: part.size, round: part.round, date, firm: firm(), ...part.about?.() }, choice); }
   catch (e) {
     $('drawPage').replaceChildren();
     $('drawNote').textContent = '';
@@ -84,6 +85,8 @@ async function render() {
   const missing = choice.dims ? unmarked(part.holes, choice.show) : 0;
   if (part.turned) $('drawNote').textContent += '. ' + (part.sure ? t('Eğik modellenmiş parça düz çizildi.') : t(LOOSE));
   if (missing) $('drawNote').textContent += '. ' + t('{n} deliğin çapı yazılmadı: seçili görünüşlere eğik ya da dik duruyor.', { n: missing });
+  if (choice.dims && part.skipped) $('drawNote').textContent += '. ' + t('{n} eğik ya da serbest biçimli cebin ölçüsü yazılmadı.', { n: part.skipped });
+  if (page.crowded) $('drawNote').textContent += '. ' + t('Bazı yer ölçüleri sığmadı. Daha büyük ölçek ya da A3 seç.');
   // PDF önceden hazırlanır: paylaşma, dokunuşun hemen ardından açılmalı.
   const blob = await pdf(page), key = [choice.paper, choice.scale, choice.show, choice.dims].join('|');
   if (part !== mine || key !== render.key) return;

@@ -1,9 +1,9 @@
 // Kaydetme: girilen bilgiler (malzeme, renk, teklif) STEP dosyasının sonuna açıklama satırı olarak yazılır.
 // STEP kuralında açıklama satırlarını okuyucular atlar: geometriye dokunulmaz, dosya her CAD programında açılır.
-import { native, store } from './uygulama.js?v=8';
-import { safeName, share, download, IOS } from './paylas.js?v=9';
+import { native, store } from './uygulama.js?v=9';
+import { safeName, share, download, IOS } from './paylas.js?v=10';
 import { hold, release } from './tasi.js?v=2';
-import { t } from './dil.js?v=13';
+import { t } from './dil.js?v=14';
 
 const $ = id => document.getElementById(id);
 const OPEN = '/*CADSTEP1\n', CLOSE = '*/\n', LAST = 'END-ISO-10303-21', MOST = 20e6;
@@ -66,7 +66,7 @@ export class Saver {
     const { doc, rename, closing } = this, docs = this.app.docs();
     $('keep').hidden = false;
     $('keepTitle').textContent = closing ? t('Kaydedilmemiş bilgi var') : rename ? t('Farklı kaydet') : t('Kaydet');
-    $('keepText').textContent = closing ? t('“{ad}” için girdiğin bilgiler kaydedilmedi. Kapatmadan önce kaydedilsin mi?', { ad: doc.name }) : t('Malzeme, renk, teklif vb. bilgiler STEP dosyasının içine yazılır. Geometri değişmez.');
+    $('keepText').textContent = closing ? t('“{ad}” için girdiğin bilgiler kaydedilmedi. Kapatmadan önce kaydedilsin mi?', { ad: doc.name }) : t('Malzeme, renk, not, teklif vb. bilgiler STEP dosyasının içine yazılır. Geometri değişmez.');
     $('keepDocs').hidden = closing || docs.length < 2;
     $('keepDocs').replaceChildren(...docs.map((d, i) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.i = i; b.textContent = d.name; b.setAttribute('aria-pressed', d === doc); return b; }));
     $('keepNameRow').hidden = !rename;
