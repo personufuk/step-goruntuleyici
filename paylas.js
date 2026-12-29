@@ -1,4 +1,5 @@
 // Dosyayı telefonun paylaşma ekranına verir; desteklenmiyorsa indirir. Android uygulamasında paylaşmayı uygulama yapar.
+import { t } from './dil.js?v=15';
 import { native, offer } from './uygulama.js?v=10';
 
 export const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
@@ -13,6 +14,15 @@ export async function share(file, strict = false) {
   } else if (strict && navigator.standalone) throw new Error('paylaşılamadı');
   download(file);
   return true;
+}
+// Çıktıların paylaşımı. iPhone'da ana ekrandan açılan uygulamada paylaşma açılamazsa indirme denenmez, model açık kalsın diye yalnız uyarı verilir.
+export async function send(file) {
+  try { return await share(file, IOS && !!navigator.standalone); }
+  catch {
+    for (const [id, text] of [['failTitle', t('Paylaşım açılamadı')], ['failText', t('Model açık kaldı. Paylaşmayı yeniden deneyin.')]]) document.getElementById(id).textContent = text;
+    document.getElementById('fail').hidden = false;
+    return false;
+  }
 }
 export function download(file) {
   const a = document.createElement('a');

@@ -16,6 +16,6 @@ onmessage = async ({ data }) => {
       postMessage({ type: 'step', nth: i + 1 });
       views[name] = project(kernel, shape, name, info);
     }
-    postMessage({ type: 'views', views, size: info.size, holes: info.holes, round: info.round, skipped: info.skipped, turned: turn.turned, sure: turn.sure });
+    postMessage({ type: 'views', views, size: info.size, holes: info.holes, round: info.round, levels: info.levels, skipped: info.skipped, turned: turn.turned, sure: turn.sure });
   } catch (e) { postMessage({ type: 'error', detail: String(e?.message || e) }); }
 };

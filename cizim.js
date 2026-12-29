@@ -1,5 +1,5 @@
 // Teknik resim ekranı: önizleme, kâğıt, ölçek ve görünüş seçimi, PDF paylaşma.
-import { share, safeName } from './paylas.js?v=11';
+import { send, safeName } from './paylas.js?v=11';
 import { ALL, SCALES, unmarked, layout, svg, pdf, fontFace } from './resim.js?v=17';
 import { native } from './uygulama.js?v=10';
 import { firm } from './ayar.js?v=7';
@@ -53,7 +53,7 @@ export async function openDrawing({ name, file, brep, about }) {
   worker.onmessage = ({ data: m }) => {
     if (m.type === 'step') { nth = m.nth; tick(); }
     if (m.type === 'error') failed(m.detail);
-    if (m.type === 'views') { stop(); Object.assign(part, { views: m.views, size: m.size, holes: m.holes, round: m.round, skipped: m.skipped, turned: m.turned, sure: m.sure }); render(); }
+    if (m.type === 'views') { stop(); Object.assign(part, { views: m.views, size: m.size, holes: m.holes, round: m.round, levels: m.levels, skipped: m.skipped, turned: m.turned, sure: m.sure }); render(); }
   };
   worker.postMessage({ brep: data, names: ALL }, [data.buffer]);
 }
@@ -72,7 +72,7 @@ async function render() {
   if (!part?.views) return;
   const mine = part, date = today();
   let page;
-  try { page = layout(part.views, { name: part.name, file: part.file, size: part.size, round: part.round, date, firm: firm(), ...part.about?.() }, choice); }
+  try { page = layout(part.views, { name: part.name, file: part.file, size: part.size, round: part.round, levels: part.levels, date, firm: firm(), ...part.about?.() }, choice); }
   catch (e) {
     $('drawPage').replaceChildren();
     $('drawNote').textContent = '';
@@ -86,6 +86,7 @@ async function render() {
   if (part.turned) $('drawNote').textContent += '. ' + (part.sure ? t('Eğik modellenen parça eksenlere hizalanarak çizildi.') : t(LOOSE));
   if (missing) $('drawNote').textContent += '. ' + t('{n} deliğin çapı verilmedi: delik ekseni seçili görünüşlere dik değil.', { n: missing });
   if (choice.dims && part.skipped) $('drawNote').textContent += '. ' + t('{n} eğik veya serbest formlu cep ölçülendirilmedi.', { n: part.skipped });
+  if (page.omitted) $('drawNote').textContent += '. ' + t('{n} farklı pah veya radyüs ölçülendirilmedi.', { n: page.omitted });
   if (page.crowded) $('drawNote').textContent += '. ' + t('Bazı konum ölçüleri sığmadı. Daha büyük ölçek veya A3 seçin.');
   $('drawNote').textContent = $('drawNote').textContent.replaceAll('.. ', '. ');
   // PDF önceden hazırlanır: paylaşma, dokunuşun hemen ardından açılmalı.
@@ -119,4 +120,4 @@ $('drawPage').onclick = e => { // dokunulan yere yaklaşır, ikinci dokunuşta s
   const n = page.getBoundingClientRect();
   box.scrollTo(x * n.width - box.clientWidth / 2, y * n.height - box.clientHeight / 2);
 };
-$('drawShare').onclick = () => { if (output) share(output); };
+$('drawShare').onclick = () => { if (output) send(output); };

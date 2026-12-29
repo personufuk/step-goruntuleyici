@@ -74,7 +74,7 @@ p{margin:0;color:var(--soft);max-width:34ch}
 #opener span{color:var(--soft);font-size:14px}
 dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 16px;margin:0;font-size:15px}
 dt{color:var(--soft)}dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-#busy,#fail{z-index:2}
+#busy{z-index:2}#fail{z-index:5}
 #busy b{display:block}
 #busy p{font-size:14px}
 #busy .row{display:flex;align-items:center;justify-content:space-between;gap:12px}
@@ -103,6 +103,7 @@ dt{color:var(--soft)}dd{margin:0;text-align:right;font-variant-numeric:tabular-n
 #list button{min-height:46px}
 #list .eye,#list .fold{flex:none;width:44px;display:grid;place-content:center}
 #list .fold{width:30px}
+#list .nm[data-cut]{display:flex;align-items:center;min-width:0}#list .nm span{flex:none;white-space:pre}#list .nm span:first-child{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
 #list .nm{flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px;padding:0 4px}
 #list .only{flex:none;padding:0 14px;font-size:14px;color:var(--accent)}
 #list svg,#tools svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}

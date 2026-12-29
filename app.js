@@ -6,7 +6,7 @@ import { PartList, materialName } from './liste.js?v=17';
 import { fill, finds, MANY } from './satir.js?v=2';
 import { spread } from './ayir.js?v=1';
 import { Notes } from './notlar.js?v=16';
-import { share, safeName } from './paylas.js?v=11';
+import { send, safeName } from './paylas.js?v=11';
 import { native, weak, connect } from './uygulama.js?v=10';
 import { Quote, clean } from './teklif.js?v=8';
 import { Saver, open as openRecord } from './kaydet.js?v=7';
@@ -475,7 +475,9 @@ function listParts() {
       if (meshes.every(m => m.userData.alpha < 1)) i.style.opacity = 0.4;
       button('dot', t('{ad}: renk ve saydamlık', { ad: name }), '', '').append(i);
     }
-    button('nm', '', '', name);
+    // Uzun adın sonu hep görünür: parça numaraları çoğu zaman yalnız sonda ayrılır.
+    const label = button('nm', '', '', name), letters = [...name];
+    if (letters.length > 14) { label.dataset.cut = ''; label.replaceChildren(...[letters.slice(0, -8), letters.slice(-8)].map(l => { const s = document.createElement('span'); s.textContent = l.join(''); return s; })); }
     if (doc) li.className = 'file';
     if (all.length > 1 && meshes.length < all.length) button('only', t('{ad}: izole et', { ad: name }), '', t('İzole et'));
     if (doc) button('drop', t('{ad}: kapat', { ad: name }), ICON.drop);
@@ -863,7 +865,7 @@ function recordOf(d, withPrices = true) {
     if (key !== '{}') groups.set(key, [...(groups.get(key) || []), node - first]);
     if (!drawable(m)) continue;
     const unit = partList.app.group(m), own = partList.own.get(unit), pick = quote.picks.get(unit), std = typeof pick?.std === 'boolean' ? pick.std : undefined;
-    const kept = pick && withPrices && { on: JOBS.map(k => pick.on[k] ?? null), qty: pick.qty, turn: pick.turn, mill: pick.mill, heat: pick.heat, coat: pick.coat, own: pick.own, sel: pick.sel, done: pick.done, ...(pick.buy && { buy: pick.buy }) };
+    const kept = pick && withPrices && { on: JOBS.map(k => pick.on[k] ?? null), qty: pick.qty, turn: pick.turn, mill: pick.mill, heat: pick.heat, coat: pick.coat, own: pick.own, sel: pick.sel, done: pick.done, ...(pick.bulk && { bulk: true }), ...(pick.buy && { buy: pick.buy }) };
     const priced = kept && Object.values(kept).some(v => v && (typeof v !== 'object' || Object.values(v).some(x => x !== null))); // yalnız standart parça seçimi fiyat bilgisi sayılmaz
     if (units.has(unit) || !own && !priced && std === undefined) continue;
     units.set(unit, { at: node - first, ...(own && { own: { type: own.type, block: own.block, round: own.round } }), ...(std !== undefined && { std }), ...(priced && { quote: kept }) });
@@ -914,7 +916,7 @@ function restore(d) {
       const mesh = at.get(u.at), key = mesh && partList.app.group(mesh);
       if (!key) continue;
       if (u.own) { const o = { type: ['block', 'round'].includes(u.own.type) ? u.own.type : undefined, block: three(u.own.block, 3), round: three(u.own.round, 2) }; for (const k in o) if (!o[k]) delete o[k]; partList.own.set(key, o); }
-      if (u.quote || typeof u.std === 'boolean') quote.picks.set(key, { std: typeof u.std === 'boolean' ? u.std : null, on: Object.fromEntries(JOBS.flatMap((k, i) => typeof u.quote?.on?.[i] === 'boolean' ? [[k, u.quote?.on[i]]] : [])), qty: num(u.quote?.qty) || null, turn: num(u.quote?.turn), mill: num(u.quote?.mill), ...Object.fromEntries(['heat', 'coat'].map(k => [k, typeof u.quote?.[k] === 'string' ? addKind(k, u.quote?.[k]) : null])), own: ownOf(u.quote?.own), sel: selOf(u.quote?.sel), done: !!u.quote?.done, buy: CASH.includes(u.quote?.buy?.c) && count(u.quote?.buy.v) !== null ? { v: u.quote?.buy.v, c: u.quote?.buy.c } : null });
+      if (u.quote || typeof u.std === 'boolean') quote.picks.set(key, { std: typeof u.std === 'boolean' ? u.std : null, on: Object.fromEntries(JOBS.flatMap((k, i) => typeof u.quote?.on?.[i] === 'boolean' ? [[k, u.quote?.on[i]]] : [])), qty: num(u.quote?.qty) || null, turn: num(u.quote?.turn), mill: num(u.quote?.mill), ...Object.fromEntries(['heat', 'coat'].map(k => [k, typeof u.quote?.[k] === 'string' ? addKind(k, u.quote?.[k]) : null])), own: ownOf(u.quote?.own), sel: selOf(u.quote?.sel), done: !!u.quote?.done, bulk: u.quote?.bulk === true, buy: CASH.includes(u.quote?.buy?.c) && count(u.quote?.buy.v) !== null ? { v: u.quote?.buy.v, c: u.quote?.buy.c } : null });
     }
     if (docs.length === 1 && note.raw) for (const [k, n] of [['block', 3], ['round', 2]]) partList.raw[k] = three(note.raw[k], n) || partList.raw[k];
     if (docs.length === 1) quote.about = clean(note.offer);
@@ -1035,7 +1037,7 @@ $('noteShare').onclick = () => {
   ink.fillText(date, w - 16 - ink.measureText(date).width, head / 2);
   // Paylaşma, dokunuşun hemen ardından açılmalı; resim bu yüzden beklemeden hazırlanır.
   const bytes = Uint8Array.from(atob(out.toDataURL('image/png').split(',')[1]), c => c.charCodeAt(0));
-  share(new File([bytes], `${safeName(docs[0].name.replace(/\.(stp|step)$/i, ''))}-${t('not#dosya')}.png`, { type: 'image/png' }));
+  send(new File([bytes], `${safeName(docs[0].name.replace(/\.(stp|step)$/i, ''))}-${t('not#dosya')}.png`, { type: 'image/png' }));
 };
 
 /* ---------- teknik resim ---------- */

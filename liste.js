@@ -1,5 +1,5 @@
 // Parça listesi: aynı parçaları toplar, hammadde ölçüsünü hesaplar, PDF ve Excel tablosu yazar.
-import { share, safeName } from './paylas.js?v=11';
+import { send, safeName } from './paylas.js?v=11';
 import { materialButtons } from './agirlik.js?v=17';
 import { pdf, width, clip, heading } from './resim.js?v=17';
 import { t, today, LOCALE } from './dil.js?v=15';
@@ -76,8 +76,8 @@ export class PartList {
     $('bomOwn').onchange = e => { const { kind, at } = e.target.dataset, v = number(e.target.value); if (v === null) return this.show(); this.adjust(o => { o[kind] = [...(o[kind] || this.raw[kind])]; o[kind][at] = v; }); };
     $('bomReset').onclick = () => this.adjust(o => { delete o.block; delete o.round; });
     $('bomFirm').onclick = () => openSettings('setFirm');
-    $('bomShare').onclick = () => { if (this.file) share(this.file); };
-    $('bomExcel').onclick = () => { if (this.excel) share(this.excel); };
+    $('bomShare').onclick = () => { if (this.file) send(this.file); };
+    $('bomExcel').onclick = () => { if (this.excel) send(this.excel); };
   }
   clear() { Object.assign(this.raw, structuredClone(settings.raw)); this.own.clear(); this.sizes.clear(); this.turns.clear(); this.asked.clear(); this.close(); }
   open() { $('bom').hidden = false; this.editing = null; $('bomFind').value = ''; this.show(); $('bomRows').scrollTop = 0; }

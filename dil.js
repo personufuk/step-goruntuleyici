@@ -115,6 +115,7 @@ const EN = {
   '{olcu} ekle': 'Add {olcu}', 'not#dosya': 'note',
 
   // teknik resim
+  'havşa Ø{d} × {a}°': 'csk Ø{d} × {a}°', 'Pah {n}': 'Chamfer {n}', 'Kama kanalı {l} × {b} ({n} derin)': 'Keyway {l} × {b} ({n} deep)', '{n} farklı pah veya radyüs ölçülendirilmedi.': '{n} other chamfer or radius sizes not dimensioned.',
   'Teknik resim için parça seçin': 'Select a part for the drawing', 'Teknik resmi oluştur': 'Create drawing', 'Teknik resmi oluşturulacak parçayı seçin.': 'Select the part for the drawing.', 'Parça yüzey geometrisi içermiyor. Başka bir parça seçin.': 'The part has no surface geometry. Select another part.',
   'Soldan': 'Left', 'Ön görünüş': 'Front view', 'Üst görünüş': 'Top view', 'Soldan görünüş': 'Left side view', 'İzometrik ({olcek})': 'Isometric ({olcek})', 'Kâğıt boyutu': 'Sheet size', 'Ölçek': 'Scale', 'Ölçek: otomatik': 'Scale: auto', 'Ölçülendirme': 'Dimensions', 'PDF paylaş': 'Share PDF', 'Excel paylaş': 'Share Excel',
   'Teknik resim oluşturuluyor': 'Creating drawing', '{gorunus} ({i} / {n}), {s} sn': '{gorunus} ({i} / {n}), {s} s', 'Karmaşık parçalarda bir dakikadan uzun sürebilir.': 'Complex parts may take over a minute.',
@@ -202,6 +203,9 @@ const EN = {
   'Satın alma fiyatını {para} olarak girin.': 'Enter the purchase price in {para}.', 'Standart parça, hesaba dahil değil': 'Standard part, excluded', 'Olası standart parça: {ad}': 'Possible standard part: {ad}',
   'Seçimdeki {n} kalem standart parça, hesaba dahil edilmez.': '{n} of the selected items are standard parts and are excluded.', 'Standart parça olarak işaretlendi.': 'Marked as a standard part.', 'Parça adına göre standart parça: {ad}.': 'Standard part, identified by name: {ad}.',
   'Süre ve işçilik hesaplanmaz. Teklife dahil etmek için satın alma fiyatını girin.': 'Time and labor are not calculated. Enter the purchase price to include it in the quote.',
+  'Olası standart parça: {ad}.': 'Possible standard part: {ad}.', 'Olası sac parça': 'Possible sheet metal part', '{n} kalem standart parça toplama dahil değil, satın alma fiyatı girilirse eklenir.': '{n} standard part items are not in the total. They are added once a purchase price is entered.',
+  'Olası sac parça (kalınlık ≈ {n} mm). Malzeme ve süre dolu bloktan işlemeye göre hesaplanır, yanıltıcı olabilir. Fiyatı elle girebilirsiniz.': 'Possible sheet metal part (thickness ≈ {n} mm). Material and time are calculated for machining from a solid block and may be misleading. You can enter the price manually.',
+  'Paylaşım açılamadı': 'Could not open sharing', 'Model açık kaldı. Paylaşmayı yeniden deneyin.': 'The model is still open. Try sharing again.',
   'Olası standart parça ({ad}). Hesaplanan süre ve fiyat yanıltıcı olabilir.': 'Possible standard part ({ad}). The calculated time and price may be misleading.',
   'cıvata': 'screw', somun: 'nut', pul: 'washer', pim: 'pin',
   'Tornalama süresi': 'Turning time', 'Frezeleme süresi': 'Milling time', 'Kaba operasyonlar': 'Roughing', 'Finiş operasyonlar': 'Finishing', 'Delik operasyonları': 'Holes', 'Diğer (markalama, paketleme, sevkiyat vb.)': 'Other (marking, packing, shipping, etc.)', 'TOPLAM': 'TOTAL',
