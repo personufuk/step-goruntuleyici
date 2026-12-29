@@ -81,12 +81,13 @@ async function render() {
   }
   state('');
   $('drawPage').innerHTML = svg(page);
-  $('drawNote').textContent = t(!page.isoScale ? 'Ölçek {olcek}' : page.isoScale === '1:2' ? 'Ölçek {olcek}, izometrik 1:2' : 'Ölçek {olcek}. İzometrik 1:2 sığmadı, {iso} çizildi.', { olcek: page.scale, iso: page.isoScale });
+  $('drawNote').textContent = t(!page.isoScale ? 'Ölçek {olcek}' : page.isoScale === '1:2' ? 'Ölçek {olcek}, izometrik 1:2' : 'Ölçek {olcek}. İzometrik 1:2 sığmadı, {iso} çizildi', { olcek: page.scale, iso: page.isoScale });
   const missing = choice.dims ? unmarked(part.holes, choice.show) : 0;
   if (part.turned) $('drawNote').textContent += '. ' + (part.sure ? t('Eğik modellenmiş parça düz çizildi.') : t(LOOSE));
   if (missing) $('drawNote').textContent += '. ' + t('{n} deliğin çapı yazılmadı: seçili görünüşlere eğik ya da dik duruyor.', { n: missing });
   if (choice.dims && part.skipped) $('drawNote').textContent += '. ' + t('{n} eğik ya da serbest biçimli cebin ölçüsü yazılmadı.', { n: part.skipped });
   if (page.crowded) $('drawNote').textContent += '. ' + t('Bazı yer ölçüleri sığmadı. Daha büyük ölçek ya da A3 seç.');
+  $('drawNote').textContent = $('drawNote').textContent.replaceAll('.. ', '. ');
   // PDF önceden hazırlanır: paylaşma, dokunuşun hemen ardından açılmalı.
   const blob = await pdf(page), key = [choice.paper, choice.scale, choice.show, choice.dims].join('|');
   if (part !== mine || key !== render.key) return;

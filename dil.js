@@ -121,7 +121,7 @@ const EN = {
   'Resim hazırlanamadı': 'Could not create drawing', 'Parça bu telefon için fazla karmaşık olabilir ya da geometrisi bozuk.': 'The part may be too complex for this phone, or its geometry is damaged.',
   'Resim çizilemedi': 'Could not draw', 'Başka bir görünüş ya da kâğıt seçip yeniden dene.': 'Try another view or sheet size.', 'Bu seçim kâğıda sığmıyor': 'This does not fit on the sheet',
   'Ölçeği Otomatik yap.': 'Set the scale to auto.', 'Ölçeği Otomatik yap ya da A3 seç.': 'Set the scale to auto or choose A3.', 'Görünüş sayısını azalt.': 'Use fewer views.', 'Görünüş sayısını azalt ya da A3 seç.': 'Use fewer views or choose A3.',
-  'Ölçek {olcek}': 'Scale {olcek}', 'Ölçek {olcek}, izometrik 1:2': 'Scale {olcek}, isometric 1:2', 'Ölçek {olcek}. İzometrik 1:2 sığmadı, {iso} çizildi.': 'Scale {olcek}. Isometric 1:2 did not fit, drawn at {iso}.',
+  'Ölçek {olcek}': 'Scale {olcek}', 'Ölçek {olcek}, izometrik 1:2': 'Scale {olcek}, isometric 1:2', 'Ölçek {olcek}. İzometrik 1:2 sığmadı, {iso} çizildi': 'Scale {olcek}. Isometric 1:2 did not fit, drawn at {iso}',
   '{n} deliğin çapı yazılmadı: seçili görünüşlere eğik ya da dik duruyor.': ['{n} hole has no diameter shown: it does not face any selected view.', '{n} holes have no diameter shown: they do not face any selected view.'],
   'Parça adı': 'Part name', 'Dosya': 'File', 'Tarih': 'Date', 'Birim': 'Unit', 'Dış ölçü (X × Y × Z)': 'Overall size (X × Y × Z)', 'Not': 'Note',
 

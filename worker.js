@@ -131,6 +131,7 @@ function load(buffer, file, fresh, again) {
   const instances = [], protos = new Map(), nodes = [], order = new Map();
   const no = target => { if (!order.has(target)) order.set(target, order.size); return order.get(target); }; // dosya yeniden okununca da aynı kalan sıra numarası
   const clean = raw => { const n = raw?.replace(/\s+/g, ' ').trim(); return !n || n.startsWith('=>') || /^(SOLID|ASSEMBLY|COMPOUND|SHELL|COMPSOLID|Open CASCADE.*)$/i.test(n) ? '' : n; };
+  // Yalnız sayıdan oluşan yerleştirme adı, dosyayı yazan programın sıra numarasıdır; ürünün kendi adı yeğlenir.
   // unit: parça listesindeki ürün. Okuyucunun ürünü böldüğü adsız alt şekiller (=>[…]) ürünün kendisine sayılır.
   const walk = (label, parentMatrix, inherited, fallback, parent, owner) => {
     const own = doc.getLabelInfo(label);
@@ -139,8 +140,8 @@ function load(buffer, file, fresh, again) {
     const info = ref == null ? own : doc.getLabelInfo(target);
     const matrix = own.isComponent ? mul(parentMatrix, doc.getLocation(label)) : parentMatrix;
     const color = inherited || (own.hasColor && ref != null ? rgb(own.color) : null);
-    const node = nodes.push({ parent, name: clean(own.name) || clean(info.name), part: clean(info.name) }) - 1;
-    const unit = owner && own.name?.startsWith('=>') ? owner : { id: `${file}:${no(target)}`, node };
+    const node = nodes.push({ parent, name: (ref != null && /^\d+$/.test(own.name?.trim()) ? '' : clean(own.name)) || clean(info.name), part: clean(info.name) }) - 1;
+    const unit = owner && own.name?.startsWith('=>') && !clean(info.name) ? owner : { id: `${file}:${no(target)}`, node };
     const kids = doc.getChildren(target);
     if (kids.length) { for (const k of kids) walk(k, matrix, color, info.hasColor ? rgb(info.color) : fallback, node, unit); return; }
     if (info.shapeHandle == null || !kernel.subShapeCount(info.shapeHandle, 'edge') && !kernel.subShapeCount(info.shapeHandle, 'face')) return; // boş parça

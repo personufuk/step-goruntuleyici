@@ -42,7 +42,7 @@ function directions(kernel, bodies) {
   for (const { face: f, area, known } of list) {
     if (area < total * 1e-5) continue;
     const { kind: type, data } = known || surfaceOf(kernel, f);
-    if (type === 'plane' || type === 'cylinder') {
+    if (type === 'plane' || type === 'cylinder' || (type === 'cone' || type === 'torus') && data?.axis) {
       const d = unit(arr(type === 'plane' ? data.normal : data.axis)), old = found.find(o => Math.abs(dot(o.d, d)) > SAME);
       if (old) old.area += area; else found.push({ d, area });
     }
