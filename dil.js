@@ -18,7 +18,7 @@ const EN = {
   'Vazgeç': 'Cancel', 'Tamam': 'OK', 'Kapat': 'Close', 'Bitir': 'Done', 'Geri al': 'Undo', 'Sil': 'Delete', 'Temizle': 'Clear', 'Ekle': 'Add',
 
   'Dil': 'Language', 'Yasal bilgiler ve lisanslar': 'Legal information and licenses',
-  '© 2026 personufuk. Tüm hakları saklıdır. Bu yazılımın yapımı ve geliştirilmesi personufuk’a aittir ve 5846 sayılı Fikir ve Sanat Eserleri Kanunu kapsamında korunur. Yazılı izin olmadan kopyalanamaz, değiştirilemez ve dağıtılamaz.': '© 2026 personufuk. All rights reserved. This software was created and developed by personufuk and is protected under Turkish Law No. 5846 on Intellectual and Artistic Works. It may not be copied, modified or distributed without written permission.',
+  '© 2026 Horizonsmith. Tüm hakları saklıdır.': '© 2026 Horizonsmith. All rights reserved.', 'Gizlilik politikası': 'Privacy policy', 'Pro, tanıtım süresince ücretsiz': 'Pro, free during the launch period',
   'Açık kaynak bileşenler kendi lisanslarına tabidir. Open CASCADE Technology © Open Cascade, LGPL 2.1.': 'Open source components are subject to their own licenses. Open CASCADE Technology © Open Cascade, LGPL 2.1.',
 
   // dosya açma
@@ -47,7 +47,7 @@ const EN = {
   'Dosya açılamadı': 'Could not open file', 'Bazı öğeler açılamadı': 'Some items could not be opened',
 
   // Android uygulaması
-  'Dosya çıktısı': 'File output', 'Paylaş': 'Share', 'WhatsApp, e-posta ve diğer uygulamalar': 'WhatsApp, email and other apps', 'Cihaza kaydet': 'Save to device', 'Klasör seçilerek kaydedilir': 'Choose a folder',
+  'Dosya çıktısı': 'Export file', 'Paylaş': 'Share', 'WhatsApp, e-posta ve diğer uygulamalar': 'WhatsApp, email and other apps', 'Cihaza kaydet': 'Save to device', 'Klasör seçilerek kaydedilir': 'Choose a folder',
   'Aç#dosya': 'Open', 'Cihazdaki bir uygulamayla görüntüle': 'View in an app on this device', 'Lisans metni': 'License text',
   'Dosya oluşturulamadı. Depolama alanı yetersiz olabilir.': 'Could not create the file. Storage may be full.', 'Dosya kaydedildi.': 'File saved.', 'Dosya kaydedilemedi. Başka bir klasör seçin.': 'Could not save the file. Choose another folder.',
   'Bu dosyayı açabilen uygulama bulunamadı. Dosyayı paylaşın veya cihaza kaydedin.': 'No app can open this file. Share it or save it to the device.',
@@ -59,7 +59,7 @@ const EN = {
   'Dosya boyutu': 'File size', 'Açılış süresi': 'Open time', 'Son açılış süresi': 'Last open time', 'Okuma / çizim': 'Read / draw', 'Üçgen': 'Triangles', '{n} sn': '{n} s', 'Ağırlık hesapla': 'Calculate weight',
 
   // görünüşler ve kesit
-  'Görünüşler': 'Views', 'İzometrik': 'Isometric', 'Arka izo': 'Rear iso', 'Ön': 'Front', 'Arka': 'Back', 'Üst': 'Top', 'Alt': 'Bottom', 'Sağ': 'Right', 'Sol': 'Left',
+  'Görünüşler': 'Views', 'İzometrik': 'Isometric', 'Arka izometrik': 'Rear isometric', 'Ön': 'Front', 'Arka': 'Back', 'Üst': 'Top', 'Alt': 'Bottom', 'Sağ': 'Right', 'Sol': 'Left',
   'Kesit görünüşü': 'Section view', 'Teknik resim': 'Drawing', 'Not ekle': 'Add note', 'Notlar ({n})': 'Notes ({n})', 'Kenar çizgilerini gizle': 'Hide edges', 'Kenar çizgilerini göster': 'Show edges',
   'Kesit': 'Section view', 'Paneli gizle': 'Hide panel', 'Kesiti kapat': 'Turn off', 'Kesit düzlemi': 'Section plane', 'Ters çevir': 'Flip', 'Konum': 'Position', 'Kesit aktif ·': 'Section active ·', 'Ayarla': 'Adjust',
 
@@ -67,7 +67,7 @@ const EN = {
   'Ölçü': 'Measure', 'Seçim filtresi': 'Selection filter', 'Otomatik': 'Auto', 'Nokta': 'Point', 'Kenar': 'Edge', 'Yüzey': 'Face',
   'Köşe, kenar, delik veya yüzey seçin.': 'Select a vertex, edge, hole or face.', 'Mesafe veya açı için ikinci öğeyi seçin.': 'Select a second item for distance or angle.', 'Hesaplanıyor…': 'Calculating…',
   'Model üzerinde bir nokta seçin.': 'Select a point on the model.', 'Köşe bulunamadı. Yakınlaştırıp yeniden seçin.': 'No vertex found. Zoom in and select again.', 'Kenar bulunamadı. Yakınlaştırıp yeniden seçin.': 'No edge found. Zoom in and select again.',
-  'Kesit yüzeyi ölçülemez. Parçaya ait bir kenar, köşe veya yüzey seçin.': 'The section cap cannot be measured. Select an edge, vertex or face of the part.',
+  'Kesit yüzeyi ölçülemez. Parçaya ait bir kenar, köşe veya yüzey seçin.': 'The cut face cannot be measured. Select an edge, vertex or face of the part.',
   'Seçim ölçülemedi. Başka bir öğe seçin.': 'Selection could not be measured. Select another item.',
   'Ölçü, hizalanmış konuma göredir.': 'Measured in the aligned position.', 'Ölçü, dosyaların orijinal konumuna göredir.': 'Measured in the original file positions.',
   '{ad} (yaklaşık)': '{ad} (approx.)',
@@ -94,13 +94,13 @@ const EN = {
   '{n} STEP dosyası açık, {yer}': '{n} STEP files open, {yer}', 'orijinal konumda': 'in original position', 'yan yana': 'side by side', 'merkezden hizalı': 'centers aligned', 'noktadan hizalı': 'aligned by point',
   '1. Sabit kalacak dosyada bir delik, yüzey veya köşe seçin.': '1. Select a hole, face or vertex on the fixed file.', '2. Taşınacak dosyada karşılık gelen öğeyi seçin.': '2. Select the matching item on the file to move.',
   'Sabit dosyadaki seçim değişti. Taşınacak dosyada karşılık gelen öğeyi seçin.': 'Selection on the fixed file changed. Select the matching item on the file to move.',
-  'Kesit yüzeyi seçilemez. Parçaya ait bir delik veya yüzey seçin.': 'The section cap cannot be selected. Select a hole or face of the part.',
+  'Kesit yüzeyi seçilemez. Parçaya ait bir delik veya yüzey seçin.': 'The cut face cannot be selected. Select a hole or face of the part.',
   'Seçimler uyumsuz. Aynı türden öğe seçin: delik-delik veya düzlem-düzlem.': 'Selections do not match. Select the same type: hole to hole or plane to plane.',
   'Hizalama tamamlandı. Bitirin veya yeni bir referans seçin.': 'Aligned. Tap Done or select a new reference.',
 
   // ağırlık
   'Ağırlık ve hacim': 'Weight and volume', 'Tümü': 'All', 'Malzeme': 'Material', 'Yoğunluk': 'Density', 'Malzeme seçin': 'Select material', 'Hacim': 'Volume', 'Yüzey alanı': 'Surface area', 'Karışık': 'Mixed',
-  'Çelik': 'Steel', 'Paslanmaz': 'Stainless', 'Alüminyum': 'Aluminum', 'Bronz': 'Bronze', 'Pirinç': 'Brass', 'Dökme demir': 'Cast iron', 'Delrin': 'Delrin', 'Polyamid': 'Polyamide',
+  'Çelik': 'Steel', 'Paslanmaz': 'Stainless steel', 'Alüminyum': 'Aluminum', 'Bronz': 'Bronze', 'Pirinç': 'Brass', 'Dökme demir': 'Cast iron', 'Delrin': 'POM (Delrin)', 'Polyamid': 'Polyamide',
   '{n} adet toplam': 'Total for {n} pcs', 'Hassas değer hesaplanıyor.': 'Calculating exact value.', 'Hassas değerler hesaplanıyor: {biten} / {toplam}.': 'Calculating exact values: {biten} / {toplam}.',
   '{n} gövdenin malzemesi tanımsız, ağırlığa dahil edilmedi.': ['{n} body has no material and is excluded from the weight.', '{n} bodies have no material and are excluded from the weight.'],
   'Katı gövde değil, hacim hesaplanamaz.': 'Not a solid body, volume cannot be calculated.',
@@ -115,7 +115,7 @@ const EN = {
   '{olcu} ekle': 'Add {olcu}', 'not#dosya': 'note',
 
   // teknik resim
-  'havşa Ø{d} × {a}°': 'csk Ø{d} × {a}°', 'Pah {n}': 'Chamfer {n}', 'Kama kanalı {l} × {b} ({n} derin)': 'Keyway {l} × {b} ({n} deep)', '{n} farklı pah veya radyüs ölçülendirilmedi.': '{n} other chamfer or radius sizes not dimensioned.',
+  'havşa Ø{d} × {a}°': 'csk Ø{d} × {a}°', 'Pah {n}': 'Chamfer {n}', 'Kama kanalı {l} × {b} ({n} derin)': 'Keyway {l} × {b} ({n} deep)', '{n} farklı pah veya radyüs ölçülendirilmedi.': ['{n} other chamfer or radius size not dimensioned.', '{n} other chamfer or radius sizes not dimensioned.'],
   'Teknik resim için parça seçin': 'Select a part for the drawing', 'Teknik resmi oluştur': 'Create drawing', 'Teknik resmi oluşturulacak parçayı seçin.': 'Select the part for the drawing.', 'Parça yüzey geometrisi içermiyor. Başka bir parça seçin.': 'The part has no surface geometry. Select another part.',
   'Soldan': 'Left', 'Ön görünüş': 'Front view', 'Üst görünüş': 'Top view', 'Soldan görünüş': 'Left side view', 'İzometrik ({olcek})': 'Isometric ({olcek})', 'Kâğıt boyutu': 'Sheet size', 'Ölçek': 'Scale', 'Ölçek: otomatik': 'Scale: auto', 'Ölçülendirme': 'Dimensions', 'PDF paylaş': 'Share PDF', 'Excel paylaş': 'Share Excel',
   'Teknik resim oluşturuluyor': 'Creating drawing', '{gorunus} ({i} / {n}), {s} sn': '{gorunus} ({i} / {n}), {s} s', 'Karmaşık parçalarda bir dakikadan uzun sürebilir.': 'Complex parts may take over a minute.',
@@ -128,7 +128,7 @@ const EN = {
 
   // parça listesi
   'Parça listesi': 'Parts list', 'Liste filtresi': 'List filter', 'Tüm parçalar': 'All parts', 'Malzemesi tanımlı': 'Material assigned', 'Hammadde ölçülerini dahil et': 'Include stock sizes',
-  'İşleme payı (toplam), mm': 'Machining allowance (total), mm', 'Blok X': 'Block X', 'Blok Y': 'Block Y', 'Blok Z': 'Block Z', 'Mil çap': 'Bar dia.', 'Mil boy': 'Bar length', 'Parça ayarı': 'Part settings', 'Yoğunluk, g/cm³': 'Density, g/cm³', 'Hammadde türü': 'Stock type', 'Blok': 'Block', 'Mil': 'Round bar',
+  'İşleme payı (toplam), mm': 'Machining allowance (total), mm', 'Blok X': 'Block X', 'Blok Y': 'Block Y', 'Blok Z': 'Block Z', 'Mil çapı': 'Bar dia.', 'Mil boyu': 'Bar length', 'Parça ayarı': 'Part settings', 'Yoğunluk, g/cm³': 'Density, g/cm³', 'Hammadde türü': 'Stock type', 'Blok': 'Block', 'Mil': 'Round bar',
   'X payı': 'X allow.', 'Y payı': 'Y allow.', 'Z payı': 'Z allow.', 'Çap payı': 'Dia. allow.', 'Boy payı': 'Length allow.', 'Varsayılan paya dön': 'Reset to default',
   '{n} adet': 'Qty {n}', 'hacim hesaplanamadı': 'no volume', 'Hammadde: {olcu} mm': 'Stock: {olcu} mm', 'özel işleme payı': 'custom allowance', 'Malzemesi tanımlı parça yok. “Tüm parçalar” listesinden parça seçip malzeme atayın.': 'No parts with a material. Select a part in “All parts” and assign a material.',
   'Hassas ölçüler hesaplanıyor: {biten} / {toplam}.': 'Calculating exact sizes: {biten} / {toplam}.', 'Ölçüler tamamlandı. Ağırlıklar hesaplanıyor: {biten} / {toplam}.': 'Sizes complete. Calculating weights: {biten} / {toplam}.', '{cesit} kalem, {adet} adet': '{cesit} unique, {adet} total', 'hammadde {kg} kg': 'stock {kg} kg',
@@ -162,11 +162,11 @@ const EN = {
   'Ayarlar': 'Settings', 'Bölümler': 'Sections', 'Genel': 'General', 'Firma': 'Company', 'Genel ayarlar': 'General settings', 'Görünüm': 'Appearance', 'Sistem': 'System', 'Açık': 'Light', 'Koyu': 'Dark',
   'Son açılan 3 dosyayı cihazda sakla': 'Keep the last 3 files on the device', 'İşleme payı, mm (parça listesi ve teklif için varsayılan)': 'Machining allowance, mm (default for parts list and quotes)',
   'Teklif ayarları': 'Quote settings', 'Para birimi': 'Currency', 'Para birimi. Fiyatlar her para birimi için ayrı tutulur, kur dönüşümü yapılmaz.': 'Currency. Prices are stored separately per currency; no conversion is applied.', '₺ TL': '₺ TRY', '€ Euro': '€ Euro', '$ Dolar': '$ Dollar',
-  'Tezgâh saat ücreti (hazırlık, CAM, kesici takım masrafı, tesviye, ölçme/kontrol süreleri vb. dahil),': 'Machine hourly rate (including setup, CAM, tooling cost, deburring, inspection, etc.),', '/saat': '/hour', 'saat': 'h', 'Torna': 'Turning', 'Freze': 'Milling', 'Malzeme,': 'Material,', '/kg': '/kg', 'Diğer': 'Other',
+  'Tezgâh saat ücreti (hazırlık, CAM, kesici takım masrafı, tesviye, ölçme/kontrol süreleri vb. dahil),': 'Machine hourly rate (including setup, CAM, tooling, bench work, inspection, etc.),', '/saat': '/hour', 'saat': 'h', 'Torna': 'Turning', 'Freze': 'Milling', 'Malzeme,': 'Material,', '/kg': '/kg', 'Diğer': 'Other',
   'Isıl işlem,': 'Heat treatment,', 'Kaplama,': 'Coating,', 'Birimi değiştirmek için (dm² / kg) satır sonundaki birime dokunun.': 'Tap the unit at the end of the row to switch between dm² and kg.', '{ad}: birimi değiştir': '{ad}: change unit',
   'Eklenecek ısıl işlem': 'Heat treatment to add', 'Isıl işlem adı': 'Heat treatment name', 'Eklenecek kaplama': 'Coating to add', 'Kaplama adı': 'Coating name',
-  'Islah': 'Quench and temper', 'Vakumda sertleştirme': 'Vacuum hardening', 'Sementasyon': 'Case hardening', 'İndüksiyon': 'Induction hardening', 'Nitrasyon': 'Nitriding', 'Gerilim giderme': 'Stress relief', 'Normalizasyon': 'Normalizing',
-  'Çinko (galvaniz)': 'Zinc (galvanized)', 'Kimyasal nikel': 'Electroless nickel', 'Sert krom': 'Hard chrome', 'Siyah oksit': 'Black oxide', 'Fosfat': 'Phosphate', 'Eloksal': 'Anodizing', 'Sert eloksal': 'Hard anodizing', 'Toz boya': 'Powder coating', 'PVD (TiN)': 'PVD (TiN)',
+  'Islah': 'Quench and temper', 'Vakumda sertleştirme': 'Vacuum hardening', 'Sementasyon': 'Carburizing (case hardening)', 'İndüksiyon': 'Induction hardening', 'Nitrasyon': 'Nitriding', 'Gerilim giderme': 'Stress relief', 'Normalizasyon': 'Normalizing',
+  'Çinko (galvaniz)': 'Zinc plating (galvanizing)', 'Kimyasal nikel': 'Electroless nickel plating', 'Sert krom': 'Hard chrome plating', 'Siyah oksit': 'Black oxide', 'Fosfat': 'Phosphating', 'Eloksal': 'Anodizing', 'Sert eloksal': 'Hard anodizing', 'Toz boya': 'Powder coating', 'PVD (TiN)': 'PVD (TiN)',
   'Kâr ve vergi, %': 'Profit and tax, %', 'Kâr (maliyet üzerinden)': 'Profit (on cost)', 'KDV (isteğe bağlı)': 'VAT (optional)',
   'Firma bilgisi': 'Company details', 'PDF ve Excel çıktılarının başlığında yer alır. Boş alanlar gösterilmez.': 'Shown in the header of PDF and Excel files. Empty fields are omitted.',
   'Logo seç': 'Select logo', 'Logoyu değiştir': 'Change logo', 'Logoyu kaldır': 'Remove logo', 'Görsel açılamadı. PNG veya JPEG dosyası seçin.': 'Could not open the image. Select a PNG or JPEG file.',
@@ -198,17 +198,17 @@ const EN = {
   '+ Malzeme ekle': '+ Add material', 'Eklenecek malzeme': 'Material to add', 'Malzeme adı': 'Material name',  'Sertlik grubu': 'Hardness group', 
   'Sert (çelik grubu)': 'Hard (steel group)', 'Yumuşak (alüminyum grubu)': 'Soft (aluminum group)', 'sert': 'hard', 'yumuşak': 'soft', 'Yoğunluk ağırlık, sertlik grubu işleme süresi hesabında kullanılır.': 'Density is used for weight, hardness group for machining time.',
   'Malzeme adını girin.': 'Enter a material name.', 'Yoğunluğu g/cm³ olarak girin (ör. titanyum: {n}).': 'Enter density in g/cm³ (e.g. titanium: {n}).', 'Sertlik grubunu seçin.': 'Select a hardness group.', 'En fazla 20 malzeme eklenebilir.': 'Up to 20 materials can be added.',
-  'Bağlama ve sıfırlama ({n} × {dk} dk)': 'Clamping and zeroing ({n} × {dk} min)',
+  'Bağlama ve sıfırlama ({n} × {dk} dk)': 'Setup and zeroing ({n} × {dk} min)',
   'Parça türü': 'Part type', 'İmalat parçası': 'Manufactured part', 'Standart parça': 'Standard part', 'standart parça': 'standard part', 'Satın alma': 'Purchase', 'Satın alma birim fiyatı (kâr hariç),': 'Purchase unit price (excl. profit),',
   'Satın alma fiyatını {para} olarak girin.': 'Enter the purchase price in {para}.', 'Standart parça, hesaba dahil değil': 'Standard part, excluded', 'Olası standart parça: {ad}': 'Possible standard part: {ad}',
-  'Seçimdeki {n} kalem standart parça, hesaba dahil edilmez.': '{n} of the selected items are standard parts and are excluded.', 'Standart parça olarak işaretlendi.': 'Marked as a standard part.', 'Parça adına göre standart parça: {ad}.': 'Standard part, identified by name: {ad}.',
+  'Seçimdeki {n} kalem standart parça, hesaba dahil edilmez.': ['{n} of the selected items is a standard part and is excluded.', '{n} of the selected items are standard parts and are excluded.'], 'Standart parça olarak işaretlendi.': 'Marked as a standard part.', 'Parça adına göre standart parça: {ad}.': 'Standard part, identified by name: {ad}.',
   'Süre ve işçilik hesaplanmaz. Teklife dahil etmek için satın alma fiyatını girin.': 'Time and labor are not calculated. Enter the purchase price to include it in the quote.',
-  'Olası standart parça: {ad}.': 'Possible standard part: {ad}.', 'Olası sac parça': 'Possible sheet metal part', '{n} kalem standart parça toplama dahil değil, satın alma fiyatı girilirse eklenir.': '{n} standard part items are not in the total. They are added once a purchase price is entered.',
+  'Olası standart parça: {ad}.': 'Possible standard part: {ad}.', 'Olası sac parça': 'Possible sheet metal part', '{n} kalem standart parça toplama dahil değil, satın alma fiyatı girilirse eklenir.': ['{n} standard part item is not in the total. It is added once a purchase price is entered.', '{n} standard part items are not in the total. They are added once a purchase price is entered.'],
   'Olası sac parça (kalınlık ≈ {n} mm). Malzeme ve süre dolu bloktan işlemeye göre hesaplanır, yanıltıcı olabilir. Fiyatı elle girebilirsiniz.': 'Possible sheet metal part (thickness ≈ {n} mm). Material and time are calculated for machining from a solid block and may be misleading. You can enter the price manually.',
   'Paylaşım açılamadı': 'Could not open sharing', 'Model açık kaldı. Paylaşmayı yeniden deneyin.': 'The model is still open. Try sharing again.',
   'Olası standart parça ({ad}). Hesaplanan süre ve fiyat yanıltıcı olabilir.': 'Possible standard part ({ad}). The calculated time and price may be misleading.',
   'cıvata': 'screw', somun: 'nut', pul: 'washer', pim: 'pin',
-  'Tornalama süresi': 'Turning time', 'Frezeleme süresi': 'Milling time', 'Kaba operasyonlar': 'Roughing', 'Finiş operasyonlar': 'Finishing', 'Delik operasyonları': 'Holes', 'Diğer (markalama, paketleme, sevkiyat vb.)': 'Other (marking, packing, shipping, etc.)', 'TOPLAM': 'TOTAL',
+  'Tornalama süresi': 'Turning time', 'Frezeleme süresi': 'Milling time', 'Kaba operasyonlar': 'Roughing', 'Finiş operasyonlar': 'Finishing', 'Delik operasyonları': 'Hole machining', 'Diğer (markalama, paketleme, sevkiyat vb.)': 'Other (marking, packing, shipping, etc.)', 'TOPLAM': 'TOTAL',
   'Süre, malzeme ve kesme parametrelerine göre hesaplanan tahmini değerdir. Gerçek süre farklı olabilir, yukarıdan düzenlenebilir.': 'Estimated from the material and cutting parameters. Actual time may differ and can be edited above.',
   'Tüm yüzeyler': 'All faces',  'Yüzey seçilmedi': 'No faces selected', 'Kontur seçilmedi': 'No contour selected', 'Yüzey seç': 'Select faces', 'Kontur seç': 'Select contour', 'Seçimi değiştir': 'Change selection',
   '{n} yüzey seçildi': ['{n} face selected', '{n} faces selected'], 'Kontur {uzunluk} mm, kalınlık {kalinlik} mm': 'Contour {uzunluk} mm, thickness {kalinlik} mm', 'Seçimi listeden parça bazında yapın veya fiyatı elle girin.': 'Select per part from the list or enter the price manually.',

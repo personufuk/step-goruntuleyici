@@ -1,14 +1,14 @@
 // Teklif: parça için gereken işler işaretlenir, birim fiyatlar ayarlardan gelir, fiyat hesaplanır. PDF ve Excel çıktısı verir.
-import { send, safeName } from './paylas.js?v=11';
-import { materialButtons } from './agirlik.js?v=17';
-import { dims, stock, materialName, wrap, fold, seeable } from './liste.js?v=17';
-import { settings, prices, amount, money, percent, openSettings, firm, SYMBOL, WORKS, kinds, kindName, perKg } from './ayar.js?v=7';
+import { send, safeName } from './paylas.js?v=12';
+import { materialButtons } from './agirlik.js?v=18';
+import { dims, stock, materialName, wrap, fold, seeable } from './liste.js?v=18';
+import { settings, prices, amount, money, percent, openSettings, firm, SYMBOL, WORKS, kinds, kindName, perKg } from './ayar.js?v=8';
 import { estimate } from './sure.js?v=6';
 import { fill, finds, MANY } from './satir.js?v=2';
 import { byName, byShape } from './tani.js?v=2';
-import { pdf, width, clip, heading } from './resim.js?v=17';
+import { pdf, width, clip, heading } from './resim.js?v=18';
 import { xlsx, STYLE, firmRows } from './excel.js?v=3';
-import { t, today, LOCALE } from './dil.js?v=15';
+import { t, today, LOCALE } from './dil.js?v=16';
 
 const $ = id => document.getElementById(id);
 const fmt = (n, d = 2) => n.toLocaleString(LOCALE, { maximumFractionDigits: d });

@@ -7,8 +7,8 @@ import websockets
 
 APK, SAMPLES, OUT, API, IMAGE, RAM = sys.argv[1:7]
 API = int(API)
-PKG = 'io.github.personufuk.step.deneme'
-ACT = PKG + '/io.github.personufuk.step.MainActivity'
+PKG = 'com.horizonsmith.cadstep'
+ACT = PKG + '/com.horizonsmith.cadstep.MainActivity'
 SDK = os.environ['ANDROID_HOME']
 os.environ['ANDROID_AVD_HOME'] = os.path.expanduser('~/avd')
 os.environ['PATH'] = f"{SDK}/platform-tools:{os.environ['PATH']}"

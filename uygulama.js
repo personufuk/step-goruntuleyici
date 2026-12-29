@@ -1,6 +1,6 @@
 // Android uygulaması: bu sayfa uygulamanın içinde açıldıysa telefonla konuşan bölüm. Tarayıcıda hiçbir şey yapmaz.
 // Karşı tarafı: android/src/.../MainActivity.java (globalThis.Android).
-import { t } from './dil.js?v=15';
+import { t, language } from './dil.js?v=16';
 
 export const native = globalThis.Android || null;
 const $ = id => document.getElementById(id);
@@ -46,9 +46,11 @@ async function follow(e) {
   e.preventDefault();
   const url = new URL(a.href);
   if (url.origin !== location.origin) return native.baglanti(url.href);
-  const text = await (await fetch(url)).text();
+  const text = await (await fetch(url)).text(), page = url.pathname.endsWith('.html'); // gizlilik politikası sayfadır, lisanslar düz yazı
   $('licenseName').textContent = a.textContent;
-  $('licenseText').textContent = text;
+  $('licenseText').classList.toggle('page', page);
+  if (page) $('licenseText').replaceChildren(...new DOMParser().parseFromString(text, 'text/html').getElementById(language()).children);
+  else $('licenseText').textContent = text;
   $('license').hidden = false;
   $('license').scrollTop = 0;
 }
@@ -80,7 +82,7 @@ export function connect({ arrived, open, leave }) {
   $('sendClose').onclick = () => { $('send').hidden = true; sending = null; };
   $('send').onclick = e => { if (e.target === $('send')) $('sendClose').click(); };
   $('licenseClose').onclick = () => { $('license').hidden = true; };
-  $('legal').addEventListener('click', follow);
+  for (const id of ['legal', 'start', 'licenseText']) $(id).addEventListener('click', follow);
   const receive = async list => {
     const files = [];
     for (const { id, name } of list) {

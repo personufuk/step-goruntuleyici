@@ -1,10 +1,10 @@
 // Parça listesi: aynı parçaları toplar, hammadde ölçüsünü hesaplar, PDF ve Excel tablosu yazar.
-import { send, safeName } from './paylas.js?v=11';
-import { materialButtons } from './agirlik.js?v=17';
-import { pdf, width, clip, heading } from './resim.js?v=17';
-import { t, today, LOCALE } from './dil.js?v=15';
+import { send, safeName } from './paylas.js?v=12';
+import { materialButtons } from './agirlik.js?v=18';
+import { pdf, width, clip, heading } from './resim.js?v=18';
+import { t, today, LOCALE } from './dil.js?v=16';
 import { xlsx, STYLE, column, firmRows } from './excel.js?v=3';
-import { settings, firm, openSettings, kindName } from './ayar.js?v=7';
+import { settings, firm, openSettings, kindName } from './ayar.js?v=8';
 import { fill, finds, MANY } from './satir.js?v=2';
 
 const $ = id => document.getElementById(id);
@@ -125,9 +125,10 @@ export class PartList {
   }
   // Listedeki her satır: bir ya da birkaç özdeş parça.
   collect() {
-    const { parts, group, name, weight } = this.app, units = new Map();
+    const { parts, group, name, product, weight } = this.app, units = new Map();
     for (const m of parts()) {
       const key = group(m), id = m.userData.picks.id, u = units.get(key) || { key, name: name(m), bodies: new Map(), count: new Map() };
+      if (u.name !== name(m)) u.name = product(m); // kopyaların adı farklıysa (M8 cıvata 1, 2) ürünün adı yazılır
       u.bodies.set(id, u.bodies.get(id) || m);
       u.count.set(id, (u.count.get(id) || 0) + 1);
       units.set(key, u);

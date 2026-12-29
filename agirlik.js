@@ -1,6 +1,6 @@
 // Ağırlık ve hacim: hacim okuyucudan kesin geometriyle gelir, malzeme parçaya atanır.
-import { t, LOCALE } from './dil.js?v=15';
-import { MATERIALS, settings, openSettings, kindName } from './ayar.js?v=7';
+import { t, LOCALE } from './dil.js?v=16';
+import { MATERIALS, settings, openSettings, kindName } from './ayar.js?v=8';
 
 const $ = id => document.getElementById(id);
 const fmt = (n, d) => n.toLocaleString(LOCALE, { maximumFractionDigits: d });
@@ -84,9 +84,11 @@ export class Weight {
   show() {
     const { name, meshes, one } = this.app.target();
     if (this.app.picked()) this.pending = null;
+    const asked = $('weightAsk').hidden && this.pending;
     $('weightAsk').hidden = !this.pending;
     $('materials').hidden = $('densityRow').hidden = !!this.pending;
     if (this.pending) $('weightAskText').textContent = t('Parça seçilmedi. {malzeme}, görünen {n} parçanın tümüne atansın mı? Tek parça için Vazgeç’e dokunup modelden parça seçin.', { malzeme: this.pending.name ? kindName('material', this.pending.name) : `${fmt(this.pending.density, 3)} g/cm³`, n: this.app.quantity(meshes) });
+    if (asked) $('weightAsk').scrollIntoView({ block: 'nearest' }); // yatay ekranda düğmeler panelin altında kalmasın
     const solid = meshes.filter(m => m.userData.picks.solid), open = meshes.length - solid.length;
     const ids = new Set(solid.map(m => m.userData.picks.id)), need = [...ids].filter(id => !this.asked.has(id));
     const first = one && solid.length && this.known.get(one.userData.picks.id)?.rough ? [one.userData.picks.id] : need; // bakılan parça öne geçer

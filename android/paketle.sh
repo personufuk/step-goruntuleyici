@@ -10,10 +10,10 @@ export ANAHTAR_SIFRE
 CODE=${SURUM_NO:-1} NAME=${SURUM:-1.0-deneme1}
 w=$(mktemp -d); trap 'rm -rf "$w"' EXIT
 mkdir -p "$w"/{assets/site,gen,classes,dex}
-( cd $site && cp --parents index.html ./*.js antet.css site.webmanifest simge-180.png simge-192.png simge-512.png LICENSE $(find vendor -type f) "$w/assets/site/" )
+( cd $site && cp --parents index.html gizlilik.html ./*.js antet.css site.webmanifest simge-180.png simge-192.png simge-512.png LICENSE $(find vendor -type f) "$w/assets/site/" )
 rm "$w/assets/site/sw.js" # internetsiz kullanım için gerekmez, her şey pakettedir
 aapt2 compile --dir res -o "$w/res.zip"
-aapt2 link -o "$w/a.apk" -I "$ANDROID_JAR" --manifest AndroidManifest.xml --java "$w/gen" --custom-package io.github.personufuk.step \
+aapt2 link -o "$w/a.apk" -I "$ANDROID_JAR" --manifest AndroidManifest.xml --java "$w/gen" --custom-package com.horizonsmith.cadstep \
   --min-sdk-version 24 --target-sdk-version 36 --compile-sdk-version-code 36 --compile-sdk-version-name 16 --version-code "$CODE" --version-name "$NAME" -A "$w/assets" "$w/res.zip"
 javac -nowarn --release 8 -encoding UTF-8 -cp "$ANDROID_JAR" -d "$w/classes" $(find src "$w/gen" -name '*.java')
 d8 --release --min-api 24 --lib "$ANDROID_JAR" --output "$w/dex" $(find "$w/classes" -name '*.class')

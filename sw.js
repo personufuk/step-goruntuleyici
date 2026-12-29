@@ -1,7 +1,7 @@
 // İnternetsiz kullanım: sayfanın dosyalarını cihazda saklar.
 // Büyük okuyucu dosyasını (.wasm) worker.js kendi önbelleğinde tutar.
-const CACHE = 'step-sayfa-29';
-const FILES = ['./', './app.js?v=32', './worker.js?v=23', './geri.js?v=2', './satir.js?v=2', './secim.js?v=2', './tani.js?v=2', './baglama.js?v=1', './tasi.js?v=2', './dil.js?v=15', './yon.js?v=3', './olcu.js?v=7', './yuzey.js?v=1', './kesit.js?v=2', './ayir.js?v=1', './cizim.js?v=18', './paylas.js?v=11', './uygulama.js?v=10', './agirlik.js?v=17', './liste.js?v=17', './excel.js?v=3', './notlar.js?v=16', './teklif.js?v=8', './sure.js?v=6', './kaydet.js?v=7', './son.js?v=1', './ayar.js?v=7', './resim.js?v=17', './resim-yazi.js?v=2', './resim-worker.js?v=17', './antet.css?v=9', './vendor/sofia-latin.woff2', './vendor/sofia-latin-ext.woff2', './site.webmanifest', './simge-180.png', './simge-192.png',
+const CACHE = 'step-sayfa-30';
+const FILES = ['./', './app.js?v=33', './worker.js?v=23', './geri.js?v=2', './satir.js?v=2', './secim.js?v=2', './tani.js?v=2', './baglama.js?v=1', './tasi.js?v=2', './dil.js?v=16', './yon.js?v=3', './olcu.js?v=7', './yuzey.js?v=1', './kesit.js?v=2', './ayir.js?v=1', './cizim.js?v=19', './paylas.js?v=12', './uygulama.js?v=11', './agirlik.js?v=18', './liste.js?v=18', './excel.js?v=3', './notlar.js?v=17', './teklif.js?v=9', './sure.js?v=6', './kaydet.js?v=8', './son.js?v=1', './ayar.js?v=8', './resim.js?v=18', './resim-yazi.js?v=2', './resim-worker.js?v=18', './antet.css?v=10', './vendor/sofia-latin.woff2', './vendor/sofia-latin-ext.woff2', './site.webmanifest', './gizlilik.html', './simge-180.png', './simge-192.png',
   './vendor/three-LICENSE.txt', './vendor/liberation-OFL.txt', './vendor/sofia-OFL.txt', './vendor/occt/LICENSE_LGPL_21.txt', './vendor/occt/OCCT_LGPL_EXCEPTION.txt', './vendor/occt/SOURCE.txt', './vendor/occt/LICENSE-MIT.txt', './vendor/occt/LICENSE_RAPIDJSON.txt',
   './vendor/three.module.min.js', './vendor/three.core.min.js',
   ...['index', 'occt-wasm', 'png', 'svg', 'types', 'views', 'xcaf-document', 'font5x7'].map(f => `./vendor/occt/${f}.js`)];
@@ -15,7 +15,7 @@ addEventListener('activate', e => {
 addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin || url.pathname.endsWith('.wasm')) return;
-  e.respondWith(e.request.mode === 'navigate' && !url.pathname.endsWith('.txt') ? page() : file(e.request));
+  e.respondWith(e.request.mode === 'navigate' && !/(\.txt|gizlilik\.html)$/.test(url.pathname) ? page() : file(e.request));
 });
 // Sayfa: internet varsa en yenisi, yoksa ya da 4 saniyede gelmezse saklanan.
 async function page() {
