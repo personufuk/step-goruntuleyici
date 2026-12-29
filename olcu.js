@@ -78,11 +78,11 @@ export function single(e) {
     }
     case 'curve': return { title: 'Eğri', rows: [mm('Uzunluk', e.length)] };
     case 'plane': return { title: 'Düz yüzey', rows: [area] };
-    case 'cylinder': return { title: 'Silindir', rows: [...round(e), mm('Eksen boyunca', e.height), area] };
+    case 'cylinder': return { title: 'Silindir', rows: [...round(e), mm('Eksenel uzunluk', e.height), area] };
     case 'cone': return { title: 'Koni', rows: [angle('Koni açısı', e.angle), { ...mm('Büyük çap', e.radii[0] * 2), prefix: 'Ø' }, { ...mm('Küçük çap', e.radii[1] * 2), prefix: 'Ø' }, area] };
     case 'sphere': return { title: 'Küre', center: e.p, rows: [{ ...mm('Yarıçap', e.r), prefix: 'R' }, { ...mm('Çap', e.r * 2), prefix: 'Ø' }, area] };
-    case 'torus': return { title: 'Halka yüzey', rows: [{ ...mm('Kesit yarıçapı', e.r), prefix: 'R' }, { ...mm('Halka çapı', e.major * 2), prefix: 'Ø' }, area] };
-    default: return { title: 'Serbest yüzey', rows: [area] };
+    case 'torus': return { title: 'Torus', rows: [{ ...mm('Kesit yarıçapı', e.r), prefix: 'R' }, { ...mm('Ana çap', e.major * 2), prefix: 'Ø' }, area] };
+    default: return { title: 'Serbest formlu yüzey', rows: [area] };
   }
 }
 

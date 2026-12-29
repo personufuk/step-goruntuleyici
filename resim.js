@@ -1,9 +1,9 @@
 // Teknik resim: görünüşleri çıkarır, sayfaya yerleştirir, PDF yazar.
 // Görünüş düzeni ISO birinci açı (E): üst görünüş önün altında, soldan görünüş önün sağında.
-import { fitCircle } from './olcu.js?v=6';
+import { fitCircle } from './olcu.js?v=7';
 import { surfaceOf } from './yuzey.js?v=1';
 import FONT from './resim-yazi.js?v=2';
-import { t, LOCALE } from './dil.js?v=14';
+import { t, LOCALE } from './dil.js?v=15';
 
 const R2 = Math.SQRT1_2, R3 = 1 / Math.sqrt(3);
 // to: parçadan bakana doğru yön, right: ekranda sağ
@@ -443,7 +443,7 @@ export function layout(views, info, { paper = 'A4', scale = null, show = ALL, di
   }
   named(0, 19, 110 - side, 12, 'Parça adı', info.name, [5, 4.3, 3.6, 3]);
   cell(110, 19, 30, 12, 'Ölçek', plan.scale, 5);
-  cell(140, 19, 30, 12, 'Kâğıt', paper, 5);
+  cell(140, 19, 30, 12, 'Kâğıt boyutu', paper, 5);
   named(0, 10, 110 - side, 9, 'Dosya', info.file, [3.5, 3, 2.5, 2.1]);
   cell(110, 10, 30, 9, 'Tarih', info.date);
   cell(140, 10, 30, 9, 'Birim', 'mm');
@@ -451,7 +451,7 @@ export function layout(views, info, { paper = 'A4', scale = null, show = ALL, di
   named(47, 0, 33, 10, 'Malzeme', info.material || '', [3.5, 3, 2.5, 2.1]);
   named(80, 0, 22, 10, 'Ağırlık', info.weight || '', [3.5, 3, 2.5, 2.1]);
   cell(102, 0, 38, 10, 'Not', '');
-  text(clip(t('Otomatik taslak.'), 2.5, 35), bx + 103.5, by + 4.2, 2.5); text(clip(t('Üretimden önce kontrol et.'), 2.5, 35), bx + 103.5, by + 1.4, 2.5);
+  text(clip(t('Otomatik taslak.'), 2.5, 35), bx + 103.5, by + 4.2, 2.5); text(clip(t('Üretim öncesi doğrulayın.'), 2.5, 35), bx + 103.5, by + 1.4, 2.5);
   // birinci açı işareti: kesik koni ve soldan görünüşü
   rect(bx + 140, by, bx + 170, by + 10, 0.25);
   const sx = bx + 147, sy = by + 5;

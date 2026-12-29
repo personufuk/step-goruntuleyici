@@ -1,10 +1,10 @@
 // Not ve işaretleme: modelin üstüne ok, yazı ve ölçü. Notlar modele bağlıdır, model dönünce birlikte döner.
 import * as THREE from 'three';
-import { t } from './dil.js?v=14';
+import { t } from './dil.js?v=15';
 
 const $ = id => document.getElementById(id);
 const RED = '#d0021b', FONT = '600 17px Sofia,system-ui,-apple-system,sans-serif';
-const HINTS = { '': 'Önce modeli istediğin gibi çevir, sonra Ok, Yazı ya da Ölçü seç.', arrow: 'Parmağını sürükle: ok, parmağını kaldırdığın yeri gösterir.', text: 'Yazının göstereceği yere dokun.', dim: 'Bir delik, kenar ya da iki yer seç.' };
+const HINTS = { '': 'Görünüşü ayarlayın, ardından Ok, Metin veya Ölçü seçin.', arrow: 'Oku çizmek için sürükleyin. Ok ucu, bıraktığınız noktadadır.', text: 'Metnin işaret edeceği noktayı seçin.', dim: 'Bir delik, bir kenar veya iki öğe seçin.' };
 const near = ([x, y], [ax, ay], [bx, by]) => { // noktanın doğru parçasına uzaklığı
   const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
   return Math.hypot(ax + dx * t - x, ay + dy * t - y);
@@ -38,7 +38,7 @@ export class Notes {
   show(message = '') {
     for (const b of $('noteTools').children) b.setAttribute('aria-pressed', b.dataset.tool === this.tool);
     const dim = this.tool === 'dim' ? this.app.dim() : null;
-    $('noteHint').textContent = message || (this.chosen ? t('Seçili notu sürükleyerek taşıyabilirsin.') : dim?.hint || t(HINTS[this.tool]));
+    $('noteHint').textContent = message || (this.chosen ? t('Taşımak için seçili notu sürükleyin.') : dim?.hint || t(HINTS[this.tool]));
     $('noteDim').hidden = !dim?.text;
     $('noteDim').textContent = dim?.text ? t('{olcu} ekle', { olcu: dim.text }) : '';
     $('noteUndo').disabled = !this.past.length;
