@@ -156,6 +156,12 @@ def main():
     say(True, 'ekran', js("innerWidth+'x'+innerHeight+' '+document.documentElement.style.cssText+' koyu:'+matchMedia('(prefers-color-scheme:dark)').matches+' bellek:'+Android.bellek()"))
     shot('1-acilis')
 
+    # Gizlilik politikası uygulamanın içinde, internetsiz açılmalı
+    js("document.querySelector('#start footer a').click()")
+    say(wait(lambda: 'Horizonsmith' in js("document.getElementById('license').hidden?'':document.getElementById('licenseText').textContent"), 15), 'gizlilik politikası açıldı')
+    shot('1-gizlilik'); sh('input keyevent 4'); time.sleep(1)
+    say(not shown('license') and PKG in top(), 'geri tuşu gizlilik politikasını kapattı')
+
     # Telefonun kendi dosya seçicisinden
     tap('#openBig')
     say(wait(lambda: 'documentsui' in top().lower(), 25), 'dosya seçici açıldı', top())
