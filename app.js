@@ -1,20 +1,21 @@
 import * as THREE from 'three';
 import { Section } from './kesit.js?v=2';
-import { openDrawing } from './cizim.js?v=15';
-import { Weight, MATERIALS } from './agirlik.js?v=14';
-import { PartList } from './liste.js?v=14';
+import { openDrawing } from './cizim.js?v=16';
+import { Weight, ownMaterials } from './agirlik.js?v=15';
+import { PartList } from './liste.js?v=15';
+import { fill } from './satir.js?v=1';
 import { spread } from './ayir.js?v=1';
-import { Notes } from './notlar.js?v=13';
-import { share, safeName } from './paylas.js?v=8';
-import { native, weak, connect } from './uygulama.js?v=7';
-import { Quote } from './teklif.js?v=5';
-import { Saver, open as openRecord } from './kaydet.js?v=4';
+import { Notes } from './notlar.js?v=14';
+import { share, safeName } from './paylas.js?v=9';
+import { native, weak, connect } from './uygulama.js?v=8';
+import { Quote } from './teklif.js?v=6';
+import { Saver, open as openRecord } from './kaydet.js?v=5';
 import { recent, remember as keepRecent, take, clearRecent } from './son.js?v=1';
-import { settings, KINDS, kinds, addKind, prices, priced, setPrices, percent, WORKS, amount, openSettings, connectSettings, showSettings } from './ayar.js?v=4';
+import { MATERIALS, addMaterial, settings, KINDS, kinds, addKind, prices, priced, setPrices, percent, WORKS, amount, openSettings, connectSettings, showSettings } from './ayar.js?v=5';
 import { Undo } from './geri.js?v=1';
-import { indexOf, thickness, cavity } from './secim.js?v=1';
+import { indexOf, thickness, across, cavity } from './secim.js?v=2';
 import { remember, forget, unfinished } from './tasi.js?v=2';
-import { t, today, translatePage, setLanguage, language, LOCALE } from './dil.js?v=12';
+import { t, today, translatePage, setLanguage, language, LOCALE } from './dil.js?v=13';
 
 const $ = id => document.getElementById(id);
 const canvas = $('view');
@@ -34,6 +35,7 @@ const headlight = new THREE.DirectionalLight(0xffffff, 2.1);
 headlight.position.set(-0.5, 0.8, 1);
 camera.add(headlight, headlight.target);
 headlight.target.position.set(0, 0, -1);
+camera.layers.enable(1); // 1: kenar çizgileri
 scene.add(camera, new THREE.HemisphereLight(0xffffff, 0x8a8f96, 1.5));
 let mode = '', fitted = false; // fitted: kullanıcı görünümü elle değiştirmedi
 let model = new THREE.Group();
@@ -62,6 +64,7 @@ const ratio = () => rough ? Math.min(devicePixelRatio, 1) * 0.75 : Math.min(devi
 function setRough(on) {
   if (rough === on) return;
   rough = on;
+  if (on && model.children.length > 600) camera.layers.disable(1); else camera.layers.enable(1); // çok parçalı montaj dönerken kenar çizgileri çizilmez
   renderer.setPixelRatio(ratio());
 }
 function pace() { // istenen kare ne kadar geç geldi
@@ -135,26 +138,29 @@ function fit() {
   cam.c.copy(mid).add(new THREE.Vector3((w - r.left - r.right) / 2 * px, (r.top + r.bottom - h) / 2 * px, 0).applyQuaternion(cam.q));
   draw();
 }
-// Uzun ad antete sığana kadar küçülür ve en çok dört satıra bölünür; gerekirse antet yükselir.
-function snug(el) {
-  const steps = [[16, 1], [14, 2], [12.5, 3], [11.5, 4]];
-  let lines = 1;
+// Antet: hepsi tek satıra sığıyorsa yan yana üç hücre; sığmıyorsa ad üstte, ölçü ve parça sayısı altta durur.
+// Yazı küçülür, yine sığmazsa satır eklenir ve antet yükselir. Hiçbir bilgi kesilmez.
+function snug(el, steps = [[16, 1], [14, 2], [12.5, 3], [11.5, 99]]) {
   for (const [size, most] of steps) {
     el.style.fontSize = `${size}px`;
-    lines = Math.round(el.scrollHeight / parseFloat(getComputedStyle(el).lineHeight));
-    if (lines <= most) break;
+    if (Math.round(el.scrollHeight / parseFloat(getComputedStyle(el).lineHeight)) <= most) return;
   }
-  return Math.min(lines, 4);
 }
 function fitName() {
   if ($('name').hidden) return;
-  const root = document.documentElement, was = root.dataset.lines;
+  const root = document.documentElement, values = ['fname', 'fsub', 'fcount'].map($), tall = () => getComputedStyle(root).getPropertyValue('--name'), was = tall();
+  for (const e of values) e.style.fontSize = '';
+  root.style.removeProperty('--name');
   root.dataset.lines = 1;
-  let now = snug($('fname'));
-  if (now > 1) { root.dataset.lines = 2; now = Math.max(2, snug($('fname'))); } // ölçü hücresi daralır, ada yer açılır
-  root.dataset.lines = now;
-  if (was !== String(now) && fitted) fit();
+  if (values.some(e => e.scrollWidth > e.clientWidth)) {
+    root.dataset.lines = 2;
+    snug($('fname'), [[16, 1], [14.5, 2], [13, 99]]);
+    snug($('fsub'), [[16, 1], [14.5, 1], [13, 99]]);
+    root.style.setProperty('--name', `${$('name').offsetHeight}px`);
+  }
+  if (was !== tall() && fitted) fit();
 }
+document.fonts?.ready.then(fitName); // yazı tipi sonradan gelirse genişlikler değişir
 new ResizeObserver(fitName).observe($('name'));
 $('views').prepend(...VIEWS.map(([label, dir]) => {
   const b = document.createElement('button');
@@ -422,11 +428,16 @@ function listParts() {
   $('arrangeText').textContent = t('Açık {n} farklı STEP dosyası {yer}', { n: docs.length, yer: t(LAYOUT[layout]) });
   for (const b of $('layouts').children) b.setAttribute('aria-pressed', b.dataset.layout === layout);
   const rows = [];
-  let unnamed = 0;
+  let unnamed = 0, at = 0; // at: seçili satır
   const add = (i, depth, doc) => {
     const meshes = under(i);
     if (!meshes.length) return;
     const leaf = leafOf(i) || !tree.kids[i].length, name = tree.nodes[i].name || t('Adsız parça {n}', { n: ++unnamed });
+    rows.push(() => line(i, depth, doc, meshes, leaf, name));
+    if (i === tree.picked) at = rows.length;
+    if (!leaf && !tree.folded.has(i)) tree.kids[i].forEach(k => add(k, depth + 1));
+  };
+  const line = (i, depth, doc, meshes, leaf, name) => {
     const on = meshes.some(m => m.visible), li = document.createElement('li');
     li.style.setProperty('--d', Math.min(depth, 6));
     li.dataset.i = i;
@@ -453,14 +464,11 @@ function listParts() {
     if (doc) li.className = 'file';
     if (all.length > 1 && meshes.length < all.length) button('only', t('Yalnız {ad}', { ad: name }), '', t('Yalnız'));
     if (doc) button('drop', t('{ad}: kapat', { ad: name }), ICON.drop);
-    rows.push(li);
-    if (!leaf && !tree.folded.has(i)) tree.kids[i].forEach(k => add(k, depth + 1));
+    return li;
   };
   if (docs.length > 1) docs.forEach(d => add(d.node, 0, d));
   else docs.forEach(d => tree.kids[d.node].forEach(i => add(i, 0)));
-  const y = $('list').scrollTop;
-  $('list').replaceChildren(...rows);
-  $('list').scrollTop = y;
+  fill($('list'), rows, at + 20);
 }
 $('list').onclick = e => {
   const b = e.target.closest('button');
@@ -612,8 +620,8 @@ function lone(mesh) {
   if (!loners.has(move)) loners.set(move, new Set(under(doc.node).filter(drawable).map(m => m.userData.unit.id)).size === 1);
   return loners.get(move);
 }
-let listing = 0;
-function listSoon() { listing ||= setTimeout(() => { listing = 0; partList.show(); quote.show(); }, 250); } // sonuçlar tek tek gelir, liste seyrek yenilenir
+let listing = 0, pause = 250;
+function listSoon() { listing ||= setTimeout(() => { listing = 0; const from = performance.now(); partList.show(); quote.show(); pause = Math.min(5000, Math.max(250, (performance.now() - from) * 6)); }, pause); } // sonuçlar tek tek gelir, liste seyrek yenilenir; yenilemesi uzun süren liste daha seyrek
 $('bomBtn').onclick = () => partList.open();
 
 /* ---------- teklif ve ayarlar ---------- */
@@ -631,12 +639,12 @@ const quote = new Quote({
   },
 });
 $('quoteBtn').onclick = () => { const picked = tree.picked >= 0 ? new Set(under(tree.picked).map(m => m.userData.picks.id)) : null; setMode(''); quote.open(picked); };
-connectSettings({ changed() { partList.show(); quote.show(); showRecent(); }, forget: () => clearRecent().then(showRecent), language: name => { if (name !== language()) { setLanguage(name); relabel(); } } });
+connectSettings({ changed() { ownMaterials(); weight.show(); partList.show(); quote.show(); showRecent(); }, forget: () => clearRecent().then(showRecent), language: name => { if (name !== language()) { setLanguage(name); relabel(); } } });
 $('startSettings').onclick = $('infoSettings').onclick = () => openSettings();
 
 /* ---------- teklif ve listeden parçaya bakma, parça üzerinde seçim ---------- */
 // Yalnız o parça görünür; dönünce görünüm eskisi gibi olur. job yoksa yalnız bakılır.
-// items: seçilen yüzeyler { mesh, face } ya da konturlar { mesh, edges, thick, options, at }.
+// items: seçilen yüzeyler { mesh, face } ya da konturlar { mesh, edges, thick, n: düzleminin yönü, walls }. options: son dokunulan kenardan geçen konturlar.
 let aside = null;
 function lookAt(r, more) {
   const [{ key, ids }] = r.units, all = allParts().filter(m => drawable(m) && partList.app.group(m) === key), [first] = all;
@@ -656,7 +664,7 @@ function peek(r, label, back) { lookAt(r, { label, back }); }
 function choose(r, job, title, sel, done) {
   lookAt(r, { job, title, back: done, edge: job === 'wire', kept: sel });
   const mesh = b => aside.meshes.find(m => m.userData.picks.id === aside.ids[b]);
-  if (sel?.at) aside.items = sel.at.flatMap(([b, list, thick]) => !mesh(b) ? [] : aside.edge ? [{ mesh: mesh(b), edges: list, thick }] : list.map(face => ({ mesh: mesh(b), face })));
+  if (sel?.at) aside.items = sel.at.flatMap(([b, list, thick]) => !mesh(b) ? [] : aside.edge ? [{ mesh: mesh(b), edges: list, thick: thickness(mesh(b), across(mesh(b), list), aside.meshes) || thick }] : list.map(face => ({ mesh: mesh(b), face })));
   if (sel?.all) aside.items = everyFace();
   aside.own = sel?.thick ?? null;
   total();
@@ -677,7 +685,7 @@ function closeAside(result) {
 }
 const everyFace = () => aside.meshes.flatMap(mesh => { const f = mesh.userData.picks.faceRanges, faces = new Set(); for (let g = 2; g < f.length; g += 3) faces.add(f[g]); return [...faces].map(face => ({ mesh, face })); });
 const same = (a, b) => a.mesh === b.mesh && a.face === b.face && String(a.edges) === String(b.edges);
-function change(items) { aside.past.push({ items: aside.items, own: aside.own }); aside.items = items; aside.own = null; total(); }
+function change(items, options = null) { aside.past.push({ items: aside.items, own: aside.own, options: aside.options }); Object.assign(aside, { items, options, own: null }); total(); }
 function dropGlow() { if (aside?.glow) { scene.remove(aside.glow); for (const o of aside.glow.children) { o.geometry.dispose(); o.material.dispose(); } aside.glow = null; } }
 function paintAside() {
   dropGlow();
@@ -705,7 +713,7 @@ function total() {
   aside.groups = edge ? items.map(i => [i.mesh, i.edges]) : [...by];
   if (items.length) asking({ sum: { kind: edge ? 'edge' : 'face', items: aside.groups.map(([m, list]) => [m.userData.picks.id, list]) } });
 }
-function asking(what, mesh = null, outer = false) { if (!worker) startWorker(); Object.assign(aside, { tapped: mesh, outer }); worker.postMessage({ choose: { ask: ++aside.ask, ...what } }); }
+function asking(what, mesh = null) { if (!worker) startWorker(); aside.tapped = mesh; worker.postMessage({ choose: { ask: ++aside.ask, ...what } }); }
 function onChosen(m) {
   if (!aside || m.ask !== aside.ask) return;
   if (m.sums) {
@@ -713,12 +721,37 @@ function onChosen(m) {
     aside.sum = aside.edge ? { length: value, area: m.sums.reduce((n, s, i) => n + s.value * (aside.items[i].thick || 0), 0) } : { area: value, volume: aside.job === 'sink' ? m.sums.reduce((n, s, i) => n + s.groups.reduce((v, g) => v + cavity(aside.groups[i][0], g), 0), 0) : 0 };
     return showAside();
   }
-  const mesh = aside.tapped, options = (m.contours || []).map(c => ({ mesh, edges: c.edges, thick: thickness(mesh, c) }));
+  const mesh = aside.tapped, options = (m.contours || []).map(c => cutOf(mesh, c));
   if (!options.length) return showAside(t('Burada kontur bulunamadı. Başka bir kenara dokun.'));
-  // Aynı kenara yeniden dokununca sıradaki kontura geçilir, seçenek kalmayınca seçim kalkar.
-  const now = aside.items.findIndex(i => options.some(o => same(o, i))), rest = aside.items.filter((_, i) => i !== now);
-  const next = now < 0 ? options[0] : aside.outer ? options[0] : options[options.findIndex(o => same(o, aside.items[now])) + 1];
-  change(next ? [...rest, next] : rest);
+  // Tel hep aynı yöndedir: önceki konturlarla aynı düzleme bakan seçenek önce gelir, yoksa en büyük yüzeyinki.
+  const n = aside.items.find(i => i.n)?.n, best = (n && options.find(o => parallel(o.n, n))) || options[0];
+  const rest = aside.items.filter(i => !sameCut(i, best)), again = rest.length < aside.items.length;
+  change(again ? rest : [...rest, best], again ? null : options);
+}
+const parallel = (a, b) => !!a && !!b && Math.abs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) > 0.9999;
+const cutOf = (mesh, { edges, normal, walls }) => { const n = normal && new THREE.Vector3(...normal).normalize().toArray(); return { mesh, edges, n, walls, thick: thickness(mesh, n, aside.meshes) }; };
+// Aynı kontur ya da aynı kesimin öbür yüzdeki konturu: aynı duvarlardan geçer, ikinci kez sayılmaz.
+function sameCut(a, b) {
+  if (a.mesh !== b.mesh) return false;
+  if (same(a, b)) return true;
+  const shared = parallel(a.n, b.n) && a.walls ? b.walls.filter(w => a.walls.includes(w)).length : 0;
+  return shared > 0 && shared * 2 >= Math.max(a.walls.length, b.walls.length);
+}
+// Son dokunulan kenardan başka kontur da geçiyorsa sıradakine geçer.
+function nextCut() {
+  const { options, items } = aside, now = options.findIndex(o => items.includes(o)), next = options[(now + 1) % options.length];
+  change(items.map(i => i === options[now] ? next : i).filter(i => i === next || !sameCut(i, next)), options);
+}
+// Dokunulan noktanın konturun ekrandaki çizgisine uzaklığı, piksel.
+function reach({ mesh, edges }, x, y) {
+  const { edgeRanges: r, edgePoints: e } = mesh.userData.picks, mine = new Set(edges);
+  let best = Infinity;
+  for (let g = 0; g < r.length; g += 3) if (mine.has(r[g + 2])) for (let i = r[g], last = null; i < r[g] + r[g + 1]; i++) {
+    const [bx, by] = toScreen(new THREE.Vector3().fromArray(e, i * 3).applyMatrix4(mesh.matrixWorld));
+    if (last) { const [ax, ay] = last, dx = bx - ax, dy = by - ay, k = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1))); best = Math.min(best, Math.hypot(x - ax - k * dx, y - ay - k * dy)); }
+    last = [bx, by];
+  }
+  return best;
 }
 function tapAside(x, y) {
   if (!aside.job) return;
@@ -726,6 +759,9 @@ function tapAside(x, y) {
   const p = pick(x, y);
   tool.kind = '';
   if (!p || p.cap) return showAside(aside.edge ? t('Burada kenar yok. Biraz yakınlaştırıp yeniden dene.') : t('Modelin üstüne dokun.'));
+  // Seçili kontura dokunuldu mu: dokunulan kenar onun değilse bile çizgisi parmağın altındaysa odur.
+  const near = aside.edge ? aside.items.map(i => [i, reach(i, x, y)]).sort((a, b) => a[1] - b[1])[0] : null, hit = near && near[1] < 12 && near[1] < reach({ mesh: p.mesh, edges: [p.index] }, x, y) + 5 ? near[0] : null;
+  if (hit) return change(aside.items.filter(i => i !== hit)); // seçili kontura yeniden dokununca seçim kalkar
   if (aside.edge) return asking({ contour: { part: p.mesh.userData.picks.id, edge: p.index, single: aside.single } }, p.mesh);
   const item = { mesh: p.mesh, face: p.index }, rest = aside.items.filter(i => !same(i, item));
   change(rest.length < aside.items.length ? rest : [...aside.items, item]);
@@ -740,7 +776,7 @@ function showAside(note = '') {
   const flat = v => fmt(v, 2), thick = !edge || !sum ? null : aside.own ?? (sum.area ? sum.area / sum.length : null);
   $('asideLead').textContent = !count ? '–' : !sum ? '…' : edge ? thick ? `${flat(sum.length * thick)} mm²` : '–' : job === 'sink' ? sum.volume ? `${flat(sum.volume / 1000)} cm³` : '–' : job === 'coat' ? `${flat(sum.area / 1e4)} dm²` : `${flat(sum.area / 100)} cm²`;
   let text = note;
-  if (!text && !count) text = edge ? t('Kesilecek konturun bir kenarına dokun. Başka kontur seçilirse aynı kenara yeniden dokun.') : job === 'sink' ? t('Erozyonla açılacak cebin tabanına ve bütün yan duvarlarına dokun.') : t('İşlenecek yüzeylere tek tek dokun.');
+  if (!text && !count) text = edge ? t('Kesilecek konturun bir kenarına dokun. Kaldırmak için yeniden dokun.') : job === 'sink' ? t('Erozyonla açılacak cebin tabanına ve bütün yan duvarlarına dokun.') : t('İşlenecek yüzeylere tek tek dokun.');
   if (!text && !sum) text = t('Hesaplanıyor');
   if (!text && edge) text = thick ? t('Kontur {uzunluk} mm × kalınlık {kalinlik} mm. Kalınlığı değiştirebilirsin.', { uzunluk: fmt(sum.length, 1), kalinlik: flat(thick) }) : t('Kalınlık bulunamadı, elle yaz.');
   if (!text && job === 'sink' && !sum.volume) text = t('Hacim bulunamadı. Cebin tabanıyla birlikte bütün yan duvarlarını seç.');
@@ -749,21 +785,20 @@ function showAside(note = '') {
   $('asideThickIn').disabled = !count;
   if ($('asideThickIn') !== document.activeElement) $('asideThickIn').value = thick ? flat(thick) : '';
   for (const b of $('asideKinds').children) b.setAttribute('aria-pressed', !!b.dataset.single === aside.single);
-  $('asideAll').textContent = edge ? t('Tüm dış kontur') : t('Tüm yüzeyler');
-  $('asideAll').hidden = job === 'sink';
+  $('asideAll').textContent = t('Tüm yüzeyler');
+  $('asideAll').hidden = edge || job === 'sink';
   $('asideTools').classList.toggle('one', job === 'sink');
+  $('asideNext').hidden = !edge;
+  $('asideNext').disabled = !(aside.options?.length > 1 && items.some(i => aside.options.includes(i)));
   $('asideClear').disabled = !count;
   $('asideUndo').disabled = !aside.past.length;
   $('asideDone').disabled = count > 0 && (!sum || edge && !thick);
 }
 $('asideKinds').onclick = e => { const { single } = e.target.dataset; if (single !== undefined) { aside.single = !!single; showAside(); } };
 $('asideThickIn').onchange = e => { const v = amount(e.target.value); e.target.blur(); if (aside) { aside.own = v > 0 && v < 1e5 ? v : null; showAside(); } };
-$('asideAll').onclick = () => {
-  if (!aside.edge) return change(everyFace());
-  const [mesh] = [...aside.meshes].sort((a, b) => b.geometry.index.count - a.geometry.index.count);
-  asking({ contour: { part: mesh.userData.picks.id, edge: -1 } }, mesh, true);
-};
+$('asideAll').onclick = () => change(everyFace());
 $('asideClear').onclick = () => change([]);
+$('asideNext').onclick = nextCut;
 $('asideUndo').onclick = () => { Object.assign(aside, aside.past.pop()); total(); };
 $('asideBack').onclick = () => closeAside();
 $('asideDone').onclick = () => {
@@ -780,7 +815,7 @@ $('asideDone').onclick = () => {
 function recordOf(d, withPrices = true) {
   const first = d.node + 1, groups = new Map(), units = new Map();
   for (const m of under(d.node)) {
-    const { paint, alpha, material, node } = m.userData, look = { ...(paint && { c: hex(paint) }), ...(alpha < 1 && { a: alpha }), ...(material && { m: [material.density, material.name] }) };
+    const { paint, alpha, material, node } = m.userData, look = { ...(paint && { c: hex(paint) }), ...(alpha < 1 && { a: alpha }), ...(material && { m: [material.density, material.name, ...(typeof material.soft === 'boolean' ? [+material.soft] : [])] }) };
     const key = JSON.stringify(look);
     if (key !== '{}') groups.set(key, [...(groups.get(key) || []), node - first]);
     if (!drawable(m)) continue;
@@ -807,7 +842,10 @@ function restore(d) {
       if (!mesh) continue;
       if (/^#[0-9a-f]{6}$/.test(c)) mesh.userData.paint = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255);
       if (num(a, 1)) mesh.userData.alpha = a;
-      if (Array.isArray(m) && num(m[0], 100)) mesh.userData.material = { density: m[0], name: typeof m[1] === 'string' && MATERIALS.some(([n]) => n === m[1]) ? m[1] : '' };
+      if (Array.isArray(m) && num(m[0], 100)) {
+        const ready = typeof m[1] === 'string' && MATERIALS.some(([n]) => n === m[1]) ? m[1] : '', own = !ready && typeof m[1] === 'string' && [0, 1].includes(m[2]) && addMaterial(m[1], m[0], !!m[2]);
+        mesh.userData.material = { density: m[0], name: ready || own || '', ...(own && !MATERIALS.some(([n]) => n === own) && { soft: !!m[2] }) };
+      }
       dress(mesh);
     }
     for (const u of [note.units].flat().filter(Boolean)) {
@@ -817,6 +855,7 @@ function restore(d) {
       if (u.quote || typeof u.std === 'boolean') quote.picks.set(key, { std: typeof u.std === 'boolean' ? u.std : null, on: Object.fromEntries(JOBS.flatMap((k, i) => typeof u.quote?.on?.[i] === 'boolean' ? [[k, u.quote?.on[i]]] : [])), qty: num(u.quote?.qty) || null, turn: num(u.quote?.turn), mill: num(u.quote?.mill), ...Object.fromEntries(['heat', 'coat'].map(k => [k, typeof u.quote?.[k] === 'string' ? addKind(k, u.quote?.[k]) : null])), own: ownOf(u.quote?.own), sel: selOf(u.quote?.sel), done: !!u.quote?.done, buy: CASH.includes(u.quote?.buy?.c) && count(u.quote?.buy.v) !== null ? { v: u.quote?.buy.v, c: u.quote?.buy.c } : null });
     }
     if (docs.length === 1 && note.raw) for (const [k, n] of [['block', 3], ['round', 2]]) partList.raw[k] = three(note.raw[k], n) || partList.raw[k];
+    ownMaterials();
     offerPrices(note.prices);
   }
   d.kept = JSON.stringify(recordOf(d));
@@ -1307,13 +1346,58 @@ let queue = [];   // sıradaki dosyalar
 let docs = [];    // açık dosyalar
 let problems = []; // iş bitince gösterilecek sorunlar
 let working = 0;  // okuyucunun şu an işlediği dosya no (vazgeçilse de sürebilir)
+let light = false, lost = 0; // light: bellek yetmediği için sade ayrıntıyla okunuyor. lost: açık dosyalarla okuyucu kaç kez kapandı
 let lastId = 0, run = 0, batchStart = 0, adding = false;
-function startWorker() {
+function startWorker(plain = false) {
   worker?.terminate();
+  light = plain;
   engineReady = false; engineRatio = 0; usedMB = 0; working = 0;
-  worker = new Worker(new URL('./worker.js?v=20', import.meta.url), { type: 'module', name: `${native ? 'uygulama' : ''} ${weak ? 'zayif' : ''}` });
-  worker.onmessage = ({ data }) => onWorker(data);
-  worker.onerror = e => onWorker({ type: 'error', code: 'motor', detail: e.message || '' });
+  worker = new Worker(new URL('./worker.js?v=21', import.meta.url), { type: 'module', name: `${native ? 'uygulama' : ''} ${weak ? 'zayif' : ''} ${light ? 'hafif' : ''}` });
+  const mine = worker;
+  worker.onmessage = ({ data }) => { if (mine === worker) onWorker(data); };
+  worker.onerror = e => { if (mine === worker) onWorker(!engineReady ? { type: 'error', code: 'motor', detail: e.message || '' } : job && working === job.id ? { type: 'error', code: 'bellek', file: job.id, detail: e.message } : { type: 'lost' }); };
+}
+// Okuyucunun belleği dosya açılırken bitti: temiz okuyucuyla ve sade ayrıntıyla bir kez daha denenir.
+async function short() {
+  const j = job, mine = run, retry = !light;
+  dropJob();
+  if (retry) queue.unshift({ file: j.source, nth: j.nth, of: j.of });
+  else problems.push(t('“{ad}” için telefonun belleği yetmedi. Açık diğer uygulamaları kapatıp yalnız bu dosyayı açmayı dene.', { ad: j.name }));
+  if (docs.length) await revive(); else startWorker(retry);
+  if (mine === run) next();
+}
+// Ekranda açık olan dosyaları yeni okuyucuya yeniden okutur ki ölçü ve hesaplar çalışmaya devam etsin.
+let reviving = 0;
+async function revive() {
+  startWorker(true);
+  const mine = worker;
+  reviving = docs.length;
+  working = -1;
+  for (const d of [...docs]) {
+    const buffer = await new Blob([d.cut.head, d.cut.tail]).arrayBuffer().catch(() => null);
+    if (mine !== worker) return;
+    if (!buffer || !docs.includes(d)) { revived(); continue; }
+    usedMB += buffer.byteLength / 1e6;
+    worker.postMessage({ buffer, file: d.id, again: true }, [buffer]);
+  }
+}
+function revived() { if (--reviving <= 0 && working === -1) working = 0; }
+// Okuyucu, dosyalar açıkken kapandı. Model ekranda durur; hesaplar bir kez daha denenir, yine olmazsa bırakılır.
+async function gone() {
+  if (job) return short();
+  working = 0;
+  copying?.reject('bellek'); copying = null;
+  if (!docs.length) return startWorker();
+  if (++lost > 2) {
+    worker.terminate();
+    worker = null;
+    return fail(t('Telefonun belleği yetmedi'), t('Model ekranda kalır, ama ölçü alınamaz. Bilgilerini kaydet, açık diğer uygulamaları kapat ve dosyayı yeniden aç.'));
+  }
+  await revive();
+  if (tool.picks.length && !tool.result) ask(); // yarıda kalan ölçü
+  if (lost > 1) return fail(t('Telefonun belleği yetmedi'), t('Ağırlık ve parça listesi hesabının bir bölümü tamamlanamadı. Modele bakmaya ve ölçü almaya devam edebilirsin.'));
+  weight.again(); partList.again(); quote.again();
+  partList.prepare();
 }
 function onWorker(m) {
   if (m.type === 'engine') { engineRatio = m.ratio; if (job && !engineReady) stage(t('Okuyucu hazırlanıyor'), t('İlk açılışta indirilir: %{n}', { n: Math.round(m.ratio * 100) }), m.ratio * 0.4); return; }
@@ -1330,6 +1414,10 @@ function onWorker(m) {
     dropJob();
     return settle();
   }
+  if (m.type === 'revived') return revived();
+  if (m.type === 'lost') return gone();
+  if (m.type === 'error' && m.code === 'bellek') { console.warn(m.detail); return job && m.file === job.id ? short() : gone(); }
+  if (m.type === 'error' && m.again) { console.warn(m.detail); return revived(); }
   if (m.type === 'measured') return onMeasured(m);
   if (m.type === 'chosen') return onChosen(m);
   if (m.type === 'faces' || m.type === 'outline') { quote.learn(m); return listSoon(); }
@@ -1346,7 +1434,7 @@ function onWorker(m) {
     if (!docs.length) startWorker(); // hata sonrası belleği boşalt
     return next();
   }
-  if (m.type === 'read') { Object.assign(job, { parts: m.parts, unique: m.unique, node: growTree(job.name, m.nodes) }); stage(t('Parçalar çiziliyor'), t('{n} gövde', { n: m.parts }), 0.7); return; }
+  if (m.type === 'read') { Object.assign(job, { parts: m.parts, unique: m.unique, outside: m.outside, node: growTree(job.name, m.nodes) }); stage(t('Parçalar çiziliyor'), t('{n} gövde', { n: m.parts }), 0.7); return; }
   if (m.type === 'part') { addPart(m); stage(t('Parçalar çiziliyor'), `${m.done} / ${m.total}`, 0.7 + 0.3 * m.done / m.total); return; }
   if (m.type === 'done') finish(m);
 }
@@ -1388,7 +1476,8 @@ async function openFiles(files, add = false, again = false) {
   if (!add && !job && !await mayClose(docs)) return;
   if (!add) {
     run++;
-    if (!worker || working || usedMB > 25) startWorker();
+    lost = 0;
+    if (!worker || working || light || again || usedMB > 25) startWorker(again && !resuming); // bellek yüzünden kapanan sayfada ikinci deneme sade ayrıntıyla yapılır
     job = null;
     clear();
     docs = []; problems = [];
@@ -1431,10 +1520,11 @@ function finish(m) {
     try { restore(j); } catch (e) { console.warn('kayıt uygulanamadı', e); j.kept = JSON.stringify(recordOf(j)); }
     if (resuming) j.kept = null; // kaydetme yarım kaldı, bilgiler henüz dosyada değil
     view.clear(); data.clear();
+    if (light) plainly = true;
     if (settings.recent && !resuming) keepRecent(j.source).then(showRecent);
     delete j.source;
   }
-  else problems.push(t('“{ad}” içinde gösterilecek parça yok.', { ad: j.name }));
+  else problems.push(j.outside?.length ? t('“{ad}” yalnız montajın listesini taşıyor, parçalar ayrı dosyalarda: {adlar}. O dosyaları seç ya da montajı CAD programından tek STEP dosyası olarak kaydet.', { ad: j.name, adlar: j.outside.slice(0, 4).join(', ') + (j.outside.length > 4 ? '…' : '') }) : t('“{ad}” içinde gösterilecek parça yok.', { ad: j.name }));
   if (m.failed) problems.push(t('“{ad}” içindeki {n} parça çizilemedi, diğerleri açık.', { ad: j.name, n: m.failed }));
   next();
 }
@@ -1469,6 +1559,7 @@ async function closeDoc(d) {
   fit();
 }
 // Kuyruk bitti: görünümü, bilgiyi ve varsa sorunları göster.
+let plainly = false; // son açılan dosyalardan biri sade ayrıntıyla okundu
 let resuming = false; // kaydederken kapanan sayfanın dosyaları açılıyor
 function settle() {
   forget();
@@ -1482,6 +1573,8 @@ function settle() {
     if (docs.length > 1) setMode('parts');
     partList.prepare();
   } else { clear(); home(); }
+  if (plainly && docs.length) fail(t('Model sade açıldı'), t('Telefonun belleği az kaldığı için yuvarlak yüzeyler biraz köşeli görünebilir. Ölçüler bundan etkilenmez.'));
+  plainly = false;
   if (resuming && docs.length) fail(t('Kaldığın yer geri geldi'), t('Telefon, kaydetme sırasında sayfayı yeniden başlattı. Girdiğin bilgiler duruyor. Dosyayı kaydettiğin yerde göremiyorsan yeniden kaydet.'));
   resuming = false;
   if (problems.length) fail(docs.length ? t('Bazı şeyler açılamadı') : t('Dosya açılamadı'), problems.join(' '));
@@ -1516,6 +1609,7 @@ function describeDocs(ms) {
 }
 function clear() {
   if (aside) { dropGlow(); aside = null; delete document.documentElement.dataset.aside; }
+  lost = 0;
   view.clear(); data.clear();
   section.stop();
   notes.clear();
@@ -1573,6 +1667,7 @@ function addPart(p) {
     const mesh = new THREE.Mesh(g, material(i.color || p.color, own, job.id % 4));
     const lines = new THREE.LineSegments(e, edgeMaterial);
     lines.visible = $('edges').getAttribute('aria-pressed') === 'true';
+    lines.layers.set(1);
     const m = i.matrix;
     for (const o of [mesh, lines]) {
       o.matrixAutoUpdate = false;
@@ -1584,7 +1679,7 @@ function addPart(p) {
     model.add(mesh, lines);
     job.triangles += p.indices.length / 3;
   }
-  if (!job.shown || performance.now() - job.shown > 600) {
+  if (!job.shown || performance.now() - job.shown > 600 + model.children.length / 2) {
     job.shown = performance.now();
     measure();
     if (adding) fit(); else look(VIEWS[0][1]);
@@ -1645,6 +1740,7 @@ $('file').onchange = e => { openFiles(e.target.files); e.target.value = ''; };
 $('fileAdd').onchange = e => { openFiles(e.target.files, true); e.target.value = ''; };
 // Dil değişince açık dosya ve paneller yerinde kalır, yalnız yazılar yenilenir.
 function relabel() {
+  ownMaterials();
   translatePage();
   for (const b of document.querySelectorAll('.lang button')) b.setAttribute('aria-pressed', b.dataset.lang === language());
   for (const n of tree.nodes) if (n.body) n.name = t('Gövde {n}', { n: n.body });

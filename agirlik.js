@@ -1,23 +1,38 @@
 // Ağırlık ve hacim: hacim okuyucudan kesin geometriyle gelir, malzeme parçaya atanır.
-import { t, LOCALE } from './dil.js?v=12';
+import { t, LOCALE } from './dil.js?v=13';
+import { MATERIALS, settings, openSettings, kindName } from './ayar.js?v=5';
 
 const $ = id => document.getElementById(id);
 const fmt = (n, d) => n.toLocaleString(LOCALE, { maximumFractionDigits: d });
-// Anma yoğunlukları, g/cm³
-export const MATERIALS = [['Çelik', 7.85], ['Paslanmaz', 7.9], ['Alüminyum', 2.7], ['Bronz', 8.8], ['Pirinç', 8.5], ['Dökme demir', 7.2], ['Delrin', 1.42], ['Polyamid', 1.14]];
 const mass = g => g < 1000 ? `${fmt(g, g < 10 ? 2 : 1)} g` : `${fmt(g / 1000, 3)} kg`;
 const volume = v => v < 1000 ? `${fmt(v, 1)} mm³` : `${fmt(v / 1000, 2)} cm³`;
 const surface = a => a < 1e5 ? `${fmt(a, 1)} mm²` : `${fmt(a / 100, 1)} cm²`;
 
-export function materialButtons(choose) {
-  return MATERIALS.map(([name, density]) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.textContent = name; // sayfayla birlikte çevrilir
-    b.dataset.name = name;
-    b.onclick = () => choose(density, name, b.getAttribute('aria-pressed') === 'true');
-    return b;
-  });
+// Malzeme düğmeleri üç ekranda aynıdır: hazır malzemeler, kullanıcının ekledikleri ve ekleme düğmesi.
+const boxes = [];
+function button(name, press) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.textContent = name; // hazır adlar sayfayla birlikte çevrilir
+  b.dataset.name = name;
+  b.onclick = () => press(b.getAttribute('aria-pressed') === 'true');
+  return b;
+}
+export function materialButtons(box, choose) {
+  box.append(...MATERIALS.map(([name, density]) => button(name, off => choose(off ? null : { density, name }))));
+  boxes.push({ box, choose });
+  ownMaterials();
+}
+// Ayarlardaki ya da açılan dosyadaki kendi malzemeleri değişince çağrılır.
+export function ownMaterials() {
+  for (const { box, choose } of boxes) {
+    for (const b of box.querySelectorAll('[data-own]')) b.remove();
+    const add = button('+', () => openSettings('setMaterial'));
+    add.textContent = t('+ Malzeme ekle');
+    const own = [...settings.own.material.map(name => button(name, off => choose(off ? null : { name, ...settings.stuff[name] }))), add];
+    for (const b of own) b.dataset.own = '';
+    box.append(...own);
+  }
 }
 
 // Kesin hesap sürerken gösterilecek yaklaşık değer, ekrandaki üçgenlerden.
@@ -41,7 +56,7 @@ export class Weight {
     this.known = new Map(); // parça no -> { volume, area }
     this.asked = new Set();
     this.pending = null; // hepsine atanması onay bekleyen malzeme
-    $('materials').append(...materialButtons((density, name, off) => this.assign(off ? null : { density, name })));
+    materialButtons($('materials'), m => this.assign(m));
     $('weightYes').onclick = () => this.assign(this.pending, true);
     $('weightNo').onclick = () => { this.pending = null; this.show(); };
     $('density').onchange = e => {
@@ -58,6 +73,7 @@ export class Weight {
     if (!this.pending) this.app.track(() => { for (const m of this.app.all()) if (ids.has(m.userData.picks.id)) m.userData.material = material; });
     this.show();
   }
+  again() { for (const id of this.asked) if (this.known.get(id)?.rough !== false) this.asked.delete(id); } // okuyucu yeniden başladı: yarım kalanlar yeniden istenir
   receive({ id, volume, area }, visible) { this.known.set(id, { ...this.known.get(id), volume, area, rough: false }); if (visible) this.show(); }
   measured({ id, box, round }) { this.known.set(id, { ...this.known.get(id), box, round }); }
   // Yaklaşık değerleri hemen koyar, kesinleri okuyucudan ister.
@@ -70,7 +86,7 @@ export class Weight {
     if (this.app.picked()) this.pending = null;
     $('weightAsk').hidden = !this.pending;
     $('materials').hidden = $('densityRow').hidden = !!this.pending;
-    if (this.pending) $('weightAskText').textContent = t('Parça seçmedin. {malzeme}, görünen {n} parçanın hepsine atansın mı? Tek parça için Vazgeç’e, sonra modelde parçaya dokun.', { malzeme: this.pending.name ? t(this.pending.name) : `${fmt(this.pending.density, 3)} g/cm³`, n: this.app.quantity(meshes) });
+    if (this.pending) $('weightAskText').textContent = t('Parça seçmedin. {malzeme}, görünen {n} parçanın hepsine atansın mı? Tek parça için Vazgeç’e, sonra modelde parçaya dokun.', { malzeme: this.pending.name ? kindName('material', this.pending.name) : `${fmt(this.pending.density, 3)} g/cm³`, n: this.app.quantity(meshes) });
     const solid = meshes.filter(m => m.userData.picks.solid), open = meshes.length - solid.length;
     const ids = new Set(solid.map(m => m.userData.picks.id)), need = [...ids].filter(id => !this.asked.has(id));
     const first = one && solid.length && this.known.get(one.userData.picks.id)?.rough ? [one.userData.picks.id] : need; // bakılan parça öne geçer

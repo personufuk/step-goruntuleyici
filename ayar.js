@@ -1,16 +1,18 @@
 // Ayarlar ekranı: genel ayarlar, teklif ayarları, firma bilgisi ve logo. Hepsi yalnız cihazda saklanır.
-import { MATERIALS } from './agirlik.js?v=14';
-import { t, language, LOCALE } from './dil.js?v=12';
+import { t, language, LOCALE } from './dil.js?v=13';
 
+// Hazır malzemelerin anma yoğunlukları, g/cm³
+export const MATERIALS = [['Çelik', 7.85], ['Paslanmaz', 7.9], ['Alüminyum', 2.7], ['Bronz', 8.8], ['Pirinç', 8.5], ['Dökme demir', 7.2], ['Delrin', 1.42], ['Polyamid', 1.14]];
 const $ = id => document.getElementById(id), KEY = 'ayarlar';
-const START = { theme: '', recent: true, raw: { block: [5, 5, 5], round: [5, 10] }, currency: language() === 'tr' ? 'TRY' : 'EUR', prices: {}, profit: 0, vat: 0, own: { heat: [], coat: [] }, weighed: [], pace: { turn: 100, mill: 100 }, firm: {}, logo: null };
+const START = { theme: '', recent: true, raw: { block: [5, 5, 5], round: [5, 10] }, currency: language() === 'tr' ? 'TRY' : 'EUR', prices: {}, profit: 0, vat: 0, own: { material: [], heat: [], coat: [] }, stuff: {}, weighed: [], pace: { turn: 100, mill: 100 }, firm: {}, logo: null };
 const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
 export const settings = { ...START, ...load() };
+settings.own = { ...START.own, ...settings.own }; // eski kayıtta kendi malzemeleri yoktur
 // Saklanamazsa (kapalı depolama, dolu telefon) ayar bu açılış için geçerli kalır.
 export function save() { try { localStorage.setItem(KEY, JSON.stringify(settings)); return true; } catch (e) { console.warn(e); return false; } }
 
 /* ---------- işlem türleri ---------- */
-// En çok kullanılanlar; kullanıcı kendi türünü ekleyebilir (settings.own). weighed: kilogramla fiyatlanan kaplamalar.
+// En çok kullanılanlar; kullanıcı kendi türünü ekleyebilir (settings.own). stuff: eklenen malzemenin yoğunluğu ve sertliği { density, soft }. weighed: kilogramla fiyatlanan kaplamalar.
 export const KINDS = {
   material: [...MATERIALS.map(([name]) => name), 'Diğer'],
   heat: ['Islah', 'Vakumda sertleştirme', 'Sementasyon', 'İndüksiyon', 'Nitrasyon', 'Gerilim giderme', 'Normalizasyon'],
@@ -25,6 +27,11 @@ export function addKind(what, text) {
   if (!name || same) return same || null;
   if (settings.own[what].length >= 20) return null;
   settings.own[what].push(name);
+  return name;
+}
+export function addMaterial(text, density, soft) {
+  const name = addKind('material', text);
+  if (name && !KINDS.material.includes(name)) settings.stuff[name] ||= { density, soft };
   return name;
 }
 
@@ -81,6 +88,8 @@ export function connectSettings(own) { app = own; }
 function row(what, name) {
   const l = document.createElement('div'), s = document.createElement('label'), i = document.createElement('input'), label = kindName(what, name);
   l.className = 'wide'; s.textContent = label;
+  const own = what === 'material' && settings.own.material.includes(name) && settings.stuff[name];
+  if (own) { const d = document.createElement('small'); d.textContent = `${own.density.toLocaleString(LOCALE, { maximumFractionDigits: 3 })} g/cm³, ${own.soft ? t('yumuşak') : t('sert')}`; s.append(d); }
   Object.assign(i, { type: 'text', inputMode: 'decimal', autocomplete: 'off', id: `price_${what}_${name}` });
   s.htmlFor = i.id;
   i.dataset.price = `${what}/${name}`;
@@ -97,7 +106,7 @@ export function showSettings() {
   for (const b of $('setCurrency').children) b.setAttribute('aria-pressed', b.dataset.currency === settings.currency);
   $('setRecent').checked = settings.recent;
   for (const [id, what] of [['setMaterials', 'material'], ['setHeat', 'heat'], ['setCoat', 'coat']]) {
-    const now = JSON.stringify([language(), kinds(what), settings.weighed]); // değişmeyen satırlar yenilenmez, yoksa dokunulan kutu odağını kaybeder
+    const now = JSON.stringify([language(), kinds(what), settings.weighed, settings.stuff]); // değişmeyen satırlar yenilenmez, yoksa dokunulan kutu odağını kaybeder
     if ($(id).dataset.now !== now) { $(id).dataset.now = now; $(id).replaceChildren(...kinds(what).map(name => row(what, name))); }
   }
   const num = v => v ? v.toLocaleString(LOCALE, { maximumFractionDigits: 4 }) : '';
@@ -128,6 +137,7 @@ let before = null;
 const kept = () => showSettings();
 $('settingsSave').onclick = () => {
   document.activeElement?.blur(); // yazılmakta olan kutu da kaydedilsin
+  if ($('own_material').value.trim() && !addStuff()) return;
   for (const what of ['heat', 'coat']) { const box = $('own_' + what); if (box.value.trim() && addKind(what, box.value)) box.value = ''; }
   const forget = !settings.recent && JSON.parse(before.settings).recent;
   if (!save()) { showSettings(); $('logoNote').textContent = t('Telefonda yer kalmadığı için ayarlar saklanamadı.'); return $('logoNote').scrollIntoView({ block: 'center' }); }
@@ -139,7 +149,8 @@ $('settingsClose').onclick = () => {
   document.activeElement?.blur();
   $('settings').hidden = true;
   Object.assign(settings, JSON.parse(before.settings));
-  for (const what of ['heat', 'coat']) $('own_' + what).value = '';
+  for (const what of ['material', 'density', 'soft', 'heat', 'coat']) $('own_' + what).value = '';
+  $('own_note').textContent = '';
   applyTheme();
   app.language(before.language);
   app.changed();
@@ -151,9 +162,23 @@ $('setRecent').onchange = e => { settings.recent = e.target.checked; kept(); };
 $('settings').addEventListener('click', e => {
   const { weigh, drop, name, add } = e.target.dataset;
   if (weigh) { settings.weighed = settings.weighed.includes(weigh) ? settings.weighed.filter(n => n !== weigh) : [...settings.weighed, weigh]; e.target.blur(); kept(); }
+  if (drop === 'material') delete settings.stuff[name];
   if (drop) { settings.own[drop] = settings.own[drop].filter(n => n !== name); e.target.blur(); kept(); }
-  if (add) addOwn(add);
+  if (add === 'material') addStuff(); else if (add) addOwn(add);
 });
+// Kendi malzemesi: ad, yoğunluk ve sertlik birlikte girilir. Eksikse o kutuya döner.
+function addStuff() {
+  const box = $('own_material'), density = amount($('own_density').value), soft = $('own_soft').value, has = density > 0 && density < 100;
+  const lack = !box.value.trim() ? [box, t('Malzemenin adını yaz.')] : !has ? [$('own_density'), t('Yoğunluğu g/cm³ olarak yaz, örneğin titanyum için {n}.', { n: 4.43 })] : !soft ? [$('own_soft'), t('Sert mi yumuşak mı olduğunu seç.')] : null;
+  const name = !lack && addMaterial(box.value, density, soft === '1');
+  $('own_note').textContent = lack ? lack[1] : name ? '' : t('En çok 20 malzeme eklenebilir.');
+  if (!name) { (lack ? lack[0] : box).focus(); return false; }
+  if (settings.stuff[name]) settings.stuff[name] = { density, soft: soft === '1' }; // aynı ad yeniden yazılırsa bilgisi güncellenir
+  for (const id of ['own_material', 'own_density', 'own_soft']) $(id).value = '';
+  showSettings();
+  $(`price_material_${name}`)?.focus();
+  return true;
+}
 function addOwn(what) {
   const box = $('own_' + what), name = addKind(what, box.value);
   if (!name) return box.focus();

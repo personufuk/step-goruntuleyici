@@ -1,4 +1,4 @@
-// Teklif için parça üzerinde seçim: seçilen yüzeylerin oyuk hacmi ve kontura dik kalınlık, ekrandaki üçgenlerden.
+// Teklif için parça üzerinde seçim: seçilen yüzeylerin oyuk hacmi ve telin yönündeki kalınlık, ekrandaki üçgenlerden.
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
 // Verilen yüzeylerin üçgen köşeleri. faces: yüzey numaraları kümesi, null ise hepsi.
@@ -15,16 +15,26 @@ export function indexOf(mesh, faces) {
   for (const a of parts) { out.set(a, at); at += a.length; }
   return out;
 }
-function extent(mesh, faces, normal) {
+// Kesim kalınlığı: telin yönünde (kontura dik) parçanın en üst ve en alt noktası arası, yani üst ve alt kafa arasında kalan boy.
+// n: konturun düzleminin birim yönü, mesh'in kendi yerinde. meshes: parçanın bütün gövdeleri.
+export function thickness(mesh, n, meshes) {
+  if (!n) return null;
+  const turn = (m, [x, y, z]) => [m[0] * x + m[4] * y + m[8] * z, m[1] * x + m[5] * y + m[9] * z, m[2] * x + m[6] * y + m[10] * z], out = turn(mesh.matrix.elements, n);
   let from = Infinity, to = -Infinity;
-  for (const p of corners(mesh, faces)) { const d = dot(p, normal); from = Math.min(from, d); to = Math.max(to, d); }
-  return to > from ? to - from : 0;
+  for (const { matrix: { elements: m }, geometry } of meshes) {
+    const d = [0, 4, 8].map(k => m[k] * out[0] + m[k + 1] * out[1] + m[k + 2] * out[2]), shift = m[12] * out[0] + m[13] * out[1] + m[14] * out[2], p = geometry.attributes.position.array;
+    for (let i = 0; i < p.length; i += 3) { const v = p[i] * d[0] + p[i + 1] * d[1] + p[i + 2] * d[2] + shift; if (v < from) from = v; if (v > to) to = v; }
+  }
+  return to > from ? Math.round((to - from) * 1000) / 1000 || null : null;
 }
-// Kesim kalınlığı: kontura dik duvarların boyu. Kontur pahlı ya da yuvarlatılmış bir kenardaysa duvar çok kısadır, parçanın boyu alınır.
-export function thickness(mesh, { normal, walls }) {
-  if (!normal) return null;
-  const n = normal.map(v => v / Math.hypot(...normal)), wall = extent(mesh, new Set(walls), n), all = extent(mesh, null, n);
-  return Math.round((wall > all * 0.2 ? wall : all) * 1000) / 1000 || null;
+// Kayıttan gelen konturun düzlemi, çizgilerinin noktalarından. Tek düz kenarda belli olmaz: null.
+export function across(mesh, edges) {
+  const { edgeRanges: r, edgePoints: e } = mesh.userData.picks, mine = new Set(edges), points = [];
+  for (let g = 0; g < r.length; g += 3) if (mine.has(r[g + 2])) for (let i = r[g]; i < r[g] + r[g + 1]; i++) points.push([e[i * 3], e[i * 3 + 1], e[i * 3 + 2]]);
+  if (points.length < 3) return null;
+  const from = (a, b) => b.map((v, k) => v - a[k]), cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], size = v => Math.hypot(...v);
+  const far = f => points.reduce((best, p) => f(p) > f(best) ? p : best), o = points[0], a = from(o, far(p => size(from(o, p)))), n = cross(a, from(o, far(p => size(cross(a, from(o, p))))));
+  return size(n) > size(a) ** 2 * 1e-4 ? n.map(v => v / size(n)) : null;
 }
 // Bir oyuğun hacmi (mm³): ağzı, yüzeylerinin baktığı yöndeki en uç düzlemdir. Tabanı ya da duvarları seçilmediyse 0.
 export function cavity(mesh, faces) {

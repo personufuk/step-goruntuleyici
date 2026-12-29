@@ -1,15 +1,16 @@
 // STEP okuma işi burada, ana ekranı dondurmadan yapılır.
 import { OcctKernel } from './vendor/occt/index.js';
 import { orient, boxOf } from './yon.js?v=2';
+import { setups } from './baglama.js?v=1';
 import { describe, single, pair, anchor } from './olcu.js?v=5';
 
 const WASM = new URL('./vendor/occt/occt-wasm.wasm', import.meta.url);
 const WASM_BYTES = 21533730;
-const APP = self.name.includes('uygulama'), WEAK = self.name.includes('zayif'); // zayif: az bellekli telefon
+const APP = self.name.includes('uygulama'), WEAK = self.name.includes('zayif'), LIGHT = self.name.includes('hafif'); // zayif: az bellekli telefon, hafif: bellek yetmeyince ikinci deneme
 let kernel;
 const shapes = new Map(); // parça no -> { face, edge, vertex }
 const protoShapes = new Map(); // parça no -> şekil
-const faceAreas = new Map(), boxes = new Map(); // parça no -> yüzeylerin yaklaşık alanı, kesin dış kutu
+const faceAreas = new Map(), boxes = new Map(), meshing = new Map(); // parça no -> yüzeylerin yaklaşık alanı, kesin dış kutu, üçgenleme inceliği
 const docs = new Map(); // dosya no -> açık STEP belgesi
 
 // Motor bir adres olarak verilir: baytların kopyası bellekte kalmaz.
@@ -43,6 +44,11 @@ const ready = (async () => {
   postMessage({ type: 'ready' });
 })();
 ready.catch(e => postMessage({ type: 'error', code: 'motor', detail: String(e?.message || e) }));
+
+// Motorun belleği bir kez biterse motor bir daha çalışmaz; ana ekran yeni okuyucu başlatıp dosyaları yeniden okutur.
+let dead = false;
+const full = e => e?.code === 'OUT_OF_MEMORY' || /allocation failed|invalid (string|array buffer|typed array) length|out of memory/i.test(e?.message || '');
+function check(e) { if (full(e) && !dead) { dead = true; postMessage({ type: 'lost' }); } }
 
 function decode(buffer) {
   try { return new TextDecoder('utf-8', { fatal: true }).decode(buffer); }
@@ -103,21 +109,24 @@ function closed(shape) {
 const NO_MESH = { positions: new Float32Array(), normals: new Float32Array(), indices: new Uint32Array(), faceGroups: [], faceGroupsIndexed: [], vertexCount: 0, triangleCount: 0 };
 const DEFAULT = [0.66, 0.69, 0.72];
 
-function load(buffer, file, fresh) {
+// again: ekranda zaten açık olan dosya yeni okuyucuya yeniden okutulur, parçalar gönderilmez.
+function load(buffer, file, fresh, again) {
   const t0 = performance.now();
   if (fresh) {
     for (const d of docs.values()) d.close();
-    for (const m of [shapes, protoShapes, faceAreas, boxes]) m.clear(); docs.clear(); split.clear();
+    for (const m of [shapes, protoShapes, faceAreas, boxes, meshing]) m.clear(); docs.clear(); split.clear();
     kernel.releaseAll();
   }
-  const bytes = buffer.byteLength, doc = kernel.importXCAFFromSTEP(decode(buffer));
+  const bytes = buffer.byteLength, text = decode(buffer), doc = kernel.importXCAFFromSTEP(text);
+  const outside = text.includes('DOCUMENT_FILE') ? [...new Set([...text.matchAll(/DOCUMENT_FILE\s*\(\s*'([^']+\.(?:stp|step))'/gi)].map(m => m[1]))] : []; // montajın başka dosyalarda duran parçaları
   if (self.structuredClone) structuredClone(buffer, { transfer: [buffer] }); // dosyanın kopyası artık gerekmez
   docs.set(file, doc);
   const readMs = performance.now() - t0;
 
   // Ağacı gez: aynı parça kaç kez kullanılırsa kullanılsın bir kez işlenir.
   // nodes: ekrandaki parça listesi { parent, name }; instances: çizilecek parçalar.
-  const instances = [], protos = new Map(), nodes = [];
+  const instances = [], protos = new Map(), nodes = [], order = new Map();
+  const no = target => { if (!order.has(target)) order.set(target, order.size); return order.get(target); }; // dosya yeniden okununca da aynı kalan sıra numarası
   const clean = raw => { const n = raw?.replace(/\s+/g, ' ').trim(); return !n || n.startsWith('=>') || /^(SOLID|ASSEMBLY|COMPOUND|SHELL|COMPSOLID|Open CASCADE.*)$/i.test(n) ? '' : n; };
   // unit: parça listesindeki ürün. Okuyucunun ürünü böldüğü adsız alt şekiller (=>[…]) ürünün kendisine sayılır.
   const walk = (label, parentMatrix, inherited, fallback, parent, owner) => {
@@ -128,25 +137,25 @@ function load(buffer, file, fresh) {
     const matrix = own.isComponent ? mul(parentMatrix, doc.getLocation(label)) : parentMatrix;
     const color = inherited || (own.hasColor && ref != null ? rgb(own.color) : null);
     const node = nodes.push({ parent, name: clean(own.name) || clean(info.name), part: clean(info.name) }) - 1;
-    const unit = owner && own.name?.startsWith('=>') ? owner : { id: `${file}:${target}`, node };
+    const unit = owner && own.name?.startsWith('=>') ? owner : { id: `${file}:${no(target)}`, node };
     const kids = doc.getChildren(target);
     if (kids.length) { for (const k of kids) walk(k, matrix, color, info.hasColor ? rgb(info.color) : fallback, node, unit); return; }
     if (info.shapeHandle == null || !kernel.subShapeCount(info.shapeHandle, 'edge') && !kernel.subShapeCount(info.shapeHandle, 'face')) return; // boş parça
     const base = info.hasColor ? rgb(info.color) : fallback, solids = bodies(info.shapeHandle);
     solids.forEach((shape, i) => {
-      const id = `${file}:${target}/${i}`;
+      const id = `${file}:${no(target)}/${i}`;
       if (!protos.has(id)) protos.set(id, { label: target, shape, color: base });
       instances.push({ proto: id, matrix, color, unit, node: solids.length === 1 ? node : nodes.push({ parent: node, body: i + 1 }) - 1 });
     });
   };
   for (const root of doc.getRoots()) walk(root, IDENTITY, null, null, -1);
-  postMessage({ type: 'read', file, parts: instances.length, unique: protos.size, nodes, readMs });
+  if (!again) postMessage({ type: 'read', file, outside, parts: instances.length, unique: protos.size, nodes, readMs });
 
   const users = new Map();
   for (const i of instances) users.set(i.proto, [...(users.get(i.proto) || []), i]);
 
   const t1 = performance.now();
-  const angular = bytes > 12e6 || WEAK ? 0.55 : 0.4, linear = WEAK ? 0.003 : 0.002;
+  const angular = LIGHT ? 0.7 : bytes > 12e6 || WEAK ? 0.55 : 0.4, linear = LIGHT ? 0.005 : WEAK ? 0.003 : 0.002;
   let done = 0, failed = 0;
   for (const [id, p] of protos) {
     done++;
@@ -156,7 +165,9 @@ function load(buffer, file, fresh) {
       if (solid) {
         const b = kernel.getBoundingBox(p.shape, { precise: false }); // kesin kutu büyük montajda saniyeler alır
         const diag = Math.hypot(b.xmax - b.xmin, b.ymax - b.ymin, b.zmax - b.zmin) || 1;
-        mesh = kernel.meshShape(p.shape, { linearDeflection: diag * linear, angularDeflection: angular });
+        const fine = { linearDeflection: diag * linear, angularDeflection: angular };
+        mesh = kernel.meshShape(p.shape, fine);
+        meshing.set(id, fine);
       }
       const wire = kernel.wireframe(p.shape, solid ? { source: 'triangulation' } : { source: 'curve', deflection: 0.05 });
       const picks = pickData(id, p.shape, mesh, wire);
@@ -165,7 +176,7 @@ function load(buffer, file, fresh) {
         const s = wire.edgeGroups[g] / 3, n = wire.edgeGroups[g + 1] / 3; // gruplar sayı cinsinden, nokta değil
         for (let i = s; i < s + n - 1; i++) lines.push(i, i + 1);
       }
-      if (!mesh.triangleCount && !lines.length) continue;
+      if (again || !mesh.triangleCount && !lines.length) continue;
       const base = p.color || DEFAULT;
       const colors = faceColors(doc, p.label, p.shape, mesh, base);
       const msg = {
@@ -176,9 +187,9 @@ function load(buffer, file, fresh) {
       };
       const buffers = [msg.positions, msg.normals, msg.indices, msg.edgePoints, msg.edgeIndices, colors, picks.faceRanges, picks.edgeRanges, picks.vertices, picks.vertexIds].filter(Boolean).map(a => a.buffer);
       postMessage(msg, [...new Set(buffers)].filter(b => b.byteLength));
-    } catch (e) { failed++; console.warn('parça işlenemedi', e); }
+    } catch (e) { if (full(e)) throw e; failed++; console.warn('parça işlenemedi', e); }
   }
-  postMessage({ type: 'done', file, readMs, meshMs: performance.now() - t1, failed });
+  postMessage(again ? { type: 'revived', file } : { type: 'done', file, readMs, meshMs: performance.now() - t1, failed });
 }
 
 // Yüzeylerin alanı üçgenlerden: yön ararken yeter, tek tek kesin hesaptan çok hızlıdır.
@@ -236,7 +247,7 @@ function forget(file) { // kapatılan dosyanın belleğini bırakır
   for (const [id, s] of shapes) if (id.startsWith(file + ':')) {
     for (const list of [s.face, s.edge, s.vertex]) for (const h of list) kernel.release(h);
     shapes.delete(id);
-    for (const m of [protoShapes, faceAreas, boxes]) m.delete(id);
+    for (const m of [protoShapes, faceAreas, boxes, meshing]) m.delete(id);
   }
   docs.get(file)?.close();
   docs.delete(file);
@@ -250,8 +261,9 @@ function measure({ ask, items }) {
     postMessage({ type: 'measured', ask, singles, anchors: parts.map(anchor), pair: parts.length === 2 ? pair(kernel, ...parts, items.map(i => i.hit)) : null });
   } catch (e) {
     console.warn('ölçülemedi', e);
+    check(e);
     postMessage({ type: 'measured', ask, failed: true });
-  } finally { kernel.releaseSince(mark); }
+  } finally { if (!dead) kernel.releaseSince(mark); }
 }
 
 // Mil olabilecek parçalar için en büyük dış silindirler: { p, d, r }.
@@ -310,31 +322,33 @@ function faces(ids) {
   const axis = ids.flatMap(id => turned(id)).sort((a, b) => b.r - a.r)[0] || null;
   const off = p => { const v = p.map((x, i) => x - axis.p[i]), t = v[0] * axis.d[0] + v[1] * axis.d[1] + v[2] * axis.d[2]; return Math.hypot(...v.map((x, i) => x - axis.d[i] * t)); };
   const along = d => Math.abs(d[0] * axis.d[0] + d[1] * axis.d[1] + d[2] * axis.d[2]) > 1 - 1e-6;
-  const make = () => ({ flat: 0, round: 0, free: 0, found: new Map() }), main = make(), side = make(), tilted = [];
-  for (const id of ids) shapes.get(id).face.forEach((face, n) => {
-    const area = faceAreas.get(id)[n], kind = kernel.surfaceType(face);
-    if (kind === 'plane') { const s = kernel.surfaceData(face), d = unit(arr(s.normal)), to = !axis || along(d) ? main : side; to.flat += area; tilted.push({ d, area, p: arr(s.location) }); return; }
-    if (!['cylinder', 'cone', 'sphere', 'torus'].includes(kind)) { (axis ? side : main).free += area; return; }
+  const make = () => ({ flat: 0, round: 0, free: 0, found: new Map() }), main = make(), side = make(), tilted = [], seen = ids.map(() => []);
+  ids.forEach((id, k) => shapes.get(id).face.forEach((face, n) => {
+    const area = faceAreas.get(id)[n], kind = kernel.surfaceType(face), note = (to, more) => seen[k].push({ n, kind, area, side: to === side, ...more });
+    if (kind === 'plane') { const s = kernel.surfaceData(face), d = unit(arr(s.normal)), to = !axis || along(d) ? main : side; to.flat += area; tilted.push({ d, area, p: arr(s.location) }); note(to, { d: (kernel.shapeOrientation(face) === 'reversed') === s.isDirect ? d.map(v => -v) : d }); return; }
+    if (!['cylinder', 'cone', 'sphere', 'torus'].includes(kind)) { (axis ? side : main).free += area; note(axis ? side : main); return; }
     const s = kernel.surfaceData(face), p = arr(s.location), d = s.axis ? unit(arr(s.axis)) : null;
     const to = !axis || off(p) < 1e-3 * axis.r + 1e-3 && (kind === 'sphere' || d && along(d)) ? main : side;
-    if (kind !== 'cylinder') { to[kind === 'cone' || to === main && axis ? 'round' : 'free'] += area; return; }
+    if (kind !== 'cylinder') { to[kind === 'cone' || to === main && axis ? 'round' : 'free'] += area; note(to); return; }
     if ((kernel.shapeOrientation(face) === 'reversed') === s.isDirect) { // delik: yarım yüzeyler birleşir
       const uv = kernel.uvBounds(face), t = p[0] * d[0] + p[1] * d[1] + p[2] * d[2], foot = p.map((v, i) => v - d[i] * t), sign = d[d.findIndex(v => Math.abs(v) > 1e-6)] < 0 ? -1 : 1;
       const key = [...foot, ...d.map(v => v * sign * 100), s.radius].map(v => Math.round(v * 100) || 0).join(), h = to.found.get(key) || { r: s.radius, d, area: 0, sweep: 0 };
       h.area += area; h.sweep += uv.uMax - uv.uMin;
       to.found.set(key, h);
-    } else to.round += area;
+      note(to, { d, bore: h });
+    } else { to.round += area; note(to, { d }); }
+  }));
+  // Bağlama sayısı gövde gövde bulunur, en çoğu alınır. Ekrana çizilen üçgenler kullanılır.
+  const loads = { all: 0, side: 0 };
+  ids.forEach((id, k) => {
+    const found = setups(kernel.meshShape(protoShapes.get(id), meshing.get(id)), seen[k].map(f => ({ ...f, hole: f.bore?.sweep > Math.PI * 1.9 })));
+    for (const n of ['all', 'side']) loads[n] = Math.max(loads[n], found[n].length);
   });
-  // Bloğun kaç ayrı yönden işlendiği: delik eksenleri ve belirgin eğik yüzeyler. Pah kadar küçük eğik yüzey yön saymaz.
-  const ways = [], meet = (a, b) => Math.abs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2]), way = d => { if (!ways.some(w => meet(w, d) > 0.9999)) ways.push(d); };
-  for (const h of [...main.found.values(), ...side.found.values()]) if (h.sweep > Math.PI * 1.9) way(h.d);
-  const all = [main, side].reduce((n, f) => n + f.flat + f.round + f.free, 0), [first] = ways;
-  if (first) for (const { d, area } of tilted) if (area > all * 0.02 && meet(d, first) > 0.01 && meet(d, first) < 0.9999) way(d);
   // Bloğun düz yüzeyleri: face: en geniş yöndeki alın ve tabanlar, edge: parçanın dış çevresi, wall: cep ve basamak duvarları.
   const sort = () => {
     const groups = [];
     for (const { d, area, p } of tilted) {
-      let g = groups.find(o => meet(o.d, d) > 0.9999);
+      let g = groups.find(o => Math.abs(o.d[0] * d[0] + o.d[1] * d[1] + o.d[2] * d[2]) > 0.9999);
       if (!g) groups.push(g = { d, total: 0, list: [] });
       g.total += area; g.list.push([g.d[0] * p[0] + g.d[1] * p[1] + g.d[2] * p[2], area]);
     }
@@ -350,7 +364,7 @@ function faces(ids) {
     for (const { r, area, sweep } of found.values()) if (sweep > Math.PI * 1.9) f.holes.push([r * 2, area / (2 * Math.PI * r), 1]); else f.round += area;
     return f;
   };
-  return { main: { ...close(main), ways: Math.min(ways.length, 5), flats: sort() }, side: axis ? close(side) : null };
+  return { main: { ...close(main), loads: Math.min(6, Math.max(2, loads.all)), flats: sort() }, side: axis ? { ...close(side), loads: Math.min(6, Math.max(1, loads.side)) } : null };
 }
 
 /* ---------- teklif için parça üzerinde seçim ---------- */
@@ -359,19 +373,19 @@ function around(shape, edge) {
   if (holders.shape !== shape) holders = { shape, ...kernel.ancestorsIndexed(shape, 'edge', 'face') };
   return [...holders.values.slice(holders.offsets[edge], holders.offsets[edge + 1])];
 }
-// Dokunulan kenardan geçen kapalı konturlar, büyük yüzeyinki önce. edge -1: en büyük düz yüzeyin dış konturu.
+// Dokunulan kenardan geçen kapalı konturlar, büyük yüzeyinki önce.
 // walls: kontura dik duvarlar, kesim kalınlığı onlardan okunur. single: yalnız dokunulan kenar.
 function contours({ part, edge, single }) {
   const mark = kernel.checkpoint(), shape = protoShapes.get(part), { face } = shapes.get(part), areas = faceAreas.get(part);
   const arr = v => Array.isArray(v) ? v : [v.x, v.y, v.z], big = (a, b) => areas[b] - areas[a];
   try {
-    const flat = (edge < 0 ? face.map((_, i) => i) : [...new Set(around(shape, edge))]).filter(f => kernel.surfaceType(face[f]) === 'plane').sort(big);
+    const flat = [...new Set(around(shape, edge))].filter(f => kernel.surfaceType(face[f]) === 'plane').sort(big);
     const out = [];
-    for (const f of edge < 0 ? flat.slice(0, 1) : flat) {
-      const lists = single ? [[edge]] : (edge < 0 ? [kernel.outerWire(face[f])] : kernel.getSubShapes(face[f], 'wire')).map(w => [...new Set(kernel.subShapesIndexed(shape, w, 'edge'))].filter(e => e >= 0)).filter(l => edge < 0 || l.includes(edge));
+    for (const f of flat) {
+      const lists = single ? [[edge]] : kernel.getSubShapes(face[f], 'wire').map(w => [...new Set(kernel.subShapesIndexed(shape, w, 'edge'))].filter(e => e >= 0)).filter(l => l.includes(edge));
       for (const edges of lists) out.push({ edges, area: areas[f], normal: arr(kernel.surfaceData(face[f]).normal), walls: [...new Set(edges.flatMap(e => around(shape, e)))].filter(w => w !== f) });
     }
-    return out.length ? out : edge < 0 ? [] : [{ edges: [edge], area: 0, normal: null, walls: [] }];
+    return out.length ? out : [{ edges: [edge], area: 0, normal: null, walls: [] }];
   } finally { kernel.releaseSince(mark); }
 }
 // Seçilenlerin kesin toplamı. Yüzeyde alan ve birbirine değen yüzey öbekleri, kenarda uzunluk.
@@ -405,6 +419,7 @@ async function volumes(ids) {
   while (waiting.length) {
     busy = waiting.shift();
     try { await (busy.unit ? sizes(busy) : mass(busy)); } catch (e) { console.warn('hesap', e); }
+    if (dead) return;
     await rest();
   }
   busy = null;
@@ -417,13 +432,15 @@ async function sizes({ unit, ids }) {
     if (!shape) return;
     if (boxes.has(id)) continue;
     let box = null, round = [];
-    try { box = boxOf(kernel, [bodyOf(id)]); boxes.set(id, box); round = turned(id); } catch (e) { console.warn('dış ölçü', e); }
+    try { box = boxOf(kernel, [bodyOf(id)]); boxes.set(id, box); round = turned(id); } catch (e) { console.warn('dış ölçü', e); check(e); }
+    if (dead) return;
     postMessage({ type: 'size', id, box, round });
     await rest();
   }
   if (!ids.every(id => protoShapes.has(id))) return;
   let turn = { failed: true };
-  try { turn = orient(kernel, ids.map(bodyOf)); } catch (e) { console.warn('yön', e); }
+  try { turn = orient(kernel, ids.map(bodyOf)); } catch (e) { console.warn('yön', e); check(e); }
+  if (dead) return;
   postMessage({ type: 'oriented', unit, ...turn });
 }
 // Hacim ve alan. Büyük parçada saniyeler sürer: gövde gövde ve yüzey yüzey toplanır, arada beklenir.
@@ -437,37 +454,40 @@ async function mass(id) {
     if (closed(shape)) {
       for (const body of bodies(shape)) { volume += kernel.getVolume(body); if (!await pause()) return; }
     }
-  } catch (e) { console.warn('hacim', e); }
+  } catch (e) { console.warn('hacim', e); check(e); }
+  if (dead) return;
   postMessage({ type: 'volume', id, volume: Math.abs(volume), area });
 }
 
 onmessage = async ({ data }) => {
   try { await ready; } catch { return; }
+  if (dead) return;
   if (data.ask) { measure(data); asked = performance.now(); return; }
   if (data.choose) { // teklif: dokunulan kenarın konturları ya da seçilenlerin toplamı
     const { ask, contour, sum } = data.choose;
     try { postMessage({ type: 'chosen', ask, ...(contour ? { contours: contours(contour) } : { sums: sums(sum) }) }); }
-    catch (e) { console.warn('seçim', e); postMessage({ type: 'chosen', ask, failed: true }); }
+    catch (e) { console.warn('seçim', e); check(e); postMessage({ type: 'chosen', ask, failed: true }); }
     asked = performance.now();
     return;
   }
   if (data.brep) { // teknik resim için parçanın kopyası
     try { const brep = new Uint8Array(kernel.toBREPBinary(protoShapes.get(data.brep))); postMessage({ type: 'brep', brep }, [brep.buffer]); }
-    catch (e) { postMessage({ type: 'brep', detail: String(e?.message || e) }); }
+    catch (e) { check(e); postMessage({ type: 'brep', detail: String(e?.message || e) }); }
     return;
   }
   if (data.faces) { // teklif: işleme süresi için
     const { unit, ids } = data.faces;
     if (!ids.every(id => shapes.has(id))) return;
     let form = null;
-    if (ids.length === 1) try { form = outline(ids[0]); } catch (e) { console.warn('şekil', e); }
+    if (ids.length === 1) try { form = outline(ids[0]); } catch (e) { console.warn('şekil', e); check(e); }
+    if (dead) return;
     if (data.faces.only) return postMessage({ type: 'outline', unit, form });
     try { postMessage({ type: 'faces', unit, form, ...faces(ids) }); }
-    catch (e) { console.warn('yüzey dökümü', e); postMessage({ type: 'faces', unit, main: { flat: ids.reduce((n, id) => n + faceAreas.get(id).reduce((a, b) => a + b, 0), 0), round: 0, free: 0, holes: [] }, side: null }); }
+    catch (e) { console.warn('yüzey dökümü', e); check(e); if (!dead) postMessage({ type: 'faces', unit, main: { flat: ids.reduce((n, id) => n + faceAreas.get(id).reduce((a, b) => a + b, 0), 0), round: 0, free: 0, holes: [] }, side: null }); }
     return;
   }
   if (data.volumes) return volumes(data.volumes);
   if (data.forget) return forget(data.forget);
-  try { load(data.buffer, data.file, data.fresh); }
-  catch (e) { postMessage({ type: 'error', code: 'dosya', file: data.file, detail: String(e?.message || e) }); }
+  try { load(data.buffer, data.file, data.fresh, data.again); }
+  catch (e) { if (full(e)) dead = true; postMessage({ type: 'error', again: data.again, code: dead ? 'bellek' : 'dosya', file: data.file, detail: String(e?.message || e) }); }
 };

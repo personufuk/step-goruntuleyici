@@ -13,12 +13,14 @@ Dosya cihazda işlenir, hiçbir sunucuya yüklenmez.
 - `worker.js`: STEP okuma, arka planda çalışır
 - `olcu.js`: ölçü hesapları (mesafe, çap, yarıçap, açı), kesin geometriden
 - `kesit.js`: kesit görünüşü (düzlemle kesme, taralı dolgu)
+- `satir.js`: uzun listelerin satırlarını kaydırdıkça yazar
 - `ayir.js`: patlatılmış görünüm (parçaların ayrılacağı yerler)
 - `dil.js`: bütün yazılar, Türkçe ve İngilizce (açılış ekranındaki ve Bilgi'deki TR | EN düğmesi)
 - `yon.js`: eğik modellenmiş parçanın kendi yönü ve gerçek dış ölçüsü
 - `liste.js`, `excel.js`: parça listesi, PDF ve formüllü Excel
 - `teklif.js`, `sure.js`: parça fiyatı, teklif çıktıları ve işleme süresi tahmini (kesme değerlerinin kaynakları `sure.js` içinde)
 - `ayar.js`: Ayarlar ekranı (genel, birim fiyatlar, firma bilgisi ve logo), yalnız cihazda saklanır
+- `baglama.js`: parçanın kaç bağlamada işleneceği (takımın girebildiği yönler)
 - `tani.js`: standart parçayı (civata, Schunk, Fibro vb.) adından ve şeklinden tanıma
 - `secim.js`: teklif için seçilen yüzey ve konturlardan oyuk hacmi ve kesim kalınlığı
 - `geri.js`: gizleme, renk, malzeme ve teklif değişikliklerini geri alma
@@ -26,7 +28,8 @@ Dosya cihazda işlenir, hiçbir sunucuya yüklenmez.
 - `son.js`: son açılan 3 dosya, yalnız cihazda saklanır
 - `cizim.js`, `resim.js`: teknik resim ve PDF
 - `tools/dil-denetim.mjs`: iki dilde eksik metin denetimi, her değişiklikten sonra çalıştırılır (`node tools/dil-denetim.mjs`)
-- `tasi.js`: bellek yetmeyip sayfa yeniden başlarsa yarım kalan büyük dosyayı bir kez daha açar
+- `tasi.js`: bellek yetmeyip sayfa yeniden başlarsa yarım kalan büyük dosyayı sade ayrıntıyla bir kez daha açar
+- Sayfa kapanmadan yalnız okuyucunun belleği biterse `app.js` (`short`, `gone`) temiz okuyucu başlatır, açık dosyaları ona yeniden okutur
 - `sw.js`: internetsiz kullanım
 - `uygulama.js`: sayfa Android uygulamasının içindeyken telefonla konuşan bölüm (paylaşma, kaydetme, gelen dosya, geri tuşu); tarayıcıda çalışmaz
 - `android/`: Android uygulaması. Aynı sayfayı paketin içinden açar, internet izni yoktur. `android/paketle.sh cikti.apk` ile hazırlanır, gerekenler dosyanın başında yazar

@@ -129,6 +129,7 @@ def main():
     say('Success' in adb('install', '-r', APK, timeout=240), 'kuruldu')
     for f in ('ornek-parca.stp', 'ornek-montaj.stp'): adb('push', f'{SAMPLES}/{f}', f'/sdcard/Download/{f}')
     sh('am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/ornek-parca.stp')
+    sh('am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/ornek-montaj.stp')
     engine = re.search(r'versionName=(\S+)', sh('dumpsys package com.google.android.webview') + sh('dumpsys package com.android.webview') + sh('dumpsys package com.android.chrome'))
     engine = engine.group(1) if engine else '?'
     say(True, 'WebView', engine)
@@ -204,6 +205,29 @@ def main():
     keep('#bomExcel', b'PK', '.xlsx')
     sh('input keyevent 4'); time.sleep(1); sh('input keyevent 4'); time.sleep(1)
 
+    # Teklif: fiyat gir, hesapla
+    js("document.getElementById('quoteBtn').click()"); time.sleep(1.5)
+    say(js("document.querySelectorAll('#quoteRows .item').length") > 0 or shown('quoteForm'), 'teklif açıldı')
+    if not shown('quoteForm'): tap('#quoteRows .item button'); time.sleep(1)
+    js("document.querySelector('#quoteMaterials button').click()"); time.sleep(1)
+    js("document.getElementById('quoteGo').click()")
+    say(wait(lambda: js("document.querySelectorAll('#quoteTimes *').length") > 0, 60), 'işleme süresi hesaplandı', js("document.getElementById('quoteTimes').textContent.slice(0,120)"))
+    shot('7-teklif')
+    for _ in range(4):
+        if shown('quote'): sh('input keyevent 4'); time.sleep(1)
+    say(not shown('quote'), 'geri tuşu teklifi kapattı')
+
+    # STEP olarak farklı kaydet: klasör seçerken uygulama arka plana geçer, model ve bilgiler durmalı
+    js("document.getElementById('keepAsBtn').click()"); time.sleep(1.5)
+    js("document.getElementById('keepName').value='deneme-kayit'"); shot('7-kaydet'); tap('#keepGo')
+    wait(lambda: 'documentsui' in top().lower(), 20)
+    ok = tap_text('save|kaydet', 20); wait(lambda: PKG in top(), 15); time.sleep(3)
+    saved = sh('find /sdcard/ -type f -name "deneme-kayit*" 2>/dev/null').splitlines()
+    text = adb('exec-out', 'cat', saved[0], binary=True) if saved else b''
+    say(ok and text.startswith(b'ISO-10303-21') and b'/*CADSTEP1' in text, 'STEP olarak kaydedildi', f'{saved} {len(text)} bayt')
+    say(js(OPEN) and 'deneme-kayit' in js("document.getElementById('fname').textContent"), 'kaydettikten sonra model açık', js("document.getElementById('fname').textContent"))
+    if shown('keep'): sh('input keyevent 4'); time.sleep(1)
+
     # Not: klavye, yazı ve resim
     tap('#viewBtn'); time.sleep(0.5); tap('#notes'); time.sleep(0.7); tap('[data-tool=text]'); time.sleep(0.5)
     x, y = js("[innerWidth*devicePixelRatio/2,innerHeight*devicePixelRatio*0.35]")
@@ -243,7 +267,7 @@ def main():
 
     # Uygulama kapalıyken telefonun kendi Dosyalar uygulamasından açma
     sh(f'am force-stop {PKG}')
-    sh('rm -f /sdcard/Download/ornek-parca-*') # az önce kaydedilenler; aranan dosya listenin altında kalmasın
+    sh('rm -f /sdcard/Download/ornek-parca-* /sdcard/Download/deneme-kayit*') # az önce kaydedilenler; aranan dosya listenin altında kalmasın
     sh("am start -W -a android.intent.action.VIEW -d content://com.android.externalstorage.documents/document/primary%3ADownload -t vnd.android.document/directory")
     time.sleep(3)
     if tap_text(r'ornek-parca\.stp', 15):
@@ -278,7 +302,7 @@ def main():
         time.sleep(2)
         busy = not js("document.getElementById('busy').hidden")
         kill_page(); time.sleep(3)
-        say(not busy or wait(lambda: js(OPEN), 240, 2), 'yarım kalan montaj kendiliğinden açıldı', f'açılırken kapatıldı: {busy}')
+        say(not busy or wait(lambda: js(OPEN), 240, 2), 'yarım kalan montaj kendiliğinden açıldı', f'açılırken kapatıldı: {busy}; ' + str(js("document.getElementById('failTitle').textContent")))
     log = adb('logcat', '-d', timeout=60)
     crash = [l for l in log.splitlines() if 'FATAL EXCEPTION' in l or f'ANR in {PKG}' in l]
     say(not crash, 'çökme ya da donma kaydı yok', crash[:3] or '')
