@@ -159,7 +159,7 @@ def main():
     # Gizlilik politikası uygulamanın içinde, internetsiz açılmalı
     js("document.querySelector('#start footer a').click()")
     say(wait(lambda: 'Horizonsmith' in js("document.getElementById('license').hidden?'':document.getElementById('licenseText').textContent"), 15), 'gizlilik politikası açıldı')
-    shot('1-gizlilik'); sh('input keyevent 4'); time.sleep(1)
+    time.sleep(1.5); shot('1-gizlilik'); sh('input keyevent 4'); time.sleep(1)
     say(not shown('license') and PKG in top(), 'geri tuşu gizlilik politikasını kapattı')
 
     # Telefonun kendi dosya seçicisinden

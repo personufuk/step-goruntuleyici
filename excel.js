@@ -20,16 +20,16 @@ const safe = s => String(s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\uff
 export const column = n => (n > 25 ? String.fromCharCode(64 + Math.floor(n / 26)) : '') + String.fromCharCode(65 + n % 26);
 
 // Hücre görünüşleri; sıra, styles.xml içindeki sıradır. Sonu In olanlar mavidir: elle değiştirilecek değerler.
-export const STYLE = { plain: 0, title: 1, head: 2, text: 3, whole: 4, two: 5, three: 6, sumText: 7, sumWhole: 8, sumThree: 9, any: 10, anyIn: 11, wholeIn: 12, starIn: 13, sumTwo: 14, twoIn: 15, strong: 16 };
+export const STYLE = { plain: 0, title: 1, head: 2, text: 3, whole: 4, two: 5, three: 6, sumText: 7, sumWhole: 8, sumThree: 9, any: 10, anyIn: 11, wholeIn: 12, starIn: 13, sumTwo: 14, twoIn: 15, strong: 16, small: 17 };
 const styles = () => {
   const xf = (font, fill, border, format, align) => `<xf numFmtId="${format}" fontId="${font}" fillId="${fill}" borderId="${border}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center" ${align}/></xf>`;
   const side = s => `<${s} style="thin"><color rgb="FFB4B8BC"/></${s}>`, wrap = 'wrapText="1"', left = 'horizontal="left" indent="1" ', right = 'horizontal="right" indent="1"';
-  return `<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="2"><numFmt numFmtId="164" formatCode="#,##0.000"/><numFmt numFmtId="165" formatCode="General&quot; *&quot;"/></numFmts>
+  return `<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="3"><numFmt numFmtId="164" formatCode="[=0]0.000;[&lt;0.01]0.000000;#,##0.000"/><numFmt numFmtId="165" formatCode="General&quot; *&quot;"/><numFmt numFmtId="166" formatCode="[=0]0.00;[&lt;0.1]0.00000;#,##0.00"/></numFmts>
 <fonts count="4"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="16"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><sz val="11"/><color rgb="FF0B57D0"/><name val="Calibri"/></font></fonts>
 <fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE9EBEC"/></patternFill></fill></fills>
 <borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border>${['left', 'right', 'top', 'bottom'].map(side).join('')}<diagonal/></border></borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="17">${[xf(0, 0, 0, 0, ''), xf(1, 0, 0, 0, ''), xf(2, 2, 1, 0, 'horizontal="center" ' + wrap), xf(0, 0, 1, 0, left + wrap), xf(0, 0, 1, 1, right), xf(0, 0, 1, 4, right), xf(0, 0, 1, 164, right), xf(2, 2, 1, 0, left), xf(2, 2, 1, 1, right), xf(2, 2, 1, 164, right), xf(0, 0, 1, 0, right), xf(3, 0, 1, 0, right), xf(3, 0, 1, 1, right), xf(3, 0, 1, 165, right), xf(2, 2, 1, 4, right), xf(3, 0, 1, 4, right), xf(2, 0, 0, 0, '')].join('')}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+<cellXfs count="18">${[xf(0, 0, 0, 0, ''), xf(1, 0, 0, 0, ''), xf(2, 2, 1, 0, 'horizontal="center" ' + wrap), xf(0, 0, 1, 0, left + wrap), xf(0, 0, 1, 1, right), xf(0, 0, 1, 4, right), xf(0, 0, 1, 164, right), xf(2, 2, 1, 0, left), xf(2, 2, 1, 1, right), xf(2, 2, 1, 164, right), xf(0, 0, 1, 0, right), xf(3, 0, 1, 0, right), xf(3, 0, 1, 1, right), xf(3, 0, 1, 165, right), xf(2, 2, 1, 4, right), xf(3, 0, 1, 4, right), xf(2, 0, 0, 0, ''), xf(0, 0, 1, 166, right)].join('')}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
 };
 
 // Sayfanın başına firma bilgisi: logo soldaki iki sütunun üstünde, yazılar onun yanında. Firma girilmediyse satır eklenmez.

@@ -92,7 +92,7 @@ body{font-family:Sofia,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font
 /* açılış */
 #start{top:calc(var(--top) + 2px);left:calc(var(--left) + 2px);right:calc(var(--right) + 2px);bottom:calc(var(--bottom) + 2px);padding:0;gap:0;text-align:left;align-items:stretch}
 #start>#hero{margin:auto 0;padding:20px;display:grid;justify-items:start;gap:12px}
-#start #hero svg{width:min(100%,38vh,330px);height:auto;justify-self:center;margin-bottom:12px}
+#start #hero svg{width:min(100%,calc((100vh - var(--st) - var(--sb))*.3),330px);height:auto;justify-self:center;margin-bottom:12px}
 h1{font-size:clamp(32px,10.4vw,44px);line-height:1.02;font-weight:700;letter-spacing:-.01em}
 #hero p{font-size:18px;max-width:32em}
 #start>#entry{margin:0;display:block;justify-items:stretch;background:var(--bar);border-top:2px solid var(--ink)}
@@ -258,3 +258,7 @@ html,body{touch-action:pan-x pan-y;overscroll-behavior:none}
 @media(min-width:560px) and (max-height:520px){#draw{grid-template-rows:auto auto minmax(0,1fr)}#draw .pro{grid-column:1/-1}}
 #quoteForm .pro{border:0;padding:0 0 8px}#quoteForm .body>*{min-width:0;max-width:100%}#quoteForm select{width:100%;min-width:0}
 #quoteLines{grid-template-columns:minmax(0,1fr) max-content}#quoteLines dt{overflow-wrap:anywhere}#quoteForm .more select+.choice{margin-top:8px}
+/* kaydırılan yazı, çentik ve durum çubuğu payında görünmesin */
+:is(#quoteForm,#settings,#legal,#license) header::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:var(--st);background:var(--bar)}
+/* Geometrisi gereği seçilemeyen hammadde türü; dokununca nedeni yazılır. */
+.kinds button[aria-disabled=true]{color:var(--soft);border-style:dashed}#quoteTypeNote,#bomTypeNote{margin:8px 0 0;max-width:none;font-size:14px;color:var(--accent)}#quoteTypeNote:empty,#bomTypeNote:empty,#quoteForm:is(.std,.many) #quoteTypeNote{display:none}
