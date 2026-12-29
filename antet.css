@@ -248,3 +248,4 @@ html,body{touch-action:pan-x pan-y;overscroll-behavior:none}
 #settings select{width:100%;min-height:48px;font:inherit;color:inherit;background:var(--bar);border:1px solid var(--ink);border-radius:0;padding:0 10px}
 .stuff{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.stuff #own_material,.stuff button{grid-column:1/-1}.stuff input{min-width:0;width:100%}.stuff button{min-height:48px}#own_note:empty{display:none}#own_note{color:var(--accent)}#settings .wide small{display:block;font-size:14px;color:var(--soft)}
 [data-own][data-name="+"]{color:var(--accent);font-weight:600}
+#asideTools.three{grid-template-columns:1.3fr 1.2fr 1fr}#asideTools.three button{padding:0 4px;font-size:15px;line-height:1.15}

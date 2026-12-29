@@ -256,7 +256,7 @@ export class Quote {
     $('quoteTimes').replaceChildren(...timed.flatMap(k => {
       const title = document.createElement('b'), list = document.createElement('dl'), p = w.time[k];
       title.textContent = k === 'turn' ? t('Tornalama süresi') : t('Frezeleme süresi');
-      for (const [name, v] of [[t('Kaba operasyonlar'), p.rough], [t('Finiş operasyonlar'), p.finish], [t('Delik operasyonları'), p.holes], [t('Bağlama ve sıfırlama ({n} × {dk} dk)', { n: p.loads, dk: p.clamp }), p.setup], [t('Diğer (çapak, ölçme vb.)'), p.other], [t('TOPLAM'), p.min]]) {
+      for (const [name, v] of [[t('Kaba operasyonlar'), p.rough], [t('Finiş operasyonlar'), p.finish], [t('Delik operasyonları'), p.holes], [t('Bağlama ve sıfırlama ({n} × {dk} dk)', { n: p.loads, dk: p.clamp }), p.setup], [t('Diğer (markalama, paketleme, sevkiyat vb.)'), p.other], [t('TOPLAM'), p.min]]) {
         const a = document.createElement('dt'), b = document.createElement('dd');
         a.textContent = name; b.textContent = `${minutes(v)} ${t('dk')}`;
         list.append(a, b);

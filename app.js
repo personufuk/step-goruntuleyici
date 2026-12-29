@@ -13,7 +13,7 @@ import { Saver, open as openRecord } from './kaydet.js?v=5';
 import { recent, remember as keepRecent, take, clearRecent } from './son.js?v=1';
 import { MATERIALS, addMaterial, settings, KINDS, kinds, addKind, prices, priced, setPrices, percent, WORKS, amount, openSettings, connectSettings, showSettings } from './ayar.js?v=5';
 import { Undo } from './geri.js?v=1';
-import { indexOf, thickness, cavity } from './secim.js?v=1';
+import { indexOf, thickness, across, cavity } from './secim.js?v=2';
 import { remember, forget, unfinished } from './tasi.js?v=2';
 import { t, today, translatePage, setLanguage, language, LOCALE } from './dil.js?v=13';
 
@@ -644,7 +644,7 @@ $('startSettings').onclick = $('infoSettings').onclick = () => openSettings();
 
 /* ---------- teklif ve listeden parçaya bakma, parça üzerinde seçim ---------- */
 // Yalnız o parça görünür; dönünce görünüm eskisi gibi olur. job yoksa yalnız bakılır.
-// items: seçilen yüzeyler { mesh, face } ya da konturlar { mesh, edges, thick, options, at }.
+// items: seçilen yüzeyler { mesh, face } ya da konturlar { mesh, edges, thick, n: düzleminin yönü, walls }. options: son dokunulan kenardan geçen konturlar.
 let aside = null;
 function lookAt(r, more) {
   const [{ key, ids }] = r.units, all = allParts().filter(m => drawable(m) && partList.app.group(m) === key), [first] = all;
@@ -664,7 +664,7 @@ function peek(r, label, back) { lookAt(r, { label, back }); }
 function choose(r, job, title, sel, done) {
   lookAt(r, { job, title, back: done, edge: job === 'wire', kept: sel });
   const mesh = b => aside.meshes.find(m => m.userData.picks.id === aside.ids[b]);
-  if (sel?.at) aside.items = sel.at.flatMap(([b, list, thick]) => !mesh(b) ? [] : aside.edge ? [{ mesh: mesh(b), edges: list, thick }] : list.map(face => ({ mesh: mesh(b), face })));
+  if (sel?.at) aside.items = sel.at.flatMap(([b, list, thick]) => !mesh(b) ? [] : aside.edge ? [{ mesh: mesh(b), edges: list, thick: thickness(mesh(b), across(mesh(b), list), aside.meshes) || thick }] : list.map(face => ({ mesh: mesh(b), face })));
   if (sel?.all) aside.items = everyFace();
   aside.own = sel?.thick ?? null;
   total();
@@ -685,7 +685,7 @@ function closeAside(result) {
 }
 const everyFace = () => aside.meshes.flatMap(mesh => { const f = mesh.userData.picks.faceRanges, faces = new Set(); for (let g = 2; g < f.length; g += 3) faces.add(f[g]); return [...faces].map(face => ({ mesh, face })); });
 const same = (a, b) => a.mesh === b.mesh && a.face === b.face && String(a.edges) === String(b.edges);
-function change(items) { aside.past.push({ items: aside.items, own: aside.own }); aside.items = items; aside.own = null; total(); }
+function change(items, options = null) { aside.past.push({ items: aside.items, own: aside.own, options: aside.options }); Object.assign(aside, { items, options, own: null }); total(); }
 function dropGlow() { if (aside?.glow) { scene.remove(aside.glow); for (const o of aside.glow.children) { o.geometry.dispose(); o.material.dispose(); } aside.glow = null; } }
 function paintAside() {
   dropGlow();
@@ -721,12 +721,37 @@ function onChosen(m) {
     aside.sum = aside.edge ? { length: value, area: m.sums.reduce((n, s, i) => n + s.value * (aside.items[i].thick || 0), 0) } : { area: value, volume: aside.job === 'sink' ? m.sums.reduce((n, s, i) => n + s.groups.reduce((v, g) => v + cavity(aside.groups[i][0], g), 0), 0) : 0 };
     return showAside();
   }
-  const mesh = aside.tapped, options = (m.contours || []).map(c => ({ mesh, edges: c.edges, thick: thickness(mesh, c) }));
+  const mesh = aside.tapped, options = (m.contours || []).map(c => cutOf(mesh, c));
   if (!options.length) return showAside(t('Burada kontur bulunamadı. Başka bir kenara dokun.'));
-  // Aynı kenara yeniden dokununca sıradaki kontura geçilir, seçenek kalmayınca seçim kalkar.
-  const now = aside.items.findIndex(i => options.some(o => same(o, i))), rest = aside.items.filter((_, i) => i !== now);
-  const next = now < 0 ? options[0] : aside.outer ? options[0] : options[options.findIndex(o => same(o, aside.items[now])) + 1];
-  change(next ? [...rest, next] : rest);
+  // Tel hep aynı yöndedir: önceki konturlarla aynı düzleme bakan seçenek önce gelir, yoksa en büyük yüzeyinki.
+  const n = aside.items.find(i => i.n)?.n, best = (n && options.find(o => parallel(o.n, n))) || options[0];
+  const rest = aside.items.filter(i => !sameCut(i, best)), again = rest.length < aside.items.length && !aside.outer;
+  change(again ? rest : [...rest, best], again ? null : options);
+}
+const parallel = (a, b) => !!a && !!b && Math.abs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) > 0.9999;
+const cutOf = (mesh, { edges, normal, walls }) => { const n = normal && new THREE.Vector3(...normal).normalize().toArray(); return { mesh, edges, n, walls, thick: thickness(mesh, n, aside.meshes) }; };
+// Aynı kontur ya da aynı kesimin öbür yüzdeki konturu: aynı duvarlardan geçer, ikinci kez sayılmaz.
+function sameCut(a, b) {
+  if (a.mesh !== b.mesh) return false;
+  if (same(a, b)) return true;
+  const shared = parallel(a.n, b.n) && a.walls ? b.walls.filter(w => a.walls.includes(w)).length : 0;
+  return shared > 0 && shared * 2 >= Math.max(a.walls.length, b.walls.length);
+}
+// Son dokunulan kenardan başka kontur da geçiyorsa sıradakine geçer.
+function nextCut() {
+  const { options, items } = aside, now = options.findIndex(o => items.includes(o)), next = options[(now + 1) % options.length];
+  change(items.map(i => i === options[now] ? next : i).filter(i => i === next || !sameCut(i, next)), options);
+}
+// Dokunulan noktanın konturun ekrandaki çizgisine uzaklığı, piksel.
+function reach({ mesh, edges }, x, y) {
+  const { edgeRanges: r, edgePoints: e } = mesh.userData.picks, mine = new Set(edges);
+  let best = Infinity;
+  for (let g = 0; g < r.length; g += 3) if (mine.has(r[g + 2])) for (let i = r[g], last = null; i < r[g] + r[g + 1]; i++) {
+    const [bx, by] = toScreen(new THREE.Vector3().fromArray(e, i * 3).applyMatrix4(mesh.matrixWorld));
+    if (last) { const [ax, ay] = last, dx = bx - ax, dy = by - ay, k = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1))); best = Math.min(best, Math.hypot(x - ax - k * dx, y - ay - k * dy)); }
+    last = [bx, by];
+  }
+  return best;
 }
 function tapAside(x, y) {
   if (!aside.job) return;
@@ -734,6 +759,9 @@ function tapAside(x, y) {
   const p = pick(x, y);
   tool.kind = '';
   if (!p || p.cap) return showAside(aside.edge ? t('Burada kenar yok. Biraz yakınlaştırıp yeniden dene.') : t('Modelin üstüne dokun.'));
+  // Seçili kontura dokunuldu mu: dokunulan kenar onun değilse bile çizgisi parmağın altındaysa odur.
+  const near = aside.edge ? aside.items.map(i => [i, reach(i, x, y)]).sort((a, b) => a[1] - b[1])[0] : null, hit = near && near[1] < 12 && near[1] < reach({ mesh: p.mesh, edges: [p.index] }, x, y) + 5 ? near[0] : null;
+  if (hit) return change(aside.items.filter(i => i !== hit)); // seçili kontura yeniden dokununca seçim kalkar
   if (aside.edge) return asking({ contour: { part: p.mesh.userData.picks.id, edge: p.index, single: aside.single } }, p.mesh);
   const item = { mesh: p.mesh, face: p.index }, rest = aside.items.filter(i => !same(i, item));
   change(rest.length < aside.items.length ? rest : [...aside.items, item]);
@@ -748,7 +776,7 @@ function showAside(note = '') {
   const flat = v => fmt(v, 2), thick = !edge || !sum ? null : aside.own ?? (sum.area ? sum.area / sum.length : null);
   $('asideLead').textContent = !count ? '–' : !sum ? '…' : edge ? thick ? `${flat(sum.length * thick)} mm²` : '–' : job === 'sink' ? sum.volume ? `${flat(sum.volume / 1000)} cm³` : '–' : job === 'coat' ? `${flat(sum.area / 1e4)} dm²` : `${flat(sum.area / 100)} cm²`;
   let text = note;
-  if (!text && !count) text = edge ? t('Kesilecek konturun bir kenarına dokun. Başka kontur seçilirse aynı kenara yeniden dokun.') : job === 'sink' ? t('Erozyonla açılacak cebin tabanına ve bütün yan duvarlarına dokun.') : t('İşlenecek yüzeylere tek tek dokun.');
+  if (!text && !count) text = edge ? t('Kesilecek konturun bir kenarına dokun. Kaldırmak için yeniden dokun.') : job === 'sink' ? t('Erozyonla açılacak cebin tabanına ve bütün yan duvarlarına dokun.') : t('İşlenecek yüzeylere tek tek dokun.');
   if (!text && !sum) text = t('Hesaplanıyor');
   if (!text && edge) text = thick ? t('Kontur {uzunluk} mm × kalınlık {kalinlik} mm. Kalınlığı değiştirebilirsin.', { uzunluk: fmt(sum.length, 1), kalinlik: flat(thick) }) : t('Kalınlık bulunamadı, elle yaz.');
   if (!text && job === 'sink' && !sum.volume) text = t('Hacim bulunamadı. Cebin tabanıyla birlikte bütün yan duvarlarını seç.');
@@ -760,6 +788,9 @@ function showAside(note = '') {
   $('asideAll').textContent = edge ? t('Tüm dış kontur') : t('Tüm yüzeyler');
   $('asideAll').hidden = job === 'sink';
   $('asideTools').classList.toggle('one', job === 'sink');
+  $('asideTools').classList.toggle('three', edge);
+  $('asideNext').hidden = !edge;
+  $('asideNext').disabled = !(aside.options?.length > 1 && items.some(i => aside.options.includes(i)));
   $('asideClear').disabled = !count;
   $('asideUndo').disabled = !aside.past.length;
   $('asideDone').disabled = count > 0 && (!sum || edge && !thick);
@@ -772,6 +803,7 @@ $('asideAll').onclick = () => {
   asking({ contour: { part: mesh.userData.picks.id, edge: -1 } }, mesh, true);
 };
 $('asideClear').onclick = () => change([]);
+$('asideNext').onclick = nextCut;
 $('asideUndo').onclick = () => { Object.assign(aside, aside.past.pop()); total(); };
 $('asideBack').onclick = () => closeAside();
 $('asideDone').onclick = () => {
