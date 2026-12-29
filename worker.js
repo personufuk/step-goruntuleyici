@@ -364,19 +364,19 @@ function around(shape, edge) {
   if (holders.shape !== shape) holders = { shape, ...kernel.ancestorsIndexed(shape, 'edge', 'face') };
   return [...holders.values.slice(holders.offsets[edge], holders.offsets[edge + 1])];
 }
-// Dokunulan kenardan geçen kapalı konturlar, büyük yüzeyinki önce. edge -1: en büyük düz yüzeyin dış konturu.
+// Dokunulan kenardan geçen kapalı konturlar, büyük yüzeyinki önce.
 // walls: kontura dik duvarlar, kesim kalınlığı onlardan okunur. single: yalnız dokunulan kenar.
 function contours({ part, edge, single }) {
   const mark = kernel.checkpoint(), shape = protoShapes.get(part), { face } = shapes.get(part), areas = faceAreas.get(part);
   const arr = v => Array.isArray(v) ? v : [v.x, v.y, v.z], big = (a, b) => areas[b] - areas[a];
   try {
-    const flat = (edge < 0 ? face.map((_, i) => i) : [...new Set(around(shape, edge))]).filter(f => kernel.surfaceType(face[f]) === 'plane').sort(big);
+    const flat = [...new Set(around(shape, edge))].filter(f => kernel.surfaceType(face[f]) === 'plane').sort(big);
     const out = [];
-    for (const f of edge < 0 ? flat.slice(0, 1) : flat) {
-      const lists = single ? [[edge]] : (edge < 0 ? [kernel.outerWire(face[f])] : kernel.getSubShapes(face[f], 'wire')).map(w => [...new Set(kernel.subShapesIndexed(shape, w, 'edge'))].filter(e => e >= 0)).filter(l => edge < 0 || l.includes(edge));
+    for (const f of flat) {
+      const lists = single ? [[edge]] : kernel.getSubShapes(face[f], 'wire').map(w => [...new Set(kernel.subShapesIndexed(shape, w, 'edge'))].filter(e => e >= 0)).filter(l => l.includes(edge));
       for (const edges of lists) out.push({ edges, area: areas[f], normal: arr(kernel.surfaceData(face[f]).normal), walls: [...new Set(edges.flatMap(e => around(shape, e)))].filter(w => w !== f) });
     }
-    return out.length ? out : edge < 0 ? [] : [{ edges: [edge], area: 0, normal: null, walls: [] }];
+    return out.length ? out : [{ edges: [edge], area: 0, normal: null, walls: [] }];
   } finally { kernel.releaseSince(mark); }
 }
 // Seçilenlerin kesin toplamı. Yüzeyde alan ve birbirine değen yüzey öbekleri, kenarda uzunluk.

@@ -708,7 +708,7 @@ function total() {
   aside.groups = edge ? items.map(i => [i.mesh, i.edges]) : [...by];
   if (items.length) asking({ sum: { kind: edge ? 'edge' : 'face', items: aside.groups.map(([m, list]) => [m.userData.picks.id, list]) } });
 }
-function asking(what, mesh = null, outer = false) { if (!worker) startWorker(); Object.assign(aside, { tapped: mesh, outer }); worker.postMessage({ choose: { ask: ++aside.ask, ...what } }); }
+function asking(what, mesh = null) { if (!worker) startWorker(); aside.tapped = mesh; worker.postMessage({ choose: { ask: ++aside.ask, ...what } }); }
 function onChosen(m) {
   if (!aside || m.ask !== aside.ask) return;
   if (m.sums) {
@@ -720,7 +720,7 @@ function onChosen(m) {
   if (!options.length) return showAside(t('Burada kontur bulunamadı. Başka bir kenara dokun.'));
   // Tel hep aynı yöndedir: önceki konturlarla aynı düzleme bakan seçenek önce gelir, yoksa en büyük yüzeyinki.
   const n = aside.items.find(i => i.n)?.n, best = (n && options.find(o => parallel(o.n, n))) || options[0];
-  const rest = aside.items.filter(i => !sameCut(i, best)), again = rest.length < aside.items.length && !aside.outer;
+  const rest = aside.items.filter(i => !sameCut(i, best)), again = rest.length < aside.items.length;
   change(again ? rest : [...rest, best], again ? null : options);
 }
 const parallel = (a, b) => !!a && !!b && Math.abs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) > 0.9999;
@@ -780,10 +780,9 @@ function showAside(note = '') {
   $('asideThickIn').disabled = !count;
   if ($('asideThickIn') !== document.activeElement) $('asideThickIn').value = thick ? flat(thick) : '';
   for (const b of $('asideKinds').children) b.setAttribute('aria-pressed', !!b.dataset.single === aside.single);
-  $('asideAll').textContent = edge ? t('Tüm dış kontur') : t('Tüm yüzeyler');
-  $('asideAll').hidden = job === 'sink';
+  $('asideAll').textContent = t('Tüm yüzeyler');
+  $('asideAll').hidden = edge || job === 'sink';
   $('asideTools').classList.toggle('one', job === 'sink');
-  $('asideTools').classList.toggle('three', edge);
   $('asideNext').hidden = !edge;
   $('asideNext').disabled = !(aside.options?.length > 1 && items.some(i => aside.options.includes(i)));
   $('asideClear').disabled = !count;
@@ -792,11 +791,7 @@ function showAside(note = '') {
 }
 $('asideKinds').onclick = e => { const { single } = e.target.dataset; if (single !== undefined) { aside.single = !!single; showAside(); } };
 $('asideThickIn').onchange = e => { const v = amount(e.target.value); e.target.blur(); if (aside) { aside.own = v > 0 && v < 1e5 ? v : null; showAside(); } };
-$('asideAll').onclick = () => {
-  if (!aside.edge) return change(everyFace());
-  const [mesh] = [...aside.meshes].sort((a, b) => b.geometry.index.count - a.geometry.index.count);
-  asking({ contour: { part: mesh.userData.picks.id, edge: -1 } }, mesh, true);
-};
+$('asideAll').onclick = () => change(everyFace());
 $('asideClear').onclick = () => change([]);
 $('asideNext').onclick = nextCut;
 $('asideUndo').onclick = () => { Object.assign(aside, aside.past.pop()); total(); };
