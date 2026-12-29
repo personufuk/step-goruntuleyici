@@ -1,5 +1,5 @@
 // Ayarlar ekranı: genel ayarlar, teklif ayarları, firma bilgisi ve logo. Hepsi yalnız cihazda saklanır.
-import { t, language, LOCALE } from './dil.js?v=14';
+import { t, language, LOCALE } from './dil.js?v=15';
 
 // Hazır malzemelerin anma yoğunlukları, g/cm³
 export const MATERIALS = [['Çelik', 7.85], ['Paslanmaz', 7.9], ['Alüminyum', 2.7], ['Bronz', 8.8], ['Pirinç', 8.5], ['Dökme demir', 7.2], ['Delrin', 1.42], ['Polyamid', 1.14]];
@@ -140,7 +140,7 @@ $('settingsSave').onclick = () => {
   if ($('own_material').value.trim() && !addStuff()) return;
   for (const what of ['heat', 'coat']) { const box = $('own_' + what); if (box.value.trim() && addKind(what, box.value)) box.value = ''; }
   const forget = !settings.recent && JSON.parse(before.settings).recent;
-  if (!save()) { showSettings(); $('logoNote').textContent = t('Telefonda yer kalmadığı için ayarlar saklanamadı.'); return $('logoNote').scrollIntoView({ block: 'center' }); }
+  if (!save()) { showSettings(); $('logoNote').textContent = t('Depolama alanı yetersiz, ayarlar kaydedilemedi.'); return $('logoNote').scrollIntoView({ block: 'center' }); }
   $('settings').hidden = true;
   if (forget) app.forget();
   app.changed();
@@ -169,9 +169,9 @@ $('settings').addEventListener('click', e => {
 // Kendi malzemesi: ad, yoğunluk ve sertlik birlikte girilir. Eksikse o kutuya döner.
 function addStuff() {
   const box = $('own_material'), density = amount($('own_density').value), soft = $('own_soft').value, has = density > 0 && density < 100;
-  const lack = !box.value.trim() ? [box, t('Malzemenin adını yaz.')] : !has ? [$('own_density'), t('Yoğunluğu g/cm³ olarak yaz, örneğin titanyum için {n}.', { n: 4.43 })] : !soft ? [$('own_soft'), t('Sert mi yumuşak mı olduğunu seç.')] : null;
+  const lack = !box.value.trim() ? [box, t('Malzeme adını girin.')] : !has ? [$('own_density'), t('Yoğunluğu g/cm³ olarak girin (ör. titanyum: {n}).', { n: 4.43 })] : !soft ? [$('own_soft'), t('Sertlik grubunu seçin.')] : null;
   const name = !lack && addMaterial(box.value, density, soft === '1');
-  $('own_note').textContent = lack ? lack[1] : name ? '' : t('En çok 20 malzeme eklenebilir.');
+  $('own_note').textContent = lack ? lack[1] : name ? '' : t('En fazla 20 malzeme eklenebilir.');
   if (!name) { (lack ? lack[0] : box).focus(); return false; }
   if (settings.stuff[name]) settings.stuff[name] = { density, soft: soft === '1' }; // aynı ad yeniden yazılırsa bilgisi güncellenir
   for (const id of ['own_material', 'own_density', 'own_soft']) $(id).value = '';
@@ -208,6 +208,6 @@ $('logoFile').onchange = async e => {
   if (!file) return;
   $('logoNote').textContent = '';
   try { settings.logo = await readLogo(file); kept(); }
-  catch (err) { console.warn('logo', err); $('logoNote').textContent = t('Bu resim açılamadı. PNG ya da JPEG bir resim seç.'); }
+  catch (err) { console.warn('logo', err); $('logoNote').textContent = t('Görsel açılamadı. PNG veya JPEG dosyası seçin.'); }
 };
 applyTheme();

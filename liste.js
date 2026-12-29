@@ -1,17 +1,17 @@
 // Parça listesi: aynı parçaları toplar, hammadde ölçüsünü hesaplar, PDF ve Excel tablosu yazar.
-import { share, safeName } from './paylas.js?v=10';
-import { materialButtons } from './agirlik.js?v=16';
-import { pdf, width, clip, heading } from './resim.js?v=16';
-import { t, today, LOCALE } from './dil.js?v=14';
+import { send, safeName } from './paylas.js?v=11';
+import { materialButtons } from './agirlik.js?v=17';
+import { pdf, width, clip, heading } from './resim.js?v=17';
+import { t, today, LOCALE } from './dil.js?v=15';
 import { xlsx, STYLE, column, firmRows } from './excel.js?v=3';
-import { settings, firm, openSettings, kindName } from './ayar.js?v=6';
+import { settings, firm, openSettings, kindName } from './ayar.js?v=7';
 import { fill, finds, MANY } from './satir.js?v=2';
 
 const $ = id => document.getElementById(id);
 const fmt = (n, d = 2) => n.toLocaleString(LOCALE, { maximumFractionDigits: d });
 const fixed = (n, d) => n.toLocaleString(LOCALE, { minimumFractionDigits: d, maximumFractionDigits: d });
 const kg = g => fixed(g / 1000, 3);
-const AXES = [0, 1, 2], LOOSE = 'Yönü kesin bulunamadı, dış ölçü parçayı saran en küçük kutudur.';
+const AXES = [0, 1, 2], LOOSE = 'Parça yönü belirlenemedi, dış ölçü en küçük sınırlayıcı kutuya göredir.';
 const number = text => { const v = parseFloat(String(text).replace(',', '.')); return v >= 0 && v < 1000 ? v : null; };
 
 /* ---------- geometri ---------- */
@@ -76,8 +76,8 @@ export class PartList {
     $('bomOwn').onchange = e => { const { kind, at } = e.target.dataset, v = number(e.target.value); if (v === null) return this.show(); this.adjust(o => { o[kind] = [...(o[kind] || this.raw[kind])]; o[kind][at] = v; }); };
     $('bomReset').onclick = () => this.adjust(o => { delete o.block; delete o.round; });
     $('bomFirm').onclick = () => openSettings('setFirm');
-    $('bomShare').onclick = () => { if (this.file) share(this.file); };
-    $('bomExcel').onclick = () => { if (this.excel) share(this.excel); };
+    $('bomShare').onclick = () => { if (this.file) send(this.file); };
+    $('bomExcel').onclick = () => { if (this.excel) send(this.excel); };
   }
   clear() { Object.assign(this.raw, structuredClone(settings.raw)); this.own.clear(); this.sizes.clear(); this.turns.clear(); this.asked.clear(); this.close(); }
   open() { $('bom').hidden = false; this.editing = null; $('bomFind').value = ''; this.show(); $('bomRows').scrollTop = 0; }
@@ -89,7 +89,7 @@ export class PartList {
   }
   adjust(change, units = this.editing) { this.app.track(() => { for (const u of units) { const o = this.own.get(u.key) || {}; change(o); this.own.set(u.key, o); } }); this.show(); }
   // Listeyi kapatıp yalnız o parçayı gösterir, dönünce liste kaldığı yerden açılır.
-  see(r) { const y = $('bomRows').scrollTop; $('bom').hidden = true; this.app.look(r, t('Parça listesine geri dön'), () => { $('bom').hidden = false; this.show(); $('bomRows').scrollTop = y; }); }
+  see(r) { const y = $('bomRows').scrollTop; $('bom').hidden = true; this.app.look(r, t('Parça listesine dön'), () => { $('bom').hidden = false; this.show(); $('bomRows').scrollTop = y; }); }
 
   // Bir parçanın gövdeleri; yönü bilinmiyorsa okuyucudan ister.
   turnOf(meshes) {
@@ -178,14 +178,14 @@ export class PartList {
       const b = el('button', '', ''), head = el('span', 'top', '');
       b.type = 'button'; b.dataset.i = i;
       head.append(el('b', '', r.name), el('span', '', t('{n} adet', { n: r.count })));
-      b.append(head, el('span', 'soft', `${r.sized ? '' : '≈ '}${dims(r)} mm${r.loose ? ' *' : ''}`), el('span', r.material ? 'soft' : 'soft none', `${materialName(r.material) || t('Malzeme seç')}${r.grams !== null ? ` · ${r.ready ? '' : '≈ '}${kg(r.grams)} kg` : r.material && r.volume === null ? ` · ${t('hacim yok')}` : ''}`));
-      if (this.raw.on) b.append(el('span', 'soft', [t('Hammadde: {olcu} mm', { olcu: stock(r) }), r.stockGrams !== null && `${kg(r.stockGrams)} kg`, r.special && t('özel pay')].filter(Boolean).join(' · ')));
-      if (r.model !== r.count) b.append(el('span', 'soft', t('Adet teklifte değiştirildi, modelde {n}', { n: r.model })));
+      b.append(head, el('span', 'soft', `${r.sized ? '' : '≈ '}${dims(r)} mm${r.loose ? ' *' : ''}`), el('span', r.material ? 'soft' : 'soft none', `${materialName(r.material) || t('Malzeme seçin')}${r.grams !== null ? ` · ${r.ready ? '' : '≈ '}${kg(r.grams)} kg` : r.material && r.volume === null ? ` · ${t('hacim hesaplanamadı')}` : ''}`));
+      if (this.raw.on) b.append(el('span', 'soft', [t('Hammadde: {olcu} mm', { olcu: stock(r) }), r.stockGrams !== null && `${kg(r.stockGrams)} kg`, r.special && t('özel işleme payı')].filter(Boolean).join(' · ')));
+      if (r.model !== r.count) b.append(el('span', 'soft', t('Adet teklifte değiştirildi (modelde {n})', { n: r.model })));
       return seeable(b, i);
     }).filter(Boolean));
-    if (query && !$('bomRows').childElementCount) $('bomRows').replaceChildren(el('p', 'empty', t('Bu adda parça yok.')));
-    if (!this.rows.length) $('bomRows').replaceChildren(el('p', 'empty', t('Malzemesi girilmiş parça yok. “Tüm liste”de bir parçaya dokunup malzemesini seç.')));
-    const notes = [unsized ? t('Kesin ölçüler hesaplanıyor: {biten} / {toplam}.', { biten: this.units.all - unsized, toplam: this.units.all }) : unweighed ? t('Ölçüler hazır. Kesin ağırlıklar hesaplanıyor: {biten} / {toplam}.', { biten: ids.size - unweighed, toplam: ids.size }) : [t('{cesit} çeşit, {adet} adet', { cesit: this.rows.length, adet: count }), this.total.weighed && `${kg(this.total.grams)} kg`, this.raw.on && this.total.stocked && t('hammadde {kg} kg', { kg: kg(this.total.stock) })].filter(Boolean).join(', ') + '.'];
+    if (query && !$('bomRows').childElementCount) $('bomRows').replaceChildren(el('p', 'empty', t('Eşleşen parça yok.')));
+    if (!this.rows.length) $('bomRows').replaceChildren(el('p', 'empty', t('Malzemesi tanımlı parça yok. “Tüm parçalar” listesinden parça seçip malzeme atayın.')));
+    const notes = [unsized ? t('Hassas ölçüler hesaplanıyor: {biten} / {toplam}.', { biten: this.units.all - unsized, toplam: this.units.all }) : unweighed ? t('Ölçüler tamamlandı. Ağırlıklar hesaplanıyor: {biten} / {toplam}.', { biten: ids.size - unweighed, toplam: ids.size }) : [t('{cesit} kalem, {adet} adet', { cesit: this.rows.length, adet: count }), this.total.weighed && `${kg(this.total.grams)} kg`, this.raw.on && this.total.stocked && t('hammadde {kg} kg', { kg: kg(this.total.stock) })].filter(Boolean).join(', ') + '.'];
     if (this.rows.some(r => r.loose)) notes.push('* ' + t(LOOSE));
     $('bomNote').textContent = notes.join(' ');
     this.edit(all);
@@ -203,7 +203,7 @@ export class PartList {
     $('bomStock').hidden = !this.raw.on;
     for (const b of $('bomType').children) b.setAttribute('aria-pressed', b.dataset.type === r.type);
     for (const l of $('bomOwn').children) { const i = l.querySelector('input'); l.hidden = i.dataset.kind !== r.type; if (!l.hidden) i.value = fmt(r.pads[i.dataset.at]); }
-    $('bomResult').textContent = t('{parca} mm parça için en az {ham} mm', { parca: dims(r), ham: stock(r) });
+    $('bomResult').textContent = t('Parça {parca} mm, min. hammadde {ham} mm', { parca: dims(r), ham: stock(r) });
     $('bomReset').hidden = !r.special;
   }
   async build(title) {
@@ -222,7 +222,7 @@ export class PartList {
 // Liste satırı ve kenarındaki "Parçayı gör" düğmesi
 export function seeable(b, i) {
   const row = document.createElement('div'), see = document.createElement('button');
-  row.className = 'item'; see.className = 'see'; see.type = 'button'; see.dataset.see = i; see.textContent = t('Parçayı gör');
+  row.className = 'item'; see.className = 'see'; see.type = 'button'; see.dataset.see = i; see.textContent = t('Görüntüle');
   row.append(b, see);
   return row;
 }
@@ -243,7 +243,7 @@ export function wrap(text, size, room) { // en çok iki satır
 function columns(raw) {
   return [
     ['No', 9, (r, i) => String(i + 1), 1], ['Parça adı', 0, r => r.name], ['Adet', 11, r => String(r.count), 1], ['Malzeme', 23, r => materialName(r.material)],
-    ['Dış ölçü (mm)\nX × Y × Z ya da Ø × boy', 42, r => dims(r) + (r.loose ? ' *' : '')],
+    ['Dış ölçü (mm)\nX × Y × Z veya Ø × boy', 42, r => dims(r) + (r.loose ? ' *' : '')],
     ['Ağırlık\n(kg / adet)', 19, r => r.grams === null ? '' : kg(r.grams), 1], ['Toplam\nağırlık (kg)', 20, r => r.grams === null ? '' : kg(r.grams * r.count), 1],
     ['Yüzey alanı\n(cm² / adet)', 21, r => fixed(r.area / 100, 2), 1], ['Hacim\n(cm³ / adet)', 21, r => r.volume === null ? '' : fixed(r.volume / 1000, 2), 1],
     ...(raw ? [['Min. hammadde\nölçüsü (mm)', 40, r => stock(r)], ['Hammadde\n(kg / adet)', 20, r => r.stockGrams === null ? '' : kg(r.stockGrams), 1]] : []),
@@ -251,13 +251,13 @@ function columns(raw) {
 }
 function remarks(rows, total, raw) {
   const notes = [];
-  if (raw) notes.push(t('Hammadde ölçüleri minimumdur. Piyasada bu ölçü yoksa bir üst ölçü kullanılır. Hammadde ağırlığı minimum ölçüye göredir.'));
+  if (raw) notes.push(t('Hammadde ölçüleri minimum değerdir; stokta yoksa bir üst ölçü kullanılır. Hammadde ağırlığı minimum ölçüye göre hesaplanır.'));
   const names = test => rows.flatMap((r, i) => test(r) ? t('{ad} (No {no})', { ad: r.name, no: i + 1 }) : []).join(', ');
   const open = names(r => r.volume === null), loose = names(r => r.loose);
-  if (open) notes.push(t('Kapalı gövde olmayan parçalar, hacim ve ağırlıkları hesaplanamaz: {adlar}.', { adlar: open }));
-  if (loose) notes.push(t('* Yönü kesin bulunamayan parçalar, dış ölçü parçayı saran en küçük kutudur: {adlar}.', { adlar: loose }));
-  if (total.weighed && total.weighed < rows.length) notes.push(t('Toplam ağırlık, ağırlığı bilinen {bilinen} çeşit parçayı kapsar (listede {toplam} çeşit var).', { bilinen: total.weighed, toplam: rows.length }));
-  notes.push(t('Otomatik hesaptır. Sipariş ve üretimden önce kontrol et.'));
+  if (open) notes.push(t('Katı gövde olmayan, hacim ve ağırlığı hesaplanamayan parçalar: {adlar}.', { adlar: open }));
+  if (loose) notes.push(t('* Yönü belirlenemeyen, dış ölçüsü en küçük sınırlayıcı kutuya göre verilen parçalar: {adlar}.', { adlar: loose }));
+  if (total.weighed && total.weighed < rows.length) notes.push(t('Toplam ağırlık, {toplam} kalemden ağırlığı hesaplanan {bilinen} kalemi kapsar.', { bilinen: total.weighed, toplam: rows.length }));
+  notes.push(t('Değerler otomatik hesaplanmıştır. Sipariş ve üretim öncesi doğrulayın.'));
   return notes;
 }
 
@@ -287,15 +287,15 @@ export function book(rows, total, { title, date, raw, only, firm }) {
   add('material', 'Malzeme', 14, r => ({ v: materialName(r.material), s: S.text }));
   add('density', 'Yoğunluk\n(g/cm³)', 11, put('density', S.anyIn, r => r.material?.density ?? ''));
   add('type', 'Tür', 9, r => ({ v: t(r.type === 'round' ? 'Mil' : 'Blok'), s: S.text }));
-  ['Dış ölçü (mm)\nX ya da Ø', 'Dış ölçü (mm)\nY ya da boy', 'Dış ölçü (mm)\nZ'].forEach((head, n) => add('size' + n, head, 13, put('size' + n, S.anyIn, r => n in sides(r) ? r3(sides(r)[n]) : '')));
+  ['Dış ölçü (mm)\nX veya Ø', 'Dış ölçü (mm)\nY veya boy', 'Dış ölçü (mm)\nZ'].forEach((head, n) => add('size' + n, head, 13, put('size' + n, S.anyIn, r => n in sides(r) ? r3(sides(r)[n]) : '')));
   add('volume', 'Hacim\n(cm³ / adet)', 13, put('volume', S.two, r => r.volume === null ? '' : r.volume / 1000));
   add('area', 'Yüzey alanı\n(cm² / adet)', 13, put('area', S.two, r => r.area / 100));
   const mixed = r => r.material?.mixed && r.grams !== null; // gövdeleri ayrı malzemeden: tek yoğunluk yoktur, ağırlık sayı olarak yazılır
   add('weight', 'Ağırlık\n(kg / adet)', 12, (r, i, y) => mixed(r) ? put('weight', S.three, r => r.grams / 1000)(r, i, y) : put('weight', S.three, product('volume', 'density', 1000), times('volume', 'density', 1000))(r, i, y));
   add('weights', 'Toplam\nağırlık (kg)', 13, put('weights', S.three, product('count', 'weight', 1), times('count', 'weight', 1)));
   if (raw) {
-    ['Pay (mm)\nX ya da Ø', 'Pay (mm)\nY ya da boy', 'Pay (mm)\nZ'].forEach((head, n) => add('pad' + n, head, 11, put('pad' + n, S.anyIn, r => n in sides(r) ? r.pads[n] : '')));
-    ['Hammadde (mm)\nX ya da Ø', 'Hammadde (mm)\nY ya da boy', 'Hammadde (mm)\nZ'].forEach((head, n) => add('raw' + n, head, 17, (r, i, y) => n in sides(r) ? put('raw' + n, S.any, (r, k) => k['size' + n] + k['pad' + n], (r, c) => `${c('size' + n)}+${c('pad' + n)}`)(r, i, y) : { v: '', s: S.any }));
+    ['İşleme payı (mm)\nX veya Ø', 'İşleme payı (mm)\nY veya boy', 'İşleme payı (mm)\nZ'].forEach((head, n) => add('pad' + n, head, 11, put('pad' + n, S.anyIn, r => n in sides(r) ? r.pads[n] : '')));
+    ['Hammadde (mm)\nX veya Ø', 'Hammadde (mm)\nY veya boy', 'Hammadde (mm)\nZ'].forEach((head, n) => add('raw' + n, head, 17, (r, i, y) => n in sides(r) ? put('raw' + n, S.any, (r, k) => k['size' + n] + k['pad' + n], (r, c) => `${c('size' + n)}+${c('pad' + n)}`)(r, i, y) : { v: '', s: S.any }));
     const bar = r => r.type === 'round', [a, b, c] = ['raw0', 'raw1', 'raw2'];
     add('rawVolume', 'Hammadde\nhacmi (cm³)', 13, put('rawVolume', S.two, (r, k) => (bar(r) ? Math.PI / 4 * k[a] ** 2 * k[b] : k[a] * k[b] * k[c]) / 1000, (r, x) => bar(r) ? `PI()/4*${x(a)}^2*${x(b)}/1000` : `${x(a)}*${x(b)}*${x(c)}/1000`));
     add('rawArea', 'Hammadde\nalanı (cm²)', 13, put('rawArea', S.two, (r, k) => (bar(r) ? Math.PI / 2 * k[a] ** 2 + Math.PI * k[a] * k[b] : 2 * (k[a] * k[b] + k[a] * k[c] + k[b] * k[c])) / 100, (r, x) => bar(r) ? `(PI()/2*${x(a)}^2+PI()*${x(a)}*${x(b)})/100` : `2*(${x(a)}*${x(b)}+${x(a)}*${x(c)}+${x(b)}*${x(c)})/100`));
@@ -307,11 +307,11 @@ export function book(rows, total, { title, date, raw, only, firm }) {
   const sum = (key, s) => ({ v: round(known.reduce((n, k) => n + (k[key] || 0), 0)), f: `SUM(${at[key]}${HEAD + 1}:${at[key]}${last})`, s });
   const sums = { name: { v: t('Toplam'), s: S.sumText }, count: sum('count', S.sumWhole), weights: sum('weights', S.sumThree), ...(raw && { rawWeights: sum('rawWeights', S.sumThree) }) };
   const byColumn = Object.fromEntries(Object.entries(sums).map(([k, v]) => [at[k], v])), line = cols.map((_, n) => byColumn[column(n)] || { v: '', s: S.sumText });
-  const how = [t('Mavi değerleri değiştirebilirsin, ağırlıklar ve toplamlar kendiliğinden yeniden hesaplanır.'), ...(raw ? [t('Hammadde ölçüsü, dış ölçü ile payın toplamıdır. Üstüne doğrudan başka bir ölçü de yazabilirsin.')] : []), t('Parçanın hacmi ve yüzey alanı modelden alınır, dış ölçü değişince yeniden hesaplanmaz.')];
+  const how = [t('Mavi değerler düzenlenebilir; ağırlıklar ve toplamlar otomatik güncellenir.'), ...(raw ? [t('Hammadde ölçüsü = dış ölçü + işleme payı. Hücreye doğrudan farklı bir ölçü girilebilir.')] : []), t('Parça hacmi ve yüzey alanı modelden alınır; dış ölçü değişikliğinden etkilenmez.')];
   const plain = v => [{ v, s: S.plain }], room = 130;
   return xlsx({
     name: t('Parça listesi'), widths: cols.map(c => c.width), head: HEAD, last, logo: firm?.logo,
-    rows: [...top, [{ v: t('Parça listesi'), s: S.title }], plain(title + (only ? ` · ${t('yalnızca malzemesi girilen parçalar')}` : '')), plain(date), [], cols.map(c => ({ v: t(c.head), s: S.head })), ...body, line, [], ...[...how, ...remarks(rows, total, raw)].flatMap(s => fold(s, x => x.length < room)).map(plain)],
+    rows: [...top, [{ v: t('Parça listesi'), s: S.title }], plain(title + (only ? ` · ${t('yalnızca malzemesi tanımlı parçalar')}` : '')), plain(date), [], cols.map(c => ({ v: t(c.head), s: S.head })), ...body, line, [], ...[...how, ...remarks(rows, total, raw)].flatMap(s => fold(s, x => x.length < room)).map(plain)],
   });
 }
 
@@ -332,7 +332,7 @@ export function pages(rows, total, { title, date, raw, only, firm }) {
     if (!out.length && firm) { const h = heading(firm, x0, x1, top); items.push(...h.items); top -= h.height + 3; } // yalnız ilk sayfada
     out.push({ width: W, height: H, items, title: `${t('Parça listesi')}, ${title}` });
     text(t('Parça listesi'), x0, top - 5, 5.5);
-    text(clip(title + (only ? ` · ${t('yalnızca malzemesi girilen parçalar')}` : ''), 3, 200), x0, top - 10.5, 3);
+    text(clip(title + (only ? ` · ${t('yalnızca malzemesi tanımlı parçalar')}` : ''), 3, 200), x0, top - 10.5, 3);
     text(date, x1 - width(date, 3), top - 10.5, 3);
     y = top - 14;
     if (!table) { y -= 4; return; }

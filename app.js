@@ -1,21 +1,21 @@
 import * as THREE from 'three';
 import { Section } from './kesit.js?v=2';
-import { openDrawing } from './cizim.js?v=17';
-import { Weight, ownMaterials } from './agirlik.js?v=16';
-import { PartList, materialName } from './liste.js?v=16';
+import { openDrawing } from './cizim.js?v=18';
+import { Weight, ownMaterials } from './agirlik.js?v=17';
+import { PartList, materialName } from './liste.js?v=17';
 import { fill, finds, MANY } from './satir.js?v=2';
 import { spread } from './ayir.js?v=1';
-import { Notes } from './notlar.js?v=15';
-import { share, safeName } from './paylas.js?v=10';
-import { native, weak, connect } from './uygulama.js?v=9';
-import { Quote, clean } from './teklif.js?v=7';
-import { Saver, open as openRecord } from './kaydet.js?v=6';
+import { Notes } from './notlar.js?v=16';
+import { send, safeName } from './paylas.js?v=11';
+import { native, weak, connect } from './uygulama.js?v=10';
+import { Quote, clean } from './teklif.js?v=8';
+import { Saver, open as openRecord } from './kaydet.js?v=7';
 import { recent, remember as keepRecent, take, clearRecent } from './son.js?v=1';
-import { MATERIALS, addMaterial, settings, KINDS, kinds, addKind, prices, priced, setPrices, percent, WORKS, amount, openSettings, connectSettings, showSettings } from './ayar.js?v=6';
+import { MATERIALS, addMaterial, settings, KINDS, kinds, addKind, prices, priced, setPrices, percent, WORKS, amount, openSettings, connectSettings, showSettings } from './ayar.js?v=7';
 import { Undo } from './geri.js?v=2';
 import { indexOf, thickness, across, cavity } from './secim.js?v=2';
 import { remember, forget, unfinished } from './tasi.js?v=2';
-import { t, today, translatePage, setLanguage, language, LOCALE } from './dil.js?v=14';
+import { t, today, translatePage, setLanguage, language, LOCALE } from './dil.js?v=15';
 
 const $ = id => document.getElementById(id);
 const canvas = $('view');
@@ -27,7 +27,7 @@ let renderer;
 try {
   renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, stencil: true, powerPreference: 'low-power' });
 } catch {
-  fail(t('3B görüntü açılamadı'), t('Bu tarayıcı WebGL desteklemiyor ya da kapalı. Safari veya Chrome’un güncel sürümünü dene.'));
+  fail(t('3B görünüm başlatılamadı'), t('WebGL kapalı veya desteklenmiyor. Safari ya da Chrome’un güncel sürümünü kullanın.'));
 }
 const scene = new THREE.Scene();
 const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 10);
@@ -109,7 +109,7 @@ function measure() {
 }
 
 /* ---------- görünüşler (Z yukarı) ---------- */
-const VIEWS = [['İzometrik', [1, -1, 0.8]], ['Ön', [0, -1, 0]], ['Üst', [0, 0, 1]], ['Sağ', [1, 0, 0]], ['Ters izo', [-1, 1, -0.8]], ['Arka', [0, 1, 0]], ['Alt', [0, 0, -1]], ['Sol', [-1, 0, 0]]];
+const VIEWS = [['İzometrik', [1, -1, 0.8]], ['Ön', [0, -1, 0]], ['Üst', [0, 0, 1]], ['Sağ', [1, 0, 0]], ['Arka izo', [-1, 1, -0.8]], ['Arka', [0, 1, 0]], ['Alt', [0, 0, -1]], ['Sol', [-1, 0, 0]]];
 function look([x, y, z]) {
   const eye = new THREE.Vector3(x, y, z), up = new THREE.Vector3(0, 0, 1);
   if (!x && !y) up.set(0, z > 0 ? 1 : -1, 0);
@@ -255,7 +255,7 @@ function tapPick(clientX, clientY) {
   tool.kind = kind;
   if (!p && mode !== 'note' && emptyAt(clientX, clientY)) return leave();
   if (mode === 'align') return tapAlign(p);
-  if (!p || p.cap) { showMeasure(p ? t('Burası kesit yüzeyi. Ölçü için parçanın kendi kenarına, köşesine ya da yüzeyine dokun.') : tool.kind === 'vertex' ? t('Burada köşe noktası yok. Biraz yakınlaştırıp yeniden dene.') : tool.kind === 'edge' ? t('Burada kenar yok. Biraz yakınlaştırıp yeniden dene.') : t('Modelin üstüne dokun.')); return; }
+  if (!p || p.cap) { showMeasure(p ? t('Kesit yüzeyi ölçülemez. Parçaya ait bir kenar, köşe veya yüzey seçin.') : tool.kind === 'vertex' ? t('Köşe bulunamadı. Yakınlaştırıp yeniden seçin.') : tool.kind === 'edge' ? t('Kenar bulunamadı. Yakınlaştırıp yeniden seçin.') : t('Model üzerinde bir nokta seçin.')); return; }
   const same = tool.picks.findIndex(q => q.mesh === p.mesh && q.kind === p.kind && q.index === p.index);
   if (same >= 0) dropPick(same);
   else {
@@ -267,10 +267,10 @@ function tapPick(clientX, clientY) {
   ask();
 }
 function tapAlign(p) {
-  align.note = !p ? t('Modelin üstüne dokun.') : p.cap ? t('Burası kesit yüzeyi. Parçanın kendi deliğine ya da yüzeyine dokun.') : '';
+  align.note = !p ? t('Model üzerinde bir nokta seçin.') : p.cap ? t('Kesit yüzeyi seçilemez. Parçaya ait bir delik veya yüzey seçin.') : '';
   if (p && !p.cap) {
     if (tool.picks.length === 2) clearPicks();
-    if (tool.picks[0]?.mesh.userData.move === p.mesh.userData.move) { clearPicks(); align.note = t('Yerinde kalacak dosyadaki seçim değişti. Şimdi diğer dosyada aynı yere dokun.'); }
+    if (tool.picks[0]?.mesh.userData.move === p.mesh.userData.move) { clearPicks(); align.note = t('Sabit dosyadaki seçim değişti. Taşınacak dosyada karşılık gelen öğeyi seçin.'); }
     if (p.kind === 'face') p.glow = glow(p);
     tool.picks.push(p);
     recolor();
@@ -313,7 +313,7 @@ function onMeasured(m) {
   if (m.ask !== tool.ask) return;
   if (mode === 'align') { if (tool.picks.length === 2) alignPicked(m); return; }
   tool.result = m;
-  showMeasure(m.failed ? t('Bu seçim ölçülemedi. Başka bir yer seç.') : '');
+  showMeasure(m.failed ? t('Seçim ölçülemedi. Başka bir öğe seçin.') : '');
 }
 function say(r) {
   const v = r.unit === 'mm²' ? fmt(r.value, 1) : fmt(Math.abs(r.value) < 5e-4 ? 0 : r.value, 3);
@@ -326,7 +326,7 @@ function showMeasure(note = '') {
   const xyz = one && !m.pair && one.title === 'Nokta';
   $('leadName').textContent = !rows.length ? '' : m.pair ? t(rows[0].label) : (s => one.approx ? t('{ad} (yaklaşık)', { ad: s }) : s)(t(one.title) + (xyz ? '' : ' · ' + t(rows[0].label)));
   $('lead').textContent = !rows.length ? '' : xyz ? rows.map(r => fmt(r.value, 3)).join(' ; ') : say(rows[0]);
-  $('hint').textContent = note || (n === 0 ? t('Bir nokta, kenar, delik ya da yüzeye dokun.') : n === 1 && m ? t('Mesafe veya açı için ikinci yere dokun.') : n && !m ? t('Ölçülüyor…') : m?.pair && layout !== 'home' && tool.picks[0].mesh.userData.move !== tool.picks[1].mesh.userData.move ? (tool.seen ? t('Bu ölçü dosyaların hizalanmış konumuna göredir.') : t('Dosyalar yan yana dizili. Bu ölçü orijinal konumlarına göredir.')) : m?.pair && apart.at && tool.picks[0].mesh.userData.place !== tool.picks[1].mesh.userData.place ? t('Parçalar ayrık. Bu ölçü birleşik haldeki yerlerine göredir.') : '');
+  $('hint').textContent = note || (n === 0 ? t('Köşe, kenar, delik veya yüzey seçin.') : n === 1 && m ? t('Mesafe veya açı için ikinci öğeyi seçin.') : n && !m ? t('Hesaplanıyor…') : m?.pair && layout !== 'home' && tool.picks[0].mesh.userData.move !== tool.picks[1].mesh.userData.move ? (tool.seen ? t('Ölçü, hizalanmış konuma göredir.') : t('Ölçü, dosyaların orijinal konumuna göredir.')) : m?.pair && apart.at && tool.picks[0].mesh.userData.place !== tool.picks[1].mesh.userData.place ? t('Ölçü, parçaların montaj konumuna göredir.') : '');
   $('rows').replaceChildren(...(xyz ? [] : rows.slice(1)).flatMap(r => {
     const a = document.createElement('dt'), b = document.createElement('dd');
     a.textContent = t(r.label); b.textContent = say(r);
@@ -433,7 +433,7 @@ function listParts() {
   showTapped();
   if (mode !== 'parts') return;
   $('arrange').hidden = docs.length < 2;
-  $('arrangeText').textContent = t('Açık {n} farklı STEP dosyası {yer}', { n: docs.length, yer: t(LAYOUT[layout]) });
+  $('arrangeText').textContent = t('{n} STEP dosyası açık, {yer}', { n: docs.length, yer: t(LAYOUT[layout]) });
   for (const b of $('layouts').children) b.setAttribute('aria-pressed', b.dataset.layout === layout);
   const rows = [];
   let unnamed = 0, at = 0; // at: seçili satır
@@ -466,7 +466,7 @@ function listParts() {
       li.append(b);
       return b;
     };
-    if (!leaf) button('fold', t('{ad}: alt parçalar', { ad: name }), ICON.fold).setAttribute('aria-expanded', !tree.folded.has(i));
+    if (!leaf) button('fold', t('{ad}: alt bileşenler', { ad: name }), ICON.fold).setAttribute('aria-expanded', !tree.folded.has(i));
     button('eye', t(on ? '{ad}: gizle' : '{ad}: göster', { ad: name }), on ? ICON.on : ICON.off);
     const seen = [...new Set(meshes.filter(m => m.userData.picks.solid || m.geometry.index.count).map(m => hex(m.userData.paint || m.userData.base.rgb)))].slice(0, 4);
     if (seen.length) {
@@ -475,16 +475,18 @@ function listParts() {
       if (meshes.every(m => m.userData.alpha < 1)) i.style.opacity = 0.4;
       button('dot', t('{ad}: renk ve saydamlık', { ad: name }), '', '').append(i);
     }
-    button('nm', '', '', name);
+    // Uzun adın sonu hep görünür: parça numaraları çoğu zaman yalnız sonda ayrılır.
+    const label = button('nm', '', '', name), letters = [...name];
+    if (letters.length > 14) { label.dataset.cut = ''; label.replaceChildren(...[letters.slice(0, -8), letters.slice(-8)].map(l => { const s = document.createElement('span'); s.textContent = l.join(''); return s; })); }
     if (doc) li.className = 'file';
-    if (all.length > 1 && meshes.length < all.length) button('only', t('Yalnız {ad}', { ad: name }), '', t('Yalnız'));
+    if (all.length > 1 && meshes.length < all.length) button('only', t('{ad}: izole et', { ad: name }), '', t('İzole et'));
     if (doc) button('drop', t('{ad}: kapat', { ad: name }), ICON.drop);
     return li;
   };
   if (docs.length > 1) docs.forEach(d => add(d.node, 0, d));
   else docs.forEach(d => tree.kids[d.node].forEach(i => add(i, 0)));
   fill($('list'), rows, at + 20);
-  if (query && !rows.length) { const li = document.createElement('li'); li.className = 'empty'; li.textContent = t('Bu adda parça yok.'); $('list').append(li); }
+  if (query && !rows.length) { const li = document.createElement('li'); li.className = 'empty'; li.textContent = t('Eşleşen parça yok.'); $('list').append(li); }
 }
 $('partFind').oninput = () => { listParts(); $('list').scrollTop = 0; };
 $('list').onclick = e => {
@@ -530,7 +532,7 @@ function showTapped() {
   $('tappedOnly').hidden = allParts().length === meshes.length;
   // Yalnız o parça görünüyorken aynı düğme geri almaya döner.
   const alone = on && shown().length === meshes.filter(m => m.visible).length;
-  $('tappedOnly').textContent = alone ? t('Geri al') : t('Yalnız');
+  $('tappedOnly').textContent = alone ? t('Geri al') : t('İzole et');
   $('tappedOnly').dataset.back = alone ? '1' : '';
   $('tappedOnly').disabled = alone && !view.ready;
 }
@@ -765,7 +767,7 @@ function onChosen(m) {
     return showAside();
   }
   const mesh = aside.tapped, options = (m.contours || []).map(c => cutOf(mesh, c));
-  if (!options.length) return showAside(t('Burada kontur bulunamadı. Başka bir kenara dokun.'));
+  if (!options.length) return showAside(t('Kontur bulunamadı. Başka bir kenar seçin.'));
   // Tel hep aynı yöndedir: önceki konturlarla aynı düzleme bakan seçenek önce gelir, yoksa en büyük yüzeyinki.
   const n = aside.items.find(i => i.n)?.n, best = (n && options.find(o => parallel(o.n, n))) || options[0];
   const rest = aside.items.filter(i => !sameCut(i, best)), again = rest.length < aside.items.length;
@@ -801,7 +803,7 @@ function tapAside(x, y) {
   tool.kind = aside.edge ? 'edge' : 'face';
   const p = pick(x, y);
   tool.kind = '';
-  if (!p || p.cap) return showAside(aside.edge ? t('Burada kenar yok. Biraz yakınlaştırıp yeniden dene.') : t('Modelin üstüne dokun.'));
+  if (!p || p.cap) return showAside(aside.edge ? t('Kenar bulunamadı. Yakınlaştırıp yeniden seçin.') : t('Model üzerinde bir nokta seçin.'));
   // Seçili kontura dokunuldu mu: dokunulan kenar onun değilse bile çizgisi parmağın altındaysa odur.
   const near = aside.edge ? aside.items.map(i => [i, reach(i, x, y)]).sort((a, b) => a[1] - b[1])[0] : null, hit = near && near[1] < 12 && near[1] < reach({ mesh: p.mesh, edges: [p.index] }, x, y) + 5 ? near[0] : null;
   if (hit) return change(aside.items.filter(i => i !== hit)); // seçili kontura yeniden dokununca seçim kalkar
@@ -815,14 +817,14 @@ function showAside(note = '') {
   $('asideKinds').hidden = !edge;
   $('asideName').textContent = job ? `${title}: ${edge ? t('Kontur seç') : t('Yüzey seç')}` : name;
   $('asideDone').textContent = job ? t('Tamam') : label;
-  if (!job) { $('asideText').textContent = t('Yalnız bu parça görünüyor. Parmağınla çevirebilirsin.'); $('asideThick').hidden = true; return; }
+  if (!job) { $('asideText').textContent = t('Parça izole edildi. Döndürmek için sürükleyin.'); $('asideThick').hidden = true; return; }
   const flat = v => fmt(v, 2), thick = !edge || !sum ? null : aside.own ?? (sum.area ? sum.area / sum.length : null);
   $('asideLead').textContent = !count ? '–' : !sum ? '…' : edge ? thick ? `${flat(sum.length * thick)} mm²` : '–' : job === 'sink' ? sum.volume ? `${flat(sum.volume / 1000)} cm³` : '–' : job === 'coat' ? `${flat(sum.area / 1e4)} dm²` : `${flat(sum.area / 100)} cm²`;
   let text = note;
-  if (!text && !count) text = edge ? t('Kesilecek konturun bir kenarına dokun. Kaldırmak için yeniden dokun.') : job === 'sink' ? t('Erozyonla açılacak cebin tabanına ve bütün yan duvarlarına dokun.') : t('İşlenecek yüzeylere tek tek dokun.');
+  if (!text && !count) text = edge ? t('Kesilecek konturun bir kenarını seçin. Seçimi kaldırmak için yeniden dokunun.') : job === 'sink' ? t('Cebin tabanını ve tüm yan yüzeylerini seçin.') : t('İşlenecek yüzeyleri seçin.');
   if (!text && !sum) text = t('Hesaplanıyor');
-  if (!text && edge) text = thick ? t('Kontur {uzunluk} mm × kalınlık {kalinlik} mm. Kalınlığı değiştirebilirsin.', { uzunluk: fmt(sum.length, 1), kalinlik: flat(thick) }) : t('Kalınlık bulunamadı, elle yaz.');
-  if (!text && job === 'sink' && !sum.volume) text = t('Hacim bulunamadı. Cebin tabanıyla birlikte bütün yan duvarlarını seç.');
+  if (!text && edge) text = thick ? t('Kontur {uzunluk} mm × kalınlık {kalinlik} mm. Kalınlık düzenlenebilir.', { uzunluk: fmt(sum.length, 1), kalinlik: flat(thick) }) : t('Kalınlık belirlenemedi, elle girin.');
+  if (!text && job === 'sink' && !sum.volume) text = t('Hacim hesaplanamadı. Cebin tabanını ve tüm yan yüzeylerini seçin.');
   $('asideText').textContent = text || t('{n} yüzey seçildi', { n: count });
   $('asideThick').hidden = !edge;
   $('asideThickIn').disabled = !count;
@@ -863,7 +865,7 @@ function recordOf(d, withPrices = true) {
     if (key !== '{}') groups.set(key, [...(groups.get(key) || []), node - first]);
     if (!drawable(m)) continue;
     const unit = partList.app.group(m), own = partList.own.get(unit), pick = quote.picks.get(unit), std = typeof pick?.std === 'boolean' ? pick.std : undefined;
-    const kept = pick && withPrices && { on: JOBS.map(k => pick.on[k] ?? null), qty: pick.qty, turn: pick.turn, mill: pick.mill, heat: pick.heat, coat: pick.coat, own: pick.own, sel: pick.sel, done: pick.done, ...(pick.buy && { buy: pick.buy }) };
+    const kept = pick && withPrices && { on: JOBS.map(k => pick.on[k] ?? null), qty: pick.qty, turn: pick.turn, mill: pick.mill, heat: pick.heat, coat: pick.coat, own: pick.own, sel: pick.sel, done: pick.done, ...(pick.bulk && { bulk: true }), ...(pick.buy && { buy: pick.buy }) };
     const priced = kept && Object.values(kept).some(v => v && (typeof v !== 'object' || Object.values(v).some(x => x !== null))); // yalnız standart parça seçimi fiyat bilgisi sayılmaz
     if (units.has(unit) || !own && !priced && std === undefined) continue;
     units.set(unit, { at: node - first, ...(own && { own: { type: own.type, block: own.block, round: own.round } }), ...(std !== undefined && { std }), ...(priced && { quote: kept }) });
@@ -914,7 +916,7 @@ function restore(d) {
       const mesh = at.get(u.at), key = mesh && partList.app.group(mesh);
       if (!key) continue;
       if (u.own) { const o = { type: ['block', 'round'].includes(u.own.type) ? u.own.type : undefined, block: three(u.own.block, 3), round: three(u.own.round, 2) }; for (const k in o) if (!o[k]) delete o[k]; partList.own.set(key, o); }
-      if (u.quote || typeof u.std === 'boolean') quote.picks.set(key, { std: typeof u.std === 'boolean' ? u.std : null, on: Object.fromEntries(JOBS.flatMap((k, i) => typeof u.quote?.on?.[i] === 'boolean' ? [[k, u.quote?.on[i]]] : [])), qty: num(u.quote?.qty) || null, turn: num(u.quote?.turn), mill: num(u.quote?.mill), ...Object.fromEntries(['heat', 'coat'].map(k => [k, typeof u.quote?.[k] === 'string' ? addKind(k, u.quote?.[k]) : null])), own: ownOf(u.quote?.own), sel: selOf(u.quote?.sel), done: !!u.quote?.done, buy: CASH.includes(u.quote?.buy?.c) && count(u.quote?.buy.v) !== null ? { v: u.quote?.buy.v, c: u.quote?.buy.c } : null });
+      if (u.quote || typeof u.std === 'boolean') quote.picks.set(key, { std: typeof u.std === 'boolean' ? u.std : null, on: Object.fromEntries(JOBS.flatMap((k, i) => typeof u.quote?.on?.[i] === 'boolean' ? [[k, u.quote?.on[i]]] : [])), qty: num(u.quote?.qty) || null, turn: num(u.quote?.turn), mill: num(u.quote?.mill), ...Object.fromEntries(['heat', 'coat'].map(k => [k, typeof u.quote?.[k] === 'string' ? addKind(k, u.quote?.[k]) : null])), own: ownOf(u.quote?.own), sel: selOf(u.quote?.sel), done: !!u.quote?.done, bulk: u.quote?.bulk === true, buy: CASH.includes(u.quote?.buy?.c) && count(u.quote?.buy.v) !== null ? { v: u.quote?.buy.v, c: u.quote?.buy.c } : null });
     }
     if (docs.length === 1 && note.raw) for (const [k, n] of [['block', 3], ['round', 2]]) partList.raw[k] = three(note.raw[k], n) || partList.raw[k];
     if (docs.length === 1) quote.about = clean(note.offer);
@@ -979,7 +981,7 @@ function showRecent() {
       const file = await take(e);
       if (file) return openFiles([file]);
       showRecent();
-      fail(t('Dosya açılamadı'), t('“{ad}” telefonda saklanan kopyalar arasında artık yok. Dosyayı yeniden seç.', { ad: e.name }));
+      fail(t('Dosya açılamadı'), t('“{ad}” dosyasının cihazdaki kopyası bulunamadı. Dosyayı yeniden seçin.', { ad: e.name }));
     };
     return b;
   }));
@@ -998,13 +1000,13 @@ const notes = new Notes({
   dim() { // ölçü aracında o an seçili olanın notu
     const m = tool.result, [a, b] = tool.picks;
     if (!a) return null;
-    if (!m) return { hint: t('Ölçülüyor…') };
-    if (m.failed) return { hint: t('Bu seçim ölçülemedi. Başka bir yer seç.') };
-    if (!m.pair && m.singles[0].title === 'Nokta') return { hint: t('Mesafe için ikinci yere dokun.') };
+    if (!m) return { hint: t('Hesaplanıyor…') };
+    if (m.failed) return { hint: t('Seçim ölçülemedi. Başka bir öğe seçin.') };
+    if (!m.pair && m.singles[0].title === 'Nokta') return { hint: t('Mesafe için ikinci öğeyi seçin.') };
     const move = p => p.mesh.userData.place;
     const line = m.pair?.line?.map((c, i) => { const p = tool.picks[m.pair.swapped ? 1 - i : i], v = onScreen(p, c); return { v, move: move(p) }; });
     const row = (m.pair || m.singles[0]).rows[0];
-    return { text: say(row), row, line, point: a.at, move: move(a), hint: b ? t('Yanlış yeri seçtiysen başka bir yere dokun.') : t('Bunu ekle ya da mesafe için ikinci yere dokun.') };
+    return { text: say(row), row, line, point: a.at, move: move(a), hint: b ? t('Seçimi değiştirmek için başka bir öğeye dokunun.') : t('Ölçüyü ekleyin veya mesafe için ikinci öğeyi seçin.') };
   },
 });
 $('notes').onclick = () => setMode('note');
@@ -1035,7 +1037,7 @@ $('noteShare').onclick = () => {
   ink.fillText(date, w - 16 - ink.measureText(date).width, head / 2);
   // Paylaşma, dokunuşun hemen ardından açılmalı; resim bu yüzden beklemeden hazırlanır.
   const bytes = Uint8Array.from(atob(out.toDataURL('image/png').split(',')[1]), c => c.charCodeAt(0));
-  share(new File([bytes], `${safeName(docs[0].name.replace(/\.(stp|step)$/i, ''))}-${t('not#dosya')}.png`, { type: 'image/png' }));
+  send(new File([bytes], `${safeName(docs[0].name.replace(/\.(stp|step)$/i, ''))}-${t('not#dosya')}.png`, { type: 'image/png' }));
 };
 
 /* ---------- teknik resim ---------- */
@@ -1050,7 +1052,7 @@ function partName(mesh) {
 }
 function showDraft() {
   const mesh = draftPart();
-  $('draftText').textContent = mesh ? partName(mesh) : tree.picked >= 0 ? t('Bu parçanın yüzeyi yok, resmi çizilemez. Başka bir parçaya dokun.') : t('Resmini istediğin parçaya dokun.');
+  $('draftText').textContent = mesh ? partName(mesh) : tree.picked >= 0 ? t('Parça yüzey geometrisi içermiyor. Başka bir parça seçin.') : t('Teknik resmi oluşturulacak parçayı seçin.');
   $('draftGo').disabled = !mesh;
 }
 function drawPart(mesh) {
@@ -1110,7 +1112,7 @@ function cutSoon() { // çubuk sürüklenirken her karede en çok bir kez keser
 /* ---------- yerleşim ---------- */
 // Her dosya tek bütün olarak taşınır. doc.move: orijinal konumundan ekrandaki yerine götüren matris.
 let layout = 'home', rowAxis = 'x', rowDir = 1;
-const LAYOUT = { home: 'orijinal konumunda', row: 'yan yana dizili', center: 'merkezleri çakışık', point: 'noktadan hizalı' };
+const LAYOUT = { home: 'orijinal konumda', row: 'yan yana', center: 'merkezden hizalı', point: 'noktadan hizalı' };
 const homeBox = d => under(d.node).reduce((b, o) => b.union(o.userData.home), new THREE.Box3());
 function setLayout(next) {
   if (next === 'row') {
@@ -1203,7 +1205,7 @@ function showApart() {
   $('apartNote').hidden = !on || mode === 'apart';
   $('apartAt').value = apart.at;
   $('apartAt').style.setProperty('--p', `${apart.at * 100}%`);
-  $('apartText').textContent = on ? percent(Math.round(apart.at * 100)) : t('Birleşik');
+  $('apartText').textContent = on ? percent(Math.round(apart.at * 100)) : t('Toplu');
   $('apartOff').disabled = !on;
   $('cutNote').classList.toggle('second', !$('apartNote').hidden);
 }
@@ -1228,14 +1230,14 @@ $('layouts').onclick = e => {
 // İlk seçilen dosya yerinde kalır, ikinci seçilen onun üstüne oturur.
 const align = { first: null, undo: [], note: '' };
 function showAlign() {
-  $('alignText').textContent = align.note || (tool.picks.length ? t('Şimdi diğer dosyada aynı yere dokun. O dosya ilkinin üstüne oturur.') : t('Önce yerinde kalacak dosyada bir delik, yüzey ya da köşeye dokun.'));
+  $('alignText').textContent = align.note || (tool.picks.length ? t('2. Taşınacak dosyada karşılık gelen öğeyi seçin.') : t('1. Sabit kalacak dosyada bir delik, yüzey veya köşe seçin.'));
   $('alignBack').disabled = !align.undo.length;
 }
 function alignPicked(m) { // m: iki seçimin orijinal konumdaki yeri ve yönü
   const [a, b] = tool.picks, [A, B] = m.failed ? [{}, {}] : m.anchors;
   if (!A.kind || A.kind !== B.kind) {
     dropPick(1);
-    align.note = t('Bu ikisi birbirine oturmuyor. Diğer dosyada aynı türden bir yer seç: delikse delik, düz yüzeyse düz yüzey.');
+    align.note = t('Seçimler uyumsuz. Aynı türden öğe seçin: delik-delik veya düzlem-düzlem.');
     return showAlign();
   }
   const world = (q, f) => {
@@ -1258,7 +1260,7 @@ function alignPicked(m) { // m: iki seçimin orijinal konumdaki yeri ve yönü
   applyMoves();
   measure();
   fit();
-  align.note = t('Hizalandı. Bitti’ye dokun ya da başka bir yerden yeniden hizala.');
+  align.note = t('Hizalama tamamlandı. Bitirin veya yeni bir referans seçin.');
   showAlign();
 }
 $('alignBack').onclick = () => {
@@ -1421,7 +1423,7 @@ function startWorker(plain = false) {
   worker?.terminate();
   light = plain;
   engineReady = false; engineRatio = 0; usedMB = 0; working = 0;
-  worker = new Worker(new URL('./worker.js?v=22', import.meta.url), { type: 'module', name: `${native ? 'uygulama' : ''} ${weak ? 'zayif' : ''} ${light ? 'hafif' : ''}` });
+  worker = new Worker(new URL('./worker.js?v=23', import.meta.url), { type: 'module', name: `${native ? 'uygulama' : ''} ${weak ? 'zayif' : ''} ${light ? 'hafif' : ''}` });
   const mine = worker;
   worker.onmessage = ({ data }) => { if (mine === worker) onWorker(data); };
   worker.onerror = e => { if (mine === worker) onWorker(!engineReady ? { type: 'error', code: 'motor', detail: e.message || '' } : job && working === job.id ? { type: 'error', code: 'bellek', file: job.id, detail: e.message } : { type: 'lost' }); };
@@ -1431,7 +1433,7 @@ async function short() {
   const j = job, mine = run, retry = !light;
   dropJob();
   if (retry) queue.unshift({ file: j.source, nth: j.nth, of: j.of });
-  else problems.push(t('“{ad}” için telefonun belleği yetmedi. Açık diğer uygulamaları kapatıp yalnız bu dosyayı açmayı dene.', { ad: j.name }));
+  else problems.push(t('“{ad}” için bellek yetersiz. Diğer uygulamaları kapatıp yalnızca bu dosyayı açın.', { ad: j.name }));
   if (docs.length) await revive(); else startWorker(retry);
   if (mine === run) next();
 }
@@ -1460,16 +1462,16 @@ async function gone() {
   if (++lost > 2) {
     worker.terminate();
     worker = null;
-    return fail(t('Telefonun belleği yetmedi'), t('Model ekranda kalır, ama ölçü alınamaz. Bilgilerini kaydet, açık diğer uygulamaları kapat ve dosyayı yeniden aç.'));
+    return fail(t('Bellek yetersiz'), t('Model görüntülenir ancak ölçüm yapılamaz. Verileri kaydedin, diğer uygulamaları kapatıp dosyayı yeniden açın.'));
   }
   await revive();
   if (tool.picks.length && !tool.result) ask(); // yarıda kalan ölçü
-  if (lost > 1) return fail(t('Telefonun belleği yetmedi'), t('Ağırlık ve parça listesi hesabının bir bölümü tamamlanamadı. Modele bakmaya ve ölçü almaya devam edebilirsin.'));
+  if (lost > 1) return fail(t('Bellek yetersiz'), t('Ağırlık ve parça listesi hesabı kısmen tamamlandı. Görüntüleme ve ölçüm kullanılabilir.'));
   weight.again(); partList.again(); quote.again();
   partList.prepare();
 }
 function onWorker(m) {
-  if (m.type === 'engine') { engineRatio = m.ratio; if (job && !engineReady) stage(t('Okuyucu hazırlanıyor'), t('İlk açılışta indirilir: %{n}', { n: Math.round(m.ratio * 100) }), m.ratio * 0.4); return; }
+  if (m.type === 'engine') { engineRatio = m.ratio; if (job && !engineReady) stage(t('STEP modülü yükleniyor'), t('İlk kullanımda indirilir: %{n}', { n: Math.round(m.ratio * 100) }), m.ratio * 0.4); return; }
   if (m.type === 'ready') { engineReady = true; offlineReady(); if (job) { job.start = performance.now(); reading(); } return; }
   if (m.type === 'error' && m.code === 'motor') {
     console.warn(m.detail);
@@ -1478,7 +1480,7 @@ function onWorker(m) {
     working = 0;
     const waiting = job;
     if (!waiting) return;
-    problems.push(native ? t('Okuyucu başlatılamadı. Uygulamayı kapatıp yeniden aç. Düzelmezse Play Store’dan “Android System WebView”i güncelle.') : t('Okuyucu başlatılamadı. İnternet bağlantını kontrol edip yeniden dene. iPhone’da iOS 17.2 veya üstü gerekir.'));
+    problems.push(native ? t('STEP modülü başlatılamadı. Uygulamayı yeniden açın. Sorun sürerse Play Store’dan “Android System WebView” bileşenini güncelleyin.') : t('STEP modülü başlatılamadı. İnternet bağlantısını kontrol edip yeniden deneyin. iPhone için iOS 17.2 veya üstü gerekir.'));
     queue = [];
     dropJob();
     return settle();
@@ -1498,19 +1500,19 @@ function onWorker(m) {
   if (m.type === 'error') console.warn(m.detail);
   if (!job || m.file !== job.id) return; // vazgeçilen dosya
   if (m.type === 'error') {
-    problems.push(t('“{ad}” açılamadı. Dosya bozuk, eksik ya da bu telefon için fazla büyük olabilir.', { ad: job.name }));
+    problems.push(t('“{ad}” açılamadı. Dosya bozuk, eksik veya cihaz belleği için fazla büyük olabilir.', { ad: job.name }));
     dropJob();
     if (!docs.length) startWorker(); // hata sonrası belleği boşalt
     return next();
   }
-  if (m.type === 'read') { Object.assign(job, { parts: m.parts, unique: m.unique, outside: m.outside, node: growTree(job.name, m.nodes) }); stage(t('Parçalar çiziliyor'), t('{n} gövde', { n: m.parts }), 0.7); return; }
-  if (m.type === 'part') { addPart(m); stage(t('Parçalar çiziliyor'), `${m.done} / ${m.total}`, 0.7 + 0.3 * m.done / m.total); return; }
+  if (m.type === 'read') { Object.assign(job, { parts: m.parts, unique: m.unique, outside: m.outside, node: growTree(job.name, m.nodes) }); stage(t('Model oluşturuluyor'), t('{n} gövde', { n: m.parts }), 0.7); return; }
+  if (m.type === 'part') { addPart(m); stage(t('Model oluşturuluyor'), `${m.done} / ${m.total}`, 0.7 + 0.3 * m.done / m.total); return; }
   if (m.type === 'done') finish(m);
 }
 function stage(title, detail, ratio) {
   $('busy').hidden = false;
   $('stage').textContent = title;
-  $('detail').textContent = job && job.of > 1 ? t('{sira}. dosya (toplam {n}): {is}', { sira: job.nth, n: job.of, is: detail }) : detail;
+  $('detail').textContent = job && job.of > 1 ? t('Dosya {sira}/{n}: {is}', { sira: job.nth, n: job.of, is: detail }) : detail;
   $('fill').style.transform = `scaleX(${ratio})`;
 }
 // Okuma tek parça bir iştir ve ara bilgi vermez; geçen süre, takılmadığını gösterir.
@@ -1536,8 +1538,8 @@ async function openFiles(files, add = false, again = false) {
   for (const f of files) {
     try {
       const head = new TextDecoder('latin1').decode(await f.slice(0, 2048).arrayBuffer());
-      if (head.includes('ISO-10303-21')) good.push(f); else bad.push(t('“{ad}” bir STEP dosyası değil. Uzantısı .stp veya .step olan bir dosya seç.', { ad: f.name }));
-    } catch { bad.push(t('“{ad}” okunamadı. Dosya iCloud veya Drive’daysa önce telefona indir, sonra yeniden dene.', { ad: f.name })); }
+      if (head.includes('ISO-10303-21')) good.push(f); else bad.push(t('“{ad}” STEP dosyası değil. .stp veya .step uzantılı bir dosya seçin.', { ad: f.name }));
+    } catch { bad.push(t('“{ad}” okunamadı. Dosya iCloud veya Drive’daysa önce cihaza indirin.', { ad: f.name })); }
   }
   if (!good.length) return fail(t('Dosya açılamadı'), bad.join(' '));
   if (job && add) return; // okuma sürerken ekleme seçeneği zaten çıkmaz
@@ -1571,7 +1573,7 @@ async function next() {
   const { file, nth, of } = item;
   const me = job = { id: ++lastId, source: file, name: file.name, bytes: file.size, start: performance.now(), triangles: 0, nth, of, move: new THREE.Matrix4() };
   if (engineReady) reading();
-  else stage(t('Okuyucu hazırlanıyor'), t('İlk açılışta indirilir: %{n}', { n: Math.round(engineRatio * 100) }), engineRatio * 0.4);
+  else stage(t('STEP modülü yükleniyor'), t('İlk kullanımda indirilir: %{n}', { n: Math.round(engineRatio * 100) }), engineRatio * 0.4);
   let buffer;
   try { me.cut = await openRecord(file); buffer = await file.arrayBuffer(); } catch {}
   if (mine !== run || job !== me) return;
@@ -1593,8 +1595,8 @@ function finish(m) {
     if (settings.recent && !resuming) keepRecent(j.source).then(showRecent);
     delete j.source;
   }
-  else problems.push(j.outside?.length ? t('“{ad}” yalnız montajın listesini taşıyor, parçalar ayrı dosyalarda: {adlar}. O dosyaları seç ya da montajı CAD programından tek STEP dosyası olarak kaydet.', { ad: j.name, adlar: j.outside.slice(0, 4).join(', ') + (j.outside.length > 4 ? '…' : '') }) : t('“{ad}” içinde gösterilecek parça yok.', { ad: j.name }));
-  if (m.failed) problems.push(t('“{ad}” içindeki {n} parça çizilemedi, diğerleri açık.', { ad: j.name, n: m.failed }));
+  else problems.push(j.outside?.length ? t('“{ad}” yalnızca montaj yapısını içeriyor, parçalar harici dosyalarda: {adlar}. Bu dosyaları da seçin veya montajı tek STEP dosyası olarak dışa aktarın.', { ad: j.name, adlar: j.outside.slice(0, 4).join(', ') + (j.outside.length > 4 ? '…' : '') }) : t('“{ad}” görüntülenebilir geometri içermiyor.', { ad: j.name }));
+  if (m.failed) problems.push(t('“{ad}”: {n} parça oluşturulamadı, diğerleri açıldı.', { ad: j.name, n: m.failed }));
   next();
 }
 function dropMeshes(node) {
@@ -1642,11 +1644,11 @@ function settle() {
     if (docs.length > 1) setMode('parts');
     partList.prepare();
   } else { clear(); home(); }
-  if (plainly && docs.length) fail(t('Model sade açıldı'), t('Telefonun belleği az kaldığı için yuvarlak yüzeyler biraz köşeli görünebilir. Ölçüler bundan etkilenmez.'));
+  if (plainly && docs.length) fail(t('Model düşük detayla açıldı'), t('Bellek sınırlı olduğu için eğrisel yüzeyler köşeli görünebilir. Ölçüm hassasiyeti etkilenmez.'));
   plainly = false;
-  if (resuming && docs.length) fail(t('Kaldığın yer geri geldi'), t('Telefon, kaydetme sırasında sayfayı yeniden başlattı. Girdiğin bilgiler duruyor. Dosyayı kaydettiğin yerde göremiyorsan yeniden kaydet.'));
+  if (resuming && docs.length) fail(t('Oturum geri yüklendi'), t('Kaydetme sırasında sayfa yeniden başlatıldı. Verileriniz korundu. Dosya hedef klasörde yoksa yeniden kaydedin.'));
   resuming = false;
-  if (problems.length) fail(docs.length ? t('Bazı şeyler açılamadı') : t('Dosya açılamadı'), problems.join(' '));
+  if (problems.length) fail(docs.length ? t('Bazı öğeler açılamadı') : t('Dosya açılamadı'), problems.join(' '));
   problems = [];
   if (arrived) offerArrived();
 }
@@ -1905,7 +1907,7 @@ const app = connect({
 const left = await unfinished();
 resuming = !!left?.saving;
 if (left?.files.length) openFiles(left.files, false, true);
-else if (left) fail(t('Dosya açılamadı'), t('Telefonun belleği “{ad}” için yetmedi, sayfa yeniden başladı. Açık diğer uygulamaları ve sekmeleri kapatıp yalnız bu dosyayı açmayı dene.', { ad: left.names.join(', ') }));
-else if (app?.oldu) fail(t('Model kapandı'), t('Android belleği boşaltmak için modeli kapattı. Dosyayı yeniden aç.'));
+else if (left) fail(t('Dosya açılamadı'), t('“{ad}” için bellek yetersiz kaldı, sayfa yeniden başlatıldı. Diğer uygulama ve sekmeleri kapatıp yalnızca bu dosyayı açın.', { ad: left.names.join(', ') }));
+else if (app?.oldu) fail(t('Model kapandı'), t('Android, bellek açmak için modeli kapattı. Dosyayı yeniden açın.'));
 delete document.documentElement.dataset.yarim;
 if (app?.gelen.length) uygulama.gelen(app.gelen);

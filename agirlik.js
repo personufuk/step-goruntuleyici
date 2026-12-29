@@ -1,6 +1,6 @@
 // Ağırlık ve hacim: hacim okuyucudan kesin geometriyle gelir, malzeme parçaya atanır.
-import { t, LOCALE } from './dil.js?v=14';
-import { MATERIALS, settings, openSettings, kindName } from './ayar.js?v=6';
+import { t, LOCALE } from './dil.js?v=15';
+import { MATERIALS, settings, openSettings, kindName } from './ayar.js?v=7';
 
 const $ = id => document.getElementById(id);
 const fmt = (n, d) => n.toLocaleString(LOCALE, { maximumFractionDigits: d });
@@ -86,7 +86,7 @@ export class Weight {
     if (this.app.picked()) this.pending = null;
     $('weightAsk').hidden = !this.pending;
     $('materials').hidden = $('densityRow').hidden = !!this.pending;
-    if (this.pending) $('weightAskText').textContent = t('Parça seçmedin. {malzeme}, görünen {n} parçanın hepsine atansın mı? Tek parça için Vazgeç’e, sonra modelde parçaya dokun.', { malzeme: this.pending.name ? kindName('material', this.pending.name) : `${fmt(this.pending.density, 3)} g/cm³`, n: this.app.quantity(meshes) });
+    if (this.pending) $('weightAskText').textContent = t('Parça seçilmedi. {malzeme}, görünen {n} parçanın tümüne atansın mı? Tek parça için Vazgeç’e dokunup modelden parça seçin.', { malzeme: this.pending.name ? kindName('material', this.pending.name) : `${fmt(this.pending.density, 3)} g/cm³`, n: this.app.quantity(meshes) });
     const solid = meshes.filter(m => m.userData.picks.solid), open = meshes.length - solid.length;
     const ids = new Set(solid.map(m => m.userData.picks.id)), need = [...ids].filter(id => !this.asked.has(id));
     const first = one && solid.length && this.known.get(one.userData.picks.id)?.rough ? [one.userData.picks.id] : need; // bakılan parça öne geçer
@@ -96,21 +96,21 @@ export class Weight {
     const given = good.filter(m => m.userData.material), sum = (list, f) => list.reduce((n, m) => n + f(m, this.known.get(m.userData.picks.id)), 0);
     const grams = sum(given, (m, k) => k.volume / 1000 * m.userData.material.density);
     $('weightName').textContent = name;
-    $('weightLead').textContent = given.length ? about + mass(grams) : good.length ? t('Malzeme seç') : '–';
+    $('weightLead').textContent = given.length ? about + mass(grams) : good.length ? t('Malzeme seçin') : '–';
     const rows = [];
     if (good.length) rows.push([t('Hacim'), about + volume(sum(good, (m, k) => k.volume))], [t('Yüzey alanı'), about + surface(sum(good, (m, k) => k.area))]);
     const same = one && given.length ? this.app.all().filter(m => m.userData.picks.id === one.userData.picks.id).length : 0;
-    if (same > 1) rows.push([t('Aynı parçadan {n} adet', { n: same }), about + mass(grams * same)]);
+    if (same > 1) rows.push([t('{n} adet toplam', { n: same }), about + mass(grams * same)]);
     $('weightRows').replaceChildren(...rows.flatMap(([k, v]) => {
       const a = document.createElement('dt'), b = document.createElement('dd');
       a.textContent = k; b.textContent = v;
       return [a, b];
     }));
     const notes = [], skipped = open + broken;
-    if (waiting) notes.push(ids.size > 1 ? t('Kesin değer hesaplanıyor: {biten} / {toplam}.', { biten: ids.size - waiting, toplam: ids.size }) : t('Kesin değer hesaplanıyor.'));
-    if (given.length && given.length < good.length) notes.push(t('{n} gövdenin malzemesi seçilmedi, ağırlığa katılmadı.', { n: good.length - given.length }));
-    if (skipped) notes.push(meshes.length === 1 ? t('Bu parça kapalı bir gövde değil, hacmi hesaplanamaz.') : t('{n} gövde kapalı değil, hesaba katılmadı.', { n: skipped }));
-    if (!one && this.app.all().length > 1) notes.push(t('Tek parça için modelde ona dokun.'));
+    if (waiting) notes.push(ids.size > 1 ? t('Hassas değerler hesaplanıyor: {biten} / {toplam}.', { biten: ids.size - waiting, toplam: ids.size }) : t('Hassas değer hesaplanıyor.'));
+    if (given.length && given.length < good.length) notes.push(t('{n} gövdenin malzemesi tanımsız, ağırlığa dahil edilmedi.', { n: good.length - given.length }));
+    if (skipped) notes.push(meshes.length === 1 ? t('Katı gövde değil, hacim hesaplanamaz.') : t('{n} gövde katı değil, hesaba dahil edilmedi.', { n: skipped }));
+    if (!one && this.app.all().length > 1) notes.push(t('Tek parça için modelden seçim yapın.'));
     $('weightNote').textContent = notes.join(' ');
     const kinds = new Set(solid.map(m => m.userData.material ? `${m.userData.material.density}|${m.userData.material.name}` : ''));
     const [only] = kinds, single = kinds.size === 1 && only ? solid[0].userData.material : null;

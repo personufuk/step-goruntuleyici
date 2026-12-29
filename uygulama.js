@@ -1,6 +1,6 @@
 // Android uygulaması: bu sayfa uygulamanın içinde açıldıysa telefonla konuşan bölüm. Tarayıcıda hiçbir şey yapmaz.
 // Karşı tarafı: android/src/.../MainActivity.java (globalThis.Android).
-import { t } from './dil.js?v=14';
+import { t } from './dil.js?v=15';
 
 export const native = globalThis.Android || null;
 const $ = id => document.getElementById(id);
@@ -34,7 +34,7 @@ async function pass(what, file) {
   for (let i = 0; i === 0 || i < bytes.length; i += STEP) {
     let s = '';
     for (let j = i; j < Math.min(i + STEP, bytes.length); j += 8192) s += String.fromCharCode(...bytes.subarray(j, Math.min(j + 8192, i + STEP)));
-    if (!native.parca(btoa(s), i === 0)) { storing?.(false); return native.bildir(t('Dosya hazırlanamadı. Telefonda boş yer kalmamış olabilir.')); }
+    if (!native.parca(btoa(s), i === 0)) { storing?.(false); return native.bildir(t('Dosya oluşturulamadı. Depolama alanı yetersiz olabilir.')); }
   }
   native.bitir(what, file.name, file.type);
 }
@@ -92,8 +92,8 @@ export function connect({ arrived, open, leave }) {
   globalThis.uygulama = {
     geri: () => back(leave),
     gelen: receive,
-    kaydedildi: ok => { storing?.(ok); storing = null; native.bildir(ok ? t('Dosya kaydedildi.') : t('Dosya kaydedilemedi. Başka bir klasör seçip yeniden dene.')); },
-    acilamadi: () => native.bildir(t('Bu dosyayı açabilen bir uygulama yok. Paylaş ya da telefona kaydet.')),
+    kaydedildi: ok => { storing?.(ok); storing = null; native.bildir(ok ? t('Dosya kaydedildi.') : t('Dosya kaydedilemedi. Başka bir klasör seçin.')); },
+    acilamadi: () => native.bildir(t('Bu dosyayı açabilen uygulama bulunamadı. Dosyayı paylaşın veya cihaza kaydedin.')),
   };
   return JSON.parse(native.basla());
 }

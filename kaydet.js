@@ -1,9 +1,9 @@
 // Kaydetme: girilen bilgiler (malzeme, renk, teklif) STEP dosyasının sonuna açıklama satırı olarak yazılır.
 // STEP kuralında açıklama satırlarını okuyucular atlar: geometriye dokunulmaz, dosya her CAD programında açılır.
-import { native, store } from './uygulama.js?v=9';
-import { safeName, share, download, IOS } from './paylas.js?v=10';
+import { native, store } from './uygulama.js?v=10';
+import { safeName, share, download, IOS } from './paylas.js?v=11';
 import { hold, release } from './tasi.js?v=2';
-import { t } from './dil.js?v=14';
+import { t } from './dil.js?v=15';
 
 const $ = id => document.getElementById(id);
 const OPEN = '/*CADSTEP1\n', CLOSE = '*/\n', LAST = 'END-ISO-10303-21', MOST = 20e6;
@@ -65,13 +65,13 @@ export class Saver {
   show() {
     const { doc, rename, closing } = this, docs = this.app.docs();
     $('keep').hidden = false;
-    $('keepTitle').textContent = closing ? t('Kaydedilmemiş bilgi var') : rename ? t('Farklı kaydet') : t('Kaydet');
-    $('keepText').textContent = closing ? t('“{ad}” için girdiğin bilgiler kaydedilmedi. Kapatmadan önce kaydedilsin mi?', { ad: doc.name }) : t('Malzeme, renk, not, teklif vb. bilgiler STEP dosyasının içine yazılır. Geometri değişmez.');
+    $('keepTitle').textContent = closing ? t('Kaydedilmemiş değişiklikler') : rename ? t('Farklı kaydet') : t('Kaydet');
+    $('keepText').textContent = closing ? t('“{ad}” dosyasındaki değişiklikler kaydedilsin mi?', { ad: doc.name }) : t('Malzeme, renk, not ve teklif verileri STEP dosyasına eklenir. Geometri değişmez.');
     $('keepDocs').hidden = closing || docs.length < 2;
     $('keepDocs').replaceChildren(...docs.map((d, i) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.i = i; b.textContent = d.name; b.setAttribute('aria-pressed', d === doc); return b; }));
     $('keepNameRow').hidden = !rename;
     $('keepPriceRow').hidden = !this.app.priced(doc);
-    $('keepHint').textContent = native ? t('Klasörü bir sonraki ekranda seçersin.') : IOS ? rename ? t('Açılan ekranda “Dosyalar’a Kaydet”e dokun.') : t('Açılan ekranda “Dosyalar’a Kaydet”e dokun. Aynı klasörü seçersen eskisinin yerine geçer.') : globalThis.showSaveFilePicker ? '' : t('Dosya, İndirilenler klasörüne kaydedilir.');
+    $('keepHint').textContent = native ? t('Klasör bir sonraki adımda seçilir.') : IOS ? rename ? t('Açılan ekranda “Dosyalar’a Kaydet” seçeneğini kullanın.') : t('Açılan ekranda “Dosyalar’a Kaydet” seçeneğini kullanın. Aynı klasör seçilirse mevcut dosya değiştirilir.') : globalThis.showSaveFilePicker ? '' : t('Dosya İndirilenler klasörüne kaydedilir.');
     $('keepSkip').hidden = !closing;
     $('keepGo').disabled = false;
   }
@@ -82,7 +82,7 @@ export class Saver {
     try {
       const kept = await write(file, rename ? null : doc.handle);
       if (kept) { await this.app.saved(doc, kept.file, kept.handle); return this.end('saved'); }
-    } catch (e) { console.warn('kaydedilemedi', e); $('keepHint').textContent = t('Dosya kaydedilemedi. Başka bir ad ya da klasörle yeniden dene.'); }
+    } catch (e) { console.warn('kaydedilemedi', e); $('keepHint').textContent = t('Dosya kaydedilemedi. Farklı bir ad veya klasör deneyin.'); }
     $('keepGo').disabled = false;
   }
 }

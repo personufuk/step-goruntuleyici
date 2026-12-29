@@ -3,7 +3,7 @@ import { OcctKernel } from './vendor/occt/index.js';
 import { orient, boxOf } from './yon.js?v=3';
 import { setups } from './baglama.js?v=1';
 import { surfaceOf } from './yuzey.js?v=1';
-import { describe, single, pair, anchor } from './olcu.js?v=6';
+import { describe, single, pair, anchor } from './olcu.js?v=7';
 
 const WASM = new URL('./vendor/occt/occt-wasm.wasm', import.meta.url);
 const WASM_BYTES = 21533730;

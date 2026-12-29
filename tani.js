@@ -102,8 +102,8 @@ export function byShape(s) {
   const hit = (what, size) => ({ sure: false, what, size });
   for (const [m, [keys, key, head, sunk, round]] of Object.entries(M)) {
     const d = +m, shank = s.out.some(v => v >= d * 0.76 && v <= d * 1.01), bore = s.in.some(v => v >= d * 0.78 && v <= d * 1.03);
-    if (shank && s.length > d * 0.8 && (among(s.hexOut, keys[0]) || keys[1] && among(s.hexOut, keys[1]))) return hit('civata', `M${m}`);
-    if (shank && s.length > d && (among(s.hexIn, key) && among(s.out, head, 0.35) || among([...s.hexIn], sunk) && !among(s.out, head, 0.35) && !s.out.some(v => v > d * 2.3) && s.rest <= 8 || among(s.hexIn, round) && s.out.some(v => v > d * 1.5))) return hit('civata', `M${m}`);
+    if (shank && s.length > d * 0.8 && (among(s.hexOut, keys[0]) || keys[1] && among(s.hexOut, keys[1]))) return hit('cıvata', `M${m}`);
+    if (shank && s.length > d && (among(s.hexIn, key) && among(s.out, head, 0.35) || among([...s.hexIn], sunk) && !among(s.out, head, 0.35) && !s.out.some(v => v > d * 2.3) && s.rest <= 8 || among(s.hexIn, round) && s.out.some(v => v > d * 1.5))) return hit('cıvata', `M${m}`);
     if (bore && !shank && s.length >= d * 0.35 && s.length <= d * 1.25 && keys.some(k => among(s.hexOut, k))) return hit('somun', `M${m}`);
   }
   if (s.hexOut.length || s.hexIn.length || s.rest) return null;

@@ -1,7 +1,7 @@
 // Teknik resim hesabı ayrı işte yapılır: uzun sürerse açık dosyalara dokunmadan durdurulabilir.
 import { OcctKernel } from './vendor/occt/index.js';
 import { orient, matrix } from './yon.js?v=3';
-import { measure, project } from './resim.js?v=16';
+import { measure, project } from './resim.js?v=17';
 
 const WASM = new URL('./vendor/occt/occt-wasm.wasm', import.meta.url).href;
 
@@ -16,6 +16,6 @@ onmessage = async ({ data }) => {
       postMessage({ type: 'step', nth: i + 1 });
       views[name] = project(kernel, shape, name, info);
     }
-    postMessage({ type: 'views', views, size: info.size, holes: info.holes, round: info.round, skipped: info.skipped, turned: turn.turned, sure: turn.sure });
+    postMessage({ type: 'views', views, size: info.size, holes: info.holes, round: info.round, levels: info.levels, skipped: info.skipped, turned: turn.turned, sure: turn.sure });
   } catch (e) { postMessage({ type: 'error', detail: String(e?.message || e) }); }
 };
