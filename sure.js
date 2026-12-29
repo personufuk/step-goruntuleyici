@@ -1,6 +1,6 @@
 // İşleme süresi tahmini: kaba talaş + ince işleme + delikler + bağlama + diğer işler. Sonuç dakikadır.
 // Hesap küçük adetli iş yapan atölyeye göredir; seri üretimde parça başı süre daha kısadır.
-//   freze: ortalama debi ve alan hızları, çelik için; gerçek CAM programlarının süreleriyle karşılaştırılıp toplamda CAM süresinin kabada 1,3-1,6, ince işlemede 1,2-1,4, delikte 1,2-1,5 katına gelecek biçimde ayarlanmıştır (atölye hedefi)
+//   freze: ortalama debi ve alan hızları, çelik için; gerçek CAM programlarının süreleriyle karşılaştırılıp toplamda CAM süresinin kabada 1,5-1,7, ince işlemede 1,2-1,4, delikte 1,2-1,4 katına gelecek biçimde ayarlanmıştır (atölye hedefi)
 //   yumuşak malzeme (alüminyum, pirinç, bronz, plastik): kaba, ince ve delik hızı çeliğin 1,25 katı (atölye değeri: %25-40 daha hızlı)
 //   paslanmaz: kesme süresi çeliğin 1,2 katı (atölye değeri: %15-25 daha uzun)
 //   torna: kaba, ince ve delik süresi freze hesabının %80'i (atölye değeri)
@@ -8,11 +8,11 @@
 //   diğer: tezgâh dışı küçük işler (markalama, paketleme, sevkiyat), 5 dk; tesviye ve ölçme saat ücretine dahildir
 const CLAMP = { mill: 15, turn: 10 }, LATHE = 0.8; // CLAMP: bağlama başına söküp takma, hizalama ve sıfırlama, dk; LATHE: tornanın kesme süresi, frezeye oranla (atölye değerleri)
 const REAL = 1.35; // tezgâhtaki süre, CAM programının hesapladığının 1,3-1,5 katıdır (atölye değeri); takım değişimi buna dahildir
-// rough: kaba debi, cm³/dk (takma uçlu Ø25, paso 0,25 mm, yana kayma yarıçap; teorik değerin 0,56'sı). İnce işleme cm²/dk: face alın ve taban, edge dış çevre, wall cep ve basamak duvarı, mixed ayırt edilemeyen, free serbest yüzey. peck: gaga, mm
-const STEEL = { rough: 5.6, face: 20, edge: 56, wall: 5.6, mixed: 12, free: 1.84, peck: 2 };
-const EXTRA = 1.75; // delik süresi, yalnız matkap ilerlemesinden hesaplanana oranla
+// rough: kaba debi, cm³/dk (takma uçlu Ø25, paso 0,25 mm, yana kayma yarıçap; teorik değerin yarısı). İnce işleme cm²/dk: face alın ve taban, edge dış çevre, wall cep ve basamak duvarı, mixed ayırt edilemeyen, free serbest yüzey. peck: gaga, mm
+const STEEL = { rough: 4.93, face: 20, edge: 56, wall: 5.6, mixed: 12, free: 1.84, peck: 2 };
+const EXTRA = 1.65; // delik süresi, yalnız matkap ilerlemesinden hesaplanana oranla
 // Malzemenin işlenme hızı, çeliğe oranla.
-const PACE = { steel: 1, iron: 1, stainless: 1 / 1.2, aluminium: 1.25, brass: 1.25, plastic: 1.25 };
+const SOFT = 1.25, PACE = { steel: 1, iron: 1, stainless: 1 / 1.2, aluminium: SOFT, brass: SOFT, plastic: SOFT };
 const NAMES = { 'Çelik': 'steel', 'Paslanmaz': 'stainless', 'Alüminyum': 'aluminium', 'Bronz': 'brass', 'Pirinç': 'brass', 'Dökme demir': 'iron', 'Delrin': 'plastic', 'Polyamid': 'plastic' };
 // soft: kullanıcının kendi malzemesi için seçtiği sertlik; yoğunluğa bakılmaz.
 const kindOf = m => !m?.density ? 'steel' : typeof m.soft === 'boolean' ? m.soft ? 'aluminium' : 'steel' : NAMES[m.name] || (m.density < 2.2 ? 'plastic' : m.density < 4 ? 'aluminium' : m.density < 7.4 && m.density > 6.8 ? 'iron' : m.density > 8.2 ? 'brass' : 'steel');
