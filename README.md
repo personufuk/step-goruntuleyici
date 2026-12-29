@@ -48,6 +48,6 @@ Yerelde denemek için: `python3 -m http.server`
 
 ## Telif hakkı
 
-© 2026 personufuk. Tüm hakları saklıdır. Yazılı izin olmadan kopyalanamaz, değiştirilemez ve dağıtılamaz. Ayrıntılar ve İngilizcesi: [LICENSE](LICENSE). Yukarıdaki kütüphaneler bunun dışındadır ve kendi lisanslarına tabidir.
+© 2026 Horizonsmith. Tüm hakları saklıdır. Yazılı izin olmadan kopyalanamaz, değiştirilemez ve dağıtılamaz. Ayrıntılar ve İngilizcesi: [LICENSE](LICENSE). Yukarıdaki kütüphaneler bunun dışındadır ve kendi lisanslarına tabidir.
 
 Not: bir `.js` dosyası değişince `?v=` numaralarını (`index.html`, onu kullanan dosyalar ve `sw.js` listesinde) ve `sw.js` içindeki `CACHE` numarasını artır; yoksa telefon eski ve yeni dosyaları karıştırabilir.

@@ -1,9 +1,9 @@
 // Kaydetme: girilen bilgiler (malzeme, renk, teklif) STEP dosyasının sonuna açıklama satırı olarak yazılır.
 // STEP kuralında açıklama satırlarını okuyucular atlar: geometriye dokunulmaz, dosya her CAD programında açılır.
-import { native, store } from './uygulama.js?v=10';
-import { safeName, share, download, IOS } from './paylas.js?v=11';
+import { native, store } from './uygulama.js?v=11';
+import { safeName, share, download, IOS } from './paylas.js?v=12';
 import { hold, release } from './tasi.js?v=2';
-import { t } from './dil.js?v=15';
+import { t } from './dil.js?v=16';
 
 const $ = id => document.getElementById(id);
 const OPEN = '/*CADSTEP1\n', CLOSE = '*/\n', LAST = 'END-ISO-10303-21', MOST = 20e6;

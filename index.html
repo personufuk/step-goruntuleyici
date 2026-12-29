@@ -245,7 +245,7 @@ button:disabled{opacity:.35}
 @media (max-height:480px) and (min-width:520px){#drawViews{grid-template-columns:repeat(2,minmax(0,1fr))}#bomFoot{position:sticky;bottom:0;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);align-items:center;padding:6px 16px}#bomFoot .main{min-height:46px}#bomNote{font-size:13px}}
 #drop{position:absolute;inset:12px;border:3px dashed var(--accent);border-radius:18px;pointer-events:none}
 </style>
-<link rel="stylesheet" href="antet.css?v=9">
+<link rel="stylesheet" href="antet.css?v=10">
 </head>
 <body>
 <script>try{if(localStorage.getItem('yarim'))document.documentElement.dataset.yarim=''}catch{}</script>
@@ -266,9 +266,9 @@ button:disabled{opacity:.35}
   <div class="cells"><button id="startSettings" type="button">Ayarlar</button><div class="lang" role="group" aria-label="Dil"><button type="button" data-lang="tr" lang="tr" title="Türkçe">TR</button><button type="button" data-lang="en" lang="en" title="English">EN</button></div></div>
   <p id="offline" role="status" hidden>Çevrimdışı kullanıma hazır</p>
   <footer>
-    <p>© 2026 personufuk. Tüm hakları saklıdır. Bu yazılımın yapımı ve geliştirilmesi personufuk’a aittir ve 5846 sayılı Fikir ve Sanat Eserleri Kanunu kapsamında korunur. Yazılı izin olmadan kopyalanamaz, değiştirilemez ve dağıtılamaz.</p>
+    <p>© 2026 Horizonsmith. Tüm hakları saklıdır.</p>
     <p>Açık kaynak bileşenler kendi lisanslarına tabidir. Open CASCADE Technology © Open Cascade, LGPL 2.1.</p>
-    <button id="legalBtn" type="button">Yasal bilgiler ve lisanslar</button>
+    <div class="links"><button id="legalBtn" type="button">Yasal bilgiler ve lisanslar</button><a href="./gizlilik.html" target="_blank" rel="noopener">Gizlilik politikası</a></div>
   </footer>
   </div>
 </main>
@@ -276,14 +276,14 @@ button:disabled{opacity:.35}
   <header><b>Yasal bilgiler ve lisanslar</b><button id="legalClose" type="button">Kapat</button></header>
   <article lang="tr">
     <h2>1. Hak sahipliği</h2>
-    <p>CADStep adlı bu yazılımın yapımı ve geliştirilmesi personufuk’a aittir. Yazılımın özgün kaynak kodu, ekran tasarımı, metinleri ve görselleri üzerindeki, 5846 sayılı Fikir ve Sanat Eserleri Kanunu ile ilgili mevzuattan doğan haklar saklıdır.</p>
+    <p>CADStep adlı bu yazılımın yapımı ve geliştirilmesi Horizonsmith’e aittir. Yazılımın özgün kaynak kodu, ekran tasarımı, metinleri ve görselleri üzerindeki, 5846 sayılı Fikir ve Sanat Eserleri Kanunu ile ilgili mevzuattan doğan haklar saklıdır.</p>
     <h2>2. İzin gerektiren kullanımlar</h2>
     <p>Hak sahibinin önceden verilmiş yazılı izni olmadan yazılımın tamamı ya da bir bölümü çoğaltılamaz, değiştirilemez, işlenemez, yayılamaz, kiralanamaz, satılamaz ve başka bir adreste ya da uygulamada umuma sunulamaz. İzinsiz kullanım hâlinde kanundan doğan hukuki ve cezai yollara başvurma hakkı saklıdır.</p>
     <h2>3. Serbest kullanım</h2>
     <p>Yazılımı resmî adresinden açmak ya da hak sahibinin yayımladığı uygulama paketini kurmak ve olağan amacıyla kullanmak serbesttir. Açtığınız dosyalar ile bunlardan ürettiğiniz ölçü, resim, STEP, PDF ve Excel dosyaları üzerinde hak ileri sürülmez.</p>
     <p>Kanunun, sözleşmeyle kaldırılamayan kullanıcı haklarına ilişkin hükümleri (özellikle 38. madde) saklıdır.</p>
     <h2>4. Açık kaynak bileşenler</h2>
-    <p>Aşağıdaki bileşenler personufuk’a ait değildir. Hakları kendi sahiplerine aittir ve yalnız kendi lisanslarına tabidir. 1. ve 2. bölümler bu bileşenleri kapsamaz.</p>
+    <p>Aşağıdaki bileşenler Horizonsmith’e ait değildir. Hakları kendi sahiplerine aittir ve yalnız kendi lisanslarına tabidir. 1. ve 2. bölümler bu bileşenleri kapsamaz.</p>
     <ul>
       <li><b>Open CASCADE Technology</b>, © Open Cascade. STEP okuyucu bu kütüphaneyi kullanır. Lisans: <a href="./vendor/occt/LICENSE_LGPL_21.txt" target="_blank" rel="noopener">LGPL 2.1</a> ve <a href="./vendor/occt/OCCT_LGPL_EXCEPTION.txt" target="_blank" rel="noopener">Open CASCADE istisnası</a>. <a href="./vendor/occt/SOURCE.txt" target="_blank" rel="noopener">Kaynak kodu ve derleme bilgisi</a></li>
       <li><b>occt-wasm</b>, © 2026 Andy Aragon. Lisans: <a href="./vendor/occt/LICENSE-MIT.txt" target="_blank" rel="noopener">MIT</a></li>
@@ -294,23 +294,23 @@ button:disabled{opacity:.35}
     </ul>
     <p>LGPL 2.1 uyarınca, Open CASCADE Technology’nin değiştirilmiş bir sürümünü kullanabilmek için yazılımı kendi kullanımınız amacıyla değiştirebilir ve bu değişikliklerin hatalarını ayıklamak için tersine mühendislik yapabilirsiniz. 2. bölüm bu hakları sınırlamaz.</p>
     <h2>5. Gizlilik</h2>
-    <p>Açtığınız dosyalar yalnız cihazınızda işlenir; personufuk’a ya da başka birine gönderilmez. Hesap, reklam, izleme ve kullanım ölçümü yoktur, kişisel veri toplanmaz. Bir dosya yalnız siz “Paylaş” dediğinizde ve seçtiğiniz uygulama üzerinden cihazınızdan çıkar.</p>
+    <p>Açtığınız dosyalar yalnız cihazınızda işlenir; Horizonsmith’e ya da başka birine gönderilmez. Hesap, reklam, izleme ve kullanım ölçümü yoktur, kişisel veri toplanmaz. Bir dosya yalnız siz “Paylaş” dediğinizde ve seçtiğiniz uygulama üzerinden cihazınızdan çıkar.</p>
     <p>Cihazda yalnız şunlar tutulur: dil seçiminiz ve ayarlarınız (birim fiyatlar, girdiğiniz firma bilgisi ve logo dahil), son açtığınız en çok üç dosyanın kopyası ve dosya açma, kaydetme ve paylaşma sırasında oluşan geçici kopyalar. Son dosyaları başlangıç ekranından silebilir, saklanmalarını Ayarlar’dan kapatabilirsiniz. “Kaydet” dediğinizde girdiğiniz malzeme, renk, not, teklif vb. bilgiler STEP dosyasının içine yazılır; fiyatlar ve müşteri bilgisi yalnız siz işaretlerseniz eklenir ve o dosyayı alan kişi bunları okuyabilir.<span class="web-only"> Çevrimdışı kullanım için uygulamanın kendi dosyaları da saklanır; bunları tarayıcınızın site verilerini silerek kaldırabilirsiniz. Web sayfası GitHub Pages üzerinde barındırılır; GitHub, her barındırma hizmeti gibi ziyaretçilerin IP adresini kendi gizlilik bildirimine göre kaydedebilir.</span><span class="app-only"> Bunların tümü uygulama kaldırılınca silinir. Uygulamanın internet izni yoktur.</span></p>
     <h2>6. Ölçüler ve sorumluluk</h2>
     <p>Ölçü, ağırlık, teknik resim, parça listesi, işleme süresi ve fiyat bilgi amaçlıdır. İşleme süresi ve fiyat, girdiğiniz değerlerle yapılan tahmindir; teklif verip vermemek ve verilen teklifin sonuçları kullanıcıya aittir. İmalattan, siparişten ya da güvenlikle ilgili bir karardan önce resmî teknik resimle doğrulayın. Yazılım olduğu gibi sunulur; kanunun izin verdiği ölçüde, kullanımından doğan zararlardan sorumluluk kabul edilmez. Tüketicinin kanundan doğan hakları ile kast ve ağır kusur hâlleri saklıdır.</p>
     <h2>7. İzin ve iletişim</h2>
-    <p>İzin talepleri için: <a href="https://github.com/personufuk" target="_blank" rel="noopener">github.com/personufuk</a></p>
+    <p>İletişim bilgisi <a href="./gizlilik.html" target="_blank" rel="noopener">Gizlilik politikası</a> sayfasındadır.</p>
   </article>
   <article lang="en">
     <h2>1. Ownership</h2>
-    <p>This software, CADStep, was created and developed by personufuk. All rights in its original source code, screen design, texts and graphics arising from Law No. 5846 on Intellectual and Artistic Works of the Republic of Türkiye and related legislation are reserved.</p>
+    <p>This software, CADStep, was created and developed by Horizonsmith. All rights in its original source code, screen design, texts and graphics arising from Law No. 5846 on Intellectual and Artistic Works of the Republic of Türkiye and related legislation are reserved.</p>
     <h2>2. Uses that require permission</h2>
     <p>Without the prior written permission of the rights holder, the software may not, in whole or in part, be reproduced, modified, adapted, distributed, rented, sold, or made available to the public at another address or in another application. The right to pursue civil and criminal remedies provided by law against unauthorized use is reserved.</p>
     <h2>3. Permitted use</h2>
     <p>You may open the software at its official address, or install the application package published by the rights holder, and use it for its ordinary purpose. No rights are claimed in the files you open or in the measurements, images, STEP, PDF and Excel files you produce from them.</p>
     <p>Statutory user rights that cannot be excluded by contract, in particular under Article 38 of the Law, remain unaffected.</p>
     <h2>4. Open source components</h2>
-    <p>The components below do not belong to personufuk. They belong to their respective owners and are governed solely by their own licenses. Sections 1 and 2 do not apply to them.</p>
+    <p>The components below do not belong to Horizonsmith. They belong to their respective owners and are governed solely by their own licenses. Sections 1 and 2 do not apply to them.</p>
     <ul>
       <li><b>Open CASCADE Technology</b>, © Open Cascade. The STEP reader uses this library. License: <a href="./vendor/occt/LICENSE_LGPL_21.txt" target="_blank" rel="noopener">LGPL 2.1</a> and <a href="./vendor/occt/OCCT_LGPL_EXCEPTION.txt" target="_blank" rel="noopener">Open CASCADE exception</a>. <a href="./vendor/occt/SOURCE.txt" target="_blank" rel="noopener">Source and build information</a></li>
       <li><b>occt-wasm</b>, © 2026 Andy Aragon. License: <a href="./vendor/occt/LICENSE-MIT.txt" target="_blank" rel="noopener">MIT</a></li>
@@ -321,12 +321,12 @@ button:disabled{opacity:.35}
     </ul>
     <p>As required by LGPL 2.1, you may modify the software for your own use in order to use it with a modified version of Open CASCADE Technology, and you may reverse engineer it to debug such modifications. Section 2 does not limit these rights.</p>
     <h2>5. Privacy</h2>
-    <p>The files you open are processed only on your device and are not sent to personufuk or anyone else. There are no accounts, ads, tracking or usage analytics, and no personal data is collected. A file leaves your device only when you choose to share it, through the app you select.</p>
+    <p>The files you open are processed only on your device and are not sent to Horizonsmith or anyone else. There are no accounts, ads, tracking or usage analytics, and no personal data is collected. A file leaves your device only when you choose to share it, through the app you select.</p>
     <p>Only the following are kept on the device: your language choice and settings (including unit prices and any company details and logo you enter), copies of up to three files you opened last, and temporary copies made while opening, saving and sharing files. You can delete the recent files on the start screen and turn off keeping them in Settings. When you choose “Save”, the materials, colors, notes, quote data, etc. you entered are written into the STEP file; prices and customer details are added only if you tick them, and anyone who receives that file can read them.<span class="web-only"> The software’s own files are also stored for offline use; you can remove them by clearing the site data in your browser. The web page is hosted on GitHub Pages; like any hosting service, GitHub may log visitors’ IP addresses under its own privacy statement.</span><span class="app-only"> All of it is deleted when the app is uninstalled. The app has no internet permission.</span></p>
     <h2>6. Measurements and liability</h2>
     <p>Measurements, weights, drawings, parts lists, machining times and prices are for information only. Machining times and prices are estimates based on the values you enter; the decision to issue a quote and its consequences rest with the user. Verify them against the official drawing before manufacturing, ordering or any safety-related decision. The software is provided as is; to the extent permitted by law, no liability is accepted for damage arising from its use. Statutory consumer rights and cases of intent and gross negligence remain unaffected.</p>
     <h2>7. Permission and contact</h2>
-    <p>For permission requests: <a href="https://github.com/personufuk" target="_blank" rel="noopener">github.com/personufuk</a></p>
+    <p>Contact details are on the <a href="./gizlilik.html" target="_blank" rel="noopener">Privacy policy</a> page.</p>
     <p>This is a translation. If the two texts differ, the Turkish text prevails.</p>
   </article>
 </section>
@@ -450,6 +450,7 @@ button:disabled{opacity:.35}
 </nav>
 <section id="draw" role="dialog" aria-label="Teknik resim" hidden>
   <header><b>Teknik resim</b><button id="drawClose" type="button">Kapat</button></header>
+  <p class="pro">Pro, tanıtım süresince ücretsiz</p>
   <div id="drawBody">
     <div id="drawPage"></div>
     <div id="drawState" role="status" hidden><b id="drawTitle"></b><p id="drawText"></p><button id="drawStop" type="button">Vazgeç</button></div>
@@ -472,10 +473,11 @@ button:disabled{opacity:.35}
 <section id="bom" role="dialog" aria-label="Parça listesi" hidden>
   <div id="bomMain">
     <header><b>Parça listesi</b><span><button id="bomFirm" type="button">Firma bilgisi</button><button id="bomClose" type="button">Kapat</button></span></header>
+  <p class="pro">Pro, tanıtım süresince ücretsiz</p>
     <div id="bomSet">
       <div class="kinds" id="bomFilter" role="group" aria-label="Liste filtresi"><button type="button" data-only="">Tüm parçalar</button><button type="button" data-only="1">Malzemesi tanımlı</button></div>
       <div class="bar"><label class="check"><input id="bomRaw" type="checkbox">Hammadde ölçülerini dahil et</label><button type="button" data-undo="data" disabled>Geri al</button></div>
-      <div class="pads" id="bomPads" hidden><p>İşleme payı (toplam), mm</p><label>Blok X<input type="text" inputmode="decimal" autocomplete="off" data-kind="block" data-at="0"></label><label>Blok Y<input type="text" inputmode="decimal" autocomplete="off" data-kind="block" data-at="1"></label><label>Blok Z<input type="text" inputmode="decimal" autocomplete="off" data-kind="block" data-at="2"></label><label>Mil çap<input type="text" inputmode="decimal" autocomplete="off" data-kind="round" data-at="0"></label><label>Mil boy<input type="text" inputmode="decimal" autocomplete="off" data-kind="round" data-at="1"></label></div>
+      <div class="pads" id="bomPads" hidden><p>İşleme payı (toplam), mm</p><label>Blok X<input type="text" inputmode="decimal" autocomplete="off" data-kind="block" data-at="0"></label><label>Blok Y<input type="text" inputmode="decimal" autocomplete="off" data-kind="block" data-at="1"></label><label>Blok Z<input type="text" inputmode="decimal" autocomplete="off" data-kind="block" data-at="2"></label><label>Mil çapı<input type="text" inputmode="decimal" autocomplete="off" data-kind="round" data-at="0"></label><label>Mil boyu<input type="text" inputmode="decimal" autocomplete="off" data-kind="round" data-at="1"></label></div>
     </div>
     <input id="bomFind" class="find" type="search" enterkeyhint="search" autocomplete="off" aria-label="Parça ara" placeholder="Parça ara" hidden>
     <div id="bomRows"></div>
@@ -498,6 +500,7 @@ button:disabled{opacity:.35}
 <section id="quote" role="dialog" aria-label="Teklif" hidden>
   <div id="quoteMain">
     <header><b>Teklif</b><span><button id="quoteSettings" type="button">Teklif ayarları</button><button id="quoteClose" type="button">Kapat</button></span></header>
+  <p class="pro">Pro, tanıtım süresince ücretsiz</p>
     <div class="bar"><p id="quoteTip"></p><button type="button" data-undo="data" disabled>Geri al</button><button id="quoteAll" type="button" hidden>Tümünü seç</button><button id="quoteMany" type="button">Çoklu seçim</button></div>
     <input id="quoteFind" class="find" type="search" enterkeyhint="search" autocomplete="off" aria-label="Parça ara" placeholder="Parça ara" hidden>
     <div id="quoteRows" class="rows"></div>
@@ -507,6 +510,7 @@ button:disabled{opacity:.35}
   <div id="quoteForm" role="dialog" aria-label="Parça fiyatı" hidden>
     <header><b id="quoteName"></b><span><button type="button" data-undo="data" disabled>Geri al</button><button id="quoteBack" type="button">Tamam</button></span></header>
     <div class="body">
+      <p class="pro">Pro, tanıtım süresince ücretsiz</p>
       <div class="kinds pair" id="quoteStd" role="group" aria-label="Parça türü"><button type="button" data-std="">İmalat parçası</button><button type="button" data-std="1">Standart parça</button></div>
       <p id="quoteStdNote" role="status"></p>
       <label class="wide" id="quoteBuy" hidden><span>Satın alma birim fiyatı (kâr hariç), <span class="unit"></span></span><input type="text" inputmode="decimal" autocomplete="off" data-buy></label>
@@ -548,7 +552,7 @@ button:disabled{opacity:.35}
     <div class="kinds" id="setTheme" role="group" aria-label="Görünüm"><button type="button" data-theme="">Sistem</button><button type="button" data-theme="light">Açık</button><button type="button" data-theme="dark">Koyu</button></div>
     <label class="check"><input id="setRecent" type="checkbox">Son açılan 3 dosyayı cihazda sakla</label>
     <p>İşleme payı, mm (parça listesi ve teklif için varsayılan)</p>
-    <div class="pads"><label>Blok X<input type="text" inputmode="decimal" autocomplete="off" data-raw="block/0"></label><label>Blok Y<input type="text" inputmode="decimal" autocomplete="off" data-raw="block/1"></label><label>Blok Z<input type="text" inputmode="decimal" autocomplete="off" data-raw="block/2"></label><label>Mil çap<input type="text" inputmode="decimal" autocomplete="off" data-raw="round/0"></label><label>Mil boy<input type="text" inputmode="decimal" autocomplete="off" data-raw="round/1"></label></div>
+    <div class="pads"><label>Blok X<input type="text" inputmode="decimal" autocomplete="off" data-raw="block/0"></label><label>Blok Y<input type="text" inputmode="decimal" autocomplete="off" data-raw="block/1"></label><label>Blok Z<input type="text" inputmode="decimal" autocomplete="off" data-raw="block/2"></label><label>Mil çapı<input type="text" inputmode="decimal" autocomplete="off" data-raw="round/0"></label><label>Mil boyu<input type="text" inputmode="decimal" autocomplete="off" data-raw="round/1"></label></div>
     <h2 id="setQuote">Teklif ayarları</h2>
     <p>Para birimi. Fiyatlar her para birimi için ayrı tutulur, kur dönüşümü yapılmaz.</p>
     <div class="kinds" id="setCurrency" role="group" aria-label="Para birimi"><button type="button" data-currency="TRY">₺ TL</button><button type="button" data-currency="EUR">€ Euro</button><button type="button" data-currency="USD">$ Dolar</button></div>
@@ -625,6 +629,6 @@ button:disabled{opacity:.35}
 <input id="file" type="file" multiple hidden aria-label="STEP dosyası seçin">
 
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="./app.js?v=32"></script>
+<script type="module" src="./app.js?v=33"></script>
 </body>
 </html>

@@ -1,5 +1,5 @@
 // Ayarlar ekranı: genel ayarlar, teklif ayarları, firma bilgisi ve logo. Hepsi yalnız cihazda saklanır.
-import { t, language, LOCALE } from './dil.js?v=15';
+import { t, language, LOCALE } from './dil.js?v=16';
 
 // Hazır malzemelerin anma yoğunlukları, g/cm³
 export const MATERIALS = [['Çelik', 7.85], ['Paslanmaz', 7.9], ['Alüminyum', 2.7], ['Bronz', 8.8], ['Pirinç', 8.5], ['Dökme demir', 7.2], ['Delrin', 1.42], ['Polyamid', 1.14]];

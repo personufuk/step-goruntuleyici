@@ -1,21 +1,21 @@
 import * as THREE from 'three';
 import { Section } from './kesit.js?v=2';
-import { openDrawing } from './cizim.js?v=18';
-import { Weight, ownMaterials } from './agirlik.js?v=17';
-import { PartList, materialName } from './liste.js?v=17';
+import { openDrawing } from './cizim.js?v=19';
+import { Weight, ownMaterials } from './agirlik.js?v=18';
+import { PartList, materialName } from './liste.js?v=18';
 import { fill, finds, MANY } from './satir.js?v=2';
-import { spread } from './ayir.js?v=1';
-import { Notes } from './notlar.js?v=16';
-import { send, safeName } from './paylas.js?v=11';
-import { native, weak, connect } from './uygulama.js?v=10';
-import { Quote, clean } from './teklif.js?v=8';
-import { Saver, open as openRecord } from './kaydet.js?v=7';
+import { headOf, spread } from './ayir.js?v=2';
+import { Notes } from './notlar.js?v=17';
+import { send, safeName } from './paylas.js?v=12';
+import { native, weak, connect } from './uygulama.js?v=11';
+import { Quote, clean } from './teklif.js?v=9';
+import { Saver, open as openRecord } from './kaydet.js?v=8';
 import { recent, remember as keepRecent, take, clearRecent } from './son.js?v=1';
-import { MATERIALS, addMaterial, settings, KINDS, kinds, addKind, prices, priced, setPrices, percent, WORKS, amount, openSettings, connectSettings, showSettings } from './ayar.js?v=7';
+import { MATERIALS, addMaterial, settings, KINDS, kinds, addKind, prices, priced, setPrices, percent, WORKS, amount, openSettings, connectSettings, showSettings } from './ayar.js?v=8';
 import { Undo } from './geri.js?v=2';
 import { indexOf, thickness, across, cavity } from './secim.js?v=2';
 import { remember, forget, unfinished } from './tasi.js?v=2';
-import { t, today, translatePage, setLanguage, language, LOCALE } from './dil.js?v=15';
+import { t, today, translatePage, setLanguage, language, LOCALE } from './dil.js?v=16';
 
 const $ = id => document.getElementById(id);
 const canvas = $('view');
@@ -109,7 +109,7 @@ function measure() {
 }
 
 /* ---------- görünüşler (Z yukarı) ---------- */
-const VIEWS = [['İzometrik', [1, -1, 0.8]], ['Ön', [0, -1, 0]], ['Üst', [0, 0, 1]], ['Sağ', [1, 0, 0]], ['Arka izo', [-1, 1, -0.8]], ['Arka', [0, 1, 0]], ['Alt', [0, 0, -1]], ['Sol', [-1, 0, 0]]];
+const VIEWS = [['İzometrik', [1, -1, 0.8]], ['Ön', [0, -1, 0]], ['Üst', [0, 0, 1]], ['Sağ', [1, 0, 0]], ['Arka izometrik', [-1, 1, -0.8]], ['Arka', [0, 1, 0]], ['Alt', [0, 0, -1]], ['Sol', [-1, 0, 0]]];
 function look([x, y, z]) {
   const eye = new THREE.Vector3(x, y, z), up = new THREE.Vector3(0, 0, 1);
   if (!x && !y) up.set(0, z > 0 ? 1 : -1, 0);
@@ -632,6 +632,7 @@ const partList = new PartList({
   weight, request: compute, track, look: peek, made: key => quote.picks.get(key)?.qty,
   parts: () => allParts().filter(drawable),
   title: () => docs.map(d => d.name).join(', '),
+  product: mesh => { const { name, part } = tree.nodes[mesh.userData.unit.node]; return part || name || partName(mesh); },
   // Çok gövdeli bir ürün tek satırdır; dosyada başka ürün yoksa gövdeler ayrı ayrı yazılır.
   group: mesh => lone(mesh) ? mesh.userData.picks.id : mesh.userData.unit.id,
   name(mesh) {
@@ -1185,7 +1186,9 @@ function planApart() {
   if (!apart.at) return;
   // Dosyalar kendi yerindeyse hepsi tek montaj sayılır, dizili ya da çakışıksa her dosya kendi içinde ayrılır.
   const groups = layout === 'home' ? [list] : docs.map(d => list.filter(p => p.file === d.move));
-  for (const g of groups) spread(g.map(({ box: b }) => [...b.min.toArray(), ...b.max.toArray()])).forEach((d, i) => {
+  const plain = b => [...b.min.toArray(), ...b.max.toArray()];
+  const corners = function* (meshes) { const v = new THREE.Vector3(); for (const m of meshes) { const { matrix } = m.userData, p = m.geometry.attributes.position; m.matrixHome ??= rowMajor(matrix); for (let i = 0; i < p.count; i++) yield v.fromBufferAttribute(p, i).applyMatrix4(m.matrixHome).toArray(); } };
+  for (const g of groups) spread(g.map(p => plain(p.box)), g.map(p => headOf(plain(p.box), () => corners(p.meshes)))).forEach((d, i) => {
     const way = new THREE.Vector3(...d), e = g[i].file.elements;
     way.set(e[0] * way.x + e[4] * way.y + e[8] * way.z, e[1] * way.x + e[5] * way.y + e[9] * way.z, e[2] * way.x + e[6] * way.y + e[10] * way.z); // dosya döndürülmüşse yön de döner
     for (const m of g[i].meshes) apart.way.set(m, way);
@@ -1664,7 +1667,7 @@ function outer() {
   }
   const turn = parts.length === 1 && partList.turnOf(parts); // tek parça eğikse kendi yönündeki ölçüsü
   const s = turn?.turned ? new THREE.Vector3(...[0, 1, 2].map(i => turn.box[i + 3] - turn.box[i])) : all.getSize(new THREE.Vector3());
-  return { exact: exact || !!turn?.turned, text: `${fmt(s.x)} × ${fmt(s.y)} × ${fmt(s.z)}\u00a0mm` };
+  return { exact: exact || !!turn?.turned, text: `${[s.x, s.y, s.z].map(v => fmt(v, v < 1 ? 3 : 1)).join(' × ')}\u00a0mm` };
 }
 function describeDocs(ms) {
   if (ms) took = ms;

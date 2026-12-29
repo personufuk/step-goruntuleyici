@@ -1,4 +1,4 @@
-package io.github.personufuk.step;
+package com.horizonsmith.cadstep;
 
 import android.content.ContentProvider;
 import android.content.ContentValues;

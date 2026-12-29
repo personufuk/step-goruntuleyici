@@ -7,8 +7,8 @@ import websockets
 
 APK, SAMPLES, OUT, API, IMAGE, RAM = sys.argv[1:7]
 API = int(API)
-PKG = 'io.github.personufuk.step.deneme'
-ACT = PKG + '/io.github.personufuk.step.MainActivity'
+PKG = 'com.horizonsmith.cadstep'
+ACT = PKG + '/com.horizonsmith.cadstep.MainActivity'
 SDK = os.environ['ANDROID_HOME']
 os.environ['ANDROID_AVD_HOME'] = os.path.expanduser('~/avd')
 os.environ['PATH'] = f"{SDK}/platform-tools:{os.environ['PATH']}"
@@ -155,6 +155,12 @@ def main():
     time.sleep(3)
     say(True, 'ekran', js("innerWidth+'x'+innerHeight+' '+document.documentElement.style.cssText+' koyu:'+matchMedia('(prefers-color-scheme:dark)').matches+' bellek:'+Android.bellek()"))
     shot('1-acilis')
+
+    # Gizlilik politikası uygulamanın içinde, internetsiz açılmalı
+    js("document.querySelector('#start footer a').click()")
+    say(wait(lambda: 'Horizonsmith' in js("document.getElementById('license').hidden?'':document.getElementById('licenseText').textContent"), 15), 'gizlilik politikası açıldı')
+    shot('1-gizlilik'); sh('input keyevent 4'); time.sleep(1)
+    say(not shown('license') and PKG in top(), 'geri tuşu gizlilik politikasını kapattı')
 
     # Telefonun kendi dosya seçicisinden
     tap('#openBig')
