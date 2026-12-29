@@ -12,9 +12,10 @@ function shaft(b) {
 }
 
 // boxes: [x0, y0, z0, x1, y1, z1] listesi. Aynı sırayla, tam ayrıkken gidilecek yer: [dx, dy, dz]
-export function spread(boxes) {
+// heads: başlı parçada (cıvata, flanşlı burç) baş tarafı: { axis, sign }. Böyle parça yalnız başının olduğu yöne çıkar.
+export function spread(boxes, heads = []) {
   const whole = boxes.reduce((a, b) => a.map((v, i) => i < 3 ? Math.min(v, b[i]) : Math.max(v, b[i])), [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity]);
-  const long = Math.hypot(...AXES.map(i => size(whole, i))) || 1, gap = long * 0.05, thin = long * 1e-4;
+  const long = Math.hypot(...AXES.map(i => size(whole, i))) || 1, gap = long * 0.08, thin = long * 1e-4;
   const bulk = b => AXES.reduce((n, i) => n * Math.max(size(b, i), thin), 1), middle = (b, i) => (b[i] + b[i + 3]) / 2;
   const order = boxes.map((_, i) => i).sort((a, b) => bulk(boxes[b]) - bulk(boxes[a]) || a - b), out = boxes.map(() => [0, 0, 0]), placed = [];
   for (const n of order) {
@@ -25,9 +26,9 @@ export function spread(boxes) {
       const part = AXES.reduce((v, i) => v * Math.max(0, shared(box, boxes[p.n], i) + thin * 2) / (Math.max(size(box, i), thin) + thin * 2), 1);
       if (part > 1e-6 && part >= most - 0.05 && (host === null || part > most + 0.05 || bulk(boxes[p.n]) < bulk(boxes[host]))) { host = p.n; most = part; }
     }
-    const from = host === null ? [0, 0, 0] : out[host], ground = host === null ? whole : boxes[host], own = shaft(box);
+    const from = host === null ? [0, 0, 0] : out[host], ground = host === null ? whole : boxes[host], own = shaft(box), head = heads[n];
     let best = null;
-    for (const { axis, sign } of placed.length ? WAYS : []) {
+    for (const { axis, sign } of !placed.length ? [] : head ? [head] : WAYS) {
       const d = [...from];
       let hit = true;
       for (let turn = 0; hit && turn <= placed.length; turn++) {
@@ -47,4 +48,21 @@ export function spread(boxes) {
     placed.push({ n, box: moved(box, out[n]) });
   }
   return out;
+}
+
+// Baş tarafını noktalardan bulur: iki uçtan birinde kesit belirgin genişse (en az 1,15 kat) o uç baştır. Yoksa null.
+export function headOf(box, points) {
+  const w = Math.max(...AXES.map(i => size(box, i)));
+  for (const axis of AXES) {
+    const [p, q] = AXES.filter(i => i !== axis), a = size(box, p), b = size(box, q), long = size(box, axis);
+    if (Math.abs(a - b) > 0.1 * Math.max(a, b) || long < 0.25 * w || long < 1e-6) continue;
+    const mid = [p, q].map(i => (box[i] + box[i + 3]) / 2), wide = [0, 0];
+    for (const v of points()) {
+      const at = (v[axis] - box[axis]) / long, r = Math.hypot(v[p] - mid[0], v[q] - mid[1]);
+      if (at < 0.02) wide[0] = Math.max(wide[0], r); else if (at > 0.98) wide[1] = Math.max(wide[1], r);
+    }
+    const [low, high] = wide;
+    if (Math.max(low, high) > 1.15 * Math.min(low, high) && Math.min(low, high) > 0) return { axis, sign: high > low ? 1 : -1 };
+  }
+  return null;
 }

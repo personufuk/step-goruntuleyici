@@ -4,7 +4,7 @@ import { openDrawing } from './cizim.js?v=19';
 import { Weight, ownMaterials } from './agirlik.js?v=18';
 import { PartList, materialName } from './liste.js?v=18';
 import { fill, finds, MANY } from './satir.js?v=2';
-import { spread } from './ayir.js?v=1';
+import { headOf, spread } from './ayir.js?v=2';
 import { Notes } from './notlar.js?v=17';
 import { send, safeName } from './paylas.js?v=12';
 import { native, weak, connect } from './uygulama.js?v=11';
@@ -1186,7 +1186,9 @@ function planApart() {
   if (!apart.at) return;
   // Dosyalar kendi yerindeyse hepsi tek montaj sayılır, dizili ya da çakışıksa her dosya kendi içinde ayrılır.
   const groups = layout === 'home' ? [list] : docs.map(d => list.filter(p => p.file === d.move));
-  for (const g of groups) spread(g.map(({ box: b }) => [...b.min.toArray(), ...b.max.toArray()])).forEach((d, i) => {
+  const plain = b => [...b.min.toArray(), ...b.max.toArray()];
+  const corners = function* (meshes) { const v = new THREE.Vector3(); for (const m of meshes) { const { matrix } = m.userData, p = m.geometry.attributes.position; m.matrixHome ??= rowMajor(matrix); for (let i = 0; i < p.count; i++) yield v.fromBufferAttribute(p, i).applyMatrix4(m.matrixHome).toArray(); } };
+  for (const g of groups) spread(g.map(p => plain(p.box)), g.map(p => headOf(plain(p.box), () => corners(p.meshes)))).forEach((d, i) => {
     const way = new THREE.Vector3(...d), e = g[i].file.elements;
     way.set(e[0] * way.x + e[4] * way.y + e[8] * way.z, e[1] * way.x + e[5] * way.y + e[9] * way.z, e[2] * way.x + e[6] * way.y + e[10] * way.z); // dosya döndürülmüşse yön de döner
     for (const m of g[i].meshes) apart.way.set(m, way);
