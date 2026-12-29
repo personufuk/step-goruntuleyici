@@ -1,4 +1,5 @@
 // Ölçü hesapları. Üçgenlerden değil, STEP dosyasındaki kesin geometriden yapılır.
+import { surfaceOf } from './yuzey.js?v=1';
 const PAR = 1e-5; // paralellik toleransı (radyan)
 
 const arr = v => [v.x, v.y, v.z];
@@ -33,12 +34,11 @@ export function describe(k, shape, kind, hit) {
     if (fit) return { shape, kind, type: 'circle', approx: true, ...fit, length };
     return { shape, kind, type: 'curve', length };
   }
-  const s = k.surfaceData(shape), area = k.getSurfaceArea(shape);
-  const base = { shape, kind, type: s.kind, area };
-  if (s.kind === 'plane') return { ...base, p: arr(k.projectPointOnFace(shape, vec(hit))), d: unit(arr(s.normal)) };
-  if (!['cylinder', 'cone', 'sphere', 'torus'].includes(s.kind)) return { ...base, type: 'surface' };
-  const uv = k.uvBounds(shape), inner = (k.shapeOrientation(shape) === 'reversed') === s.isDirect;
-  Object.assign(base, { p: arr(s.location), d: unit(arr(s.axis)), inner, sweep: uv.uMax - uv.uMin });
+  const { kind: type, data: s, uv, out } = surfaceOf(k, shape), area = k.getSurfaceArea(shape);
+  const base = { shape, kind, type, area };
+  if (type === 'plane') return { ...base, p: arr(k.projectPointOnFace(shape, vec(hit))), d: unit(arr(s.normal)) };
+  if (!['cylinder', 'cone', 'sphere', 'torus'].includes(type)) return { ...base, type: 'surface' };
+  Object.assign(base, { p: arr(s.location), d: unit(arr(s.axis)), inner: !out, sweep: uv.uMax - uv.uMin });
   if (s.kind === 'cylinder') return { ...base, r: s.radius, height: uv.vMax - uv.vMin, mid: add(base.p, base.d, (uv.vMin + uv.vMax) / 2) };
   if (s.kind === 'cone') return { ...base, angle: Math.abs(s.semiAngle) * 2, radii: [uv.vMin, uv.vMax].map(v => Math.abs(s.refRadius + v * Math.sin(s.semiAngle))).sort((a, b) => b - a) };
   if (s.kind === 'sphere') return { ...base, r: s.radius };
@@ -46,7 +46,7 @@ export function describe(k, shape, kind, hit) {
 }
 
 // Bazı CAD programları daireleri spline olarak yazar; gerçekten daireyse öyle ölç.
-function fitCircle(k, edge, length) {
+export function fitCircle(k, edge, length) {
   const { first, last } = k.curveParameters(edge), n = 8, P = [];
   for (let i = 0; i <= n; i++) P.push(arr(k.curvePointAtParam(edge, first + (last - first) * i / n)));
   const a = P[0], u = sub(P[3], a), v = sub(P[6], a), w = cross(u, v), w2 = dot(w, w);
@@ -140,6 +140,11 @@ export function pair(k, a, b, hits) {
       const more = a.type === 'circle' && b.type === 'circle' && along > 5e-4 ? [mm('Eksen yönünde', along), mm('Merkezler arası', len(sub(a.p, b.p)))] : [];
       if (more.length && len(sub(a.p, f)) < 5e-4) return withNearest(more[0], [a.p, b.p]); // aynı eksende iki daire
       return withNearest(mm(both ? 'Eksenler arası' : isRound(a) || isRound(b) ? 'Eksene mesafe' : 'Kenarlar arası', len(sub(a.p, f))), [a.p, f], more);
+    }
+    // Delik ya da mil ekseni, ona dik duran kenar: aranan ölçü eksenin kenara uzaklığıdır.
+    if (!both && (isRound(a) || isRound(b)) && Math.PI / 2 - t < PAR) {
+      const [c, e] = isRound(a) ? [a, b] : [b, a], way = cross(c.d, e.d), gap = dot(sub(e.p, c.p), way);
+      if (Math.abs(gap) > 5e-4) return withNearest(mm(c.type === 'circle' ? 'Merkezden kenara' : 'Eksene mesafe', Math.abs(gap)), c === a ? [c.p, add(c.p, way, gap)] : [add(c.p, way, gap), c.p]);
     }
     return withNearest(angle(both ? 'Eksenler arası açı' : 'Açı', t), between());
   }

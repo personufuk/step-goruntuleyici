@@ -1,6 +1,6 @@
 // Android uygulaması: bu sayfa uygulamanın içinde açıldıysa telefonla konuşan bölüm. Tarayıcıda hiçbir şey yapmaz.
 // Karşı tarafı: android/src/.../MainActivity.java (globalThis.Android).
-import { t } from './dil.js?v=13';
+import { t } from './dil.js?v=14';
 
 export const native = globalThis.Android || null;
 const $ = id => document.getElementById(id);
@@ -55,15 +55,24 @@ async function follow(e) {
 
 /* ---------- geri tuşu ---------- */
 // En üstte ne açıksa onu kapatır. Kapatacak bir şey yoksa false döner, uygulama arka plana geçer; model açık kalır.
-const CLOSERS = [['send', 'sendClose'], ['keep', 'keepClose'], ['license', 'licenseClose'], ['legal', 'legalClose'], ['settings', 'settingsClose'], ['quoteForm', 'quoteBack'], ['quote', 'quoteClose'], ['bomEdit', 'bomDone'], ['bom', 'bomClose'], ['draw', 'drawClose'], ['noteForm', 'noteCancel'], ['fail', 'failClose']];
+const CLOSERS = [['send', 'sendClose'], ['keep', 'keepClose'], ['license', 'licenseClose'], ['legal', 'legalClose'], ['settings', 'settingsClose'], ['about', 'aboutDone'], ['quoteForm', 'quoteBack'], ['quote', 'quoteClose'], ['bomEdit', 'bomDone'], ['bom', 'bomClose'], ['draw', 'drawClose'], ['noteForm', 'noteCancel'], ['fail', 'failClose']];
 function back(leave) {
-  for (const [panel, button] of CLOSERS) if (!$(panel).hidden && !$(panel).parentElement.closest('[hidden]')) { $(button).click(); return true; }
-  return leave();
+  const top = CLOSERS.find(([panel]) => seen(panel));
+  if (!top) return leave();
+  $(top[1]).click();
+  return true;
+}
+const seen = panel => !$(panel).hidden && !$(panel).parentElement.closest('[hidden]');
+// Tarayıcıda: panel açılınca geçmişe bir adım eklenir, geri tuşu sayfadan çıkmadan o paneli kapatır. Kapatacak bir şey yoksa sayfadan çıkar.
+function browserBack({ open, leave }) {
+  let step = false;
+  new MutationObserver(() => { if (!step && (open() || CLOSERS.some(([panel]) => seen(panel)))) { step = true; history.pushState({ panel: 1 }, ''); } }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
+  addEventListener('popstate', () => { step = false; if (!back(leave)) history.back(); });
 }
 
-// arrived: başka uygulamadan gelen dosyalar. leave: açık paneli kapatır, kapattıysa true döner.
-export function connect({ arrived, leave }) {
-  if (!native) return;
+// arrived: başka uygulamadan gelen dosyalar. open: açık panel var mı. leave: açık paneli kapatır, kapattıysa true döner.
+export function connect({ arrived, open, leave }) {
+  if (!native) return browserBack({ open, leave });
   document.documentElement.dataset.app = '';
   $('sendShare').onclick = () => send('paylas');
   $('sendSave').onclick = () => send('kaydet');

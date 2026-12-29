@@ -1,6 +1,6 @@
 // Not ve işaretleme: modelin üstüne ok, yazı ve ölçü. Notlar modele bağlıdır, model dönünce birlikte döner.
 import * as THREE from 'three';
-import { t } from './dil.js?v=13';
+import { t } from './dil.js?v=14';
 
 const $ = id => document.getElementById(id);
 const RED = '#d0021b', FONT = '600 17px Sofia,system-ui,-apple-system,sans-serif';
@@ -15,26 +15,34 @@ export class Notes {
   constructor(app) {
     this.app = app;
     this.items = []; // ok: { from, to }  etiket: { text, at, point?, line? }
+    this.past = []; // geri alma: her değişiklikten önceki notlar
     this.tool = '';
     this.chosen = this.drag = null;
     $('noteTools').onclick = e => { if (e.target.dataset.tool !== undefined) this.use(e.target.dataset.tool); };
-    $('noteUndo').onclick = () => { this.items.pop(); this.chosen = null; this.show(); };
-    $('noteDrop').onclick = () => { this.items = this.items.filter(i => i !== this.chosen); this.chosen = null; this.show(); };
+    $('noteUndo').onclick = () => { this.items = this.past.pop() || []; this.chosen = null; this.show(); };
+    $('noteDrop').onclick = () => { this.keep(); this.items = this.items.filter(i => i !== this.chosen); this.chosen = null; this.show(); };
     $('noteDim').onclick = () => this.addDim();
     $('noteForm').onsubmit = e => { e.preventDefault(); this.write(); };
     $('noteCancel').onclick = () => { this.writing = null; this.show(); };
   }
   use(tool) { this.tool = tool; this.chosen = this.writing = null; this.app.clearDim(); this.show(); }
-  clear() { this.items = []; this.use(''); }
-  forget(move) { this.items = this.items.filter(i => ![i.from, i.to, i.at, i.point, ...(i.line || [])].some(p => p?.move?.file === move)); }
-  moved() { this.items = this.items.filter(i => !i.line || i.line[0].move.file === i.line[1].move.file); } // dosyalar arası ölçü, yerleşim değişince geçersizdir
+  clear() { this.items = []; this.past = []; this.use(''); }
+  copy() { return this.items.map(i => ({ ...i, ...Object.fromEntries(['from', 'to', 'at', 'point'].filter(k => i[k]).map(k => [k, { ...i[k] }])) })); }
+  keep(before = this.copy()) { this.past.push(before); if (this.past.length > 30) this.past.shift(); }
+  every() { return [...this.items, ...this.past.flat()]; }
+  sift(test) { this.items = this.items.filter(test); this.past = this.past.map(list => list.filter(test)).filter((list, i, all) => list.length !== (all[i + 1] || this.items).length || list.some((n, k) => JSON.stringify(n) !== JSON.stringify((all[i + 1] || this.items)[k]))); }
+  // Dosyadan gelen notlar: geri alınacak bir değişiklik sayılmaz.
+  add(items) { this.items.push(...items); for (const list of this.past) list.push(...items); this.show(); }
+  forget(move) { this.sift(i => ![i.from, i.to, i.at, i.point, ...(i.line || [])].some(p => p?.move?.file === move)); }
+  moved() { this.sift(i => !i.line || i.line[0].move.file === i.line[1].move.file); } // dosyalar arası ölçü, yerleşim değişince geçersizdir
   show(message = '') {
     for (const b of $('noteTools').children) b.setAttribute('aria-pressed', b.dataset.tool === this.tool);
     const dim = this.tool === 'dim' ? this.app.dim() : null;
     $('noteHint').textContent = message || (this.chosen ? t('Seçili notu sürükleyerek taşıyabilirsin.') : dim?.hint || t(HINTS[this.tool]));
     $('noteDim').hidden = !dim?.text;
     $('noteDim').textContent = dim?.text ? t('{olcu} ekle', { olcu: dim.text }) : '';
-    $('noteUndo').disabled = $('noteShare').disabled = !this.items.length;
+    $('noteUndo').disabled = !this.past.length;
+    $('noteShare').disabled = !this.items.length;
     $('noteDrop').hidden = !this.chosen;
     $('noteForm').hidden = !this.writing;
     $('notes').textContent = this.items.length ? t('Notlar ({n})', { n: this.items.length }) : t('Not ekle');
@@ -64,7 +72,7 @@ export class Notes {
     const i = this.find(x, y);
     if (i && (!i.from || i === this.chosen || this.tool !== 'arrow')) {
       const ends = i.from ? ['from', 'to'].map(k => { const [a, b] = this.screen(i[k]); return [k, Math.hypot(a - x, b - y)]; }).sort((a, b) => a[1] - b[1])[0] : null;
-      this.drag = { item: i, parts: !i.from ? ['at'] : ends[1] < 26 ? [ends[0]] : ['from', 'to'], x, y };
+      this.drag = { item: i, before: this.copy(), parts: !i.from ? ['at'] : ends[1] < 26 ? [ends[0]] : ['from', 'to'], x, y };
       return true;
     }
     if (this.tool !== 'arrow') return false;
@@ -73,23 +81,25 @@ export class Notes {
   }
   move(x, y) {
     const d = this.drag;
-    if (!d.fresh) for (const k of d.parts) this.slide(d.item[k], x - d.x, y - d.y);
+    if (!d.fresh) { d.moved = true; for (const k of d.parts) this.slide(d.item[k], x - d.x, y - d.y); }
     d.x = x; d.y = y;
     this.app.draw();
   }
   up(tapped) {
     const d = this.drag;
     this.drag = null;
+    if (d.moved && !tapped) this.keep(d.before);
     if (!d.fresh) this.chosen = tapped && this.chosen === d.item ? null : d.item;
     else if (Math.hypot(d.x - d.from[0], d.y - d.from[1]) > 16) {
       const to = this.aim(d.x, d.y), end = this.world(to);
       const from = this.pin(this.app.shift(end, d.from[0] - d.x, d.from[1] - d.y), to.move); // kuyruk, ucun derinliğinde kalır
+      this.keep();
       this.items.push({ from, to });
       this.chosen = null;
     } else this.chosen = null;
     this.show();
   }
-  cancel() { this.drag = null; this.app.draw(); }
+  cancel() { if (this.drag?.moved) this.keep(this.drag.before); this.drag = null; this.app.draw(); }
   tap(x, y) { // false: boş yere dokunuldu ve yapılacak iş yok
     if (this.chosen) { this.chosen = null; this.show(); return true; }
     if (this.tool === 'text') {
@@ -106,6 +116,7 @@ export class Notes {
   }
   write() {
     const text = $('noteText').value.trim();
+    if (text && this.writing) this.keep();
     if (text && this.writing) this.items.push({ ...this.writing, text });
     this.writing = null;
     $('noteText').blur();
@@ -116,6 +127,7 @@ export class Notes {
     const ends = line?.map(({ v, move }) => this.pin(v, move));
     const base = ends ? this.world(ends[0]).add(this.world(ends[1])).multiplyScalar(0.5) : point;
     const spot = ends ? ends[0].move : move;
+    this.keep();
     this.items.push({ text, row, line: ends, point: ends ? null : this.pin(point, move), at: this.pin(this.app.shift(base, 0, ends ? -26 : -56), spot) });
     this.app.clearDim();
     this.show();

@@ -2,6 +2,12 @@
 // Seçilen dil cihazda saklanır; seçilmediyse cihazın dili Türkçeyse Türkçe, değilse İngilizce açılır.
 // {n} yerine değer gelir. İki seçenekli karşılıklarda ilki n = 1 içindir. # işaretinden sonrası yalnız anahtarı ayırır, yazılmaz.
 const EN = {
+  'Parça ara': 'Search parts', 'Bu adda parça yok.': 'No part with this name.', 'Adet teklifte değiştirildi, modelde {n}': 'Quantity changed in the quote, {n} in the model',
+  'Müşteri ve teklif bilgisi': 'Customer and quote details', 'PDF ve Excel teklifinin başına yazılır. Boş bıraktıkların yazılmaz.': 'Printed at the top of the PDF and Excel quote. Empty fields are left out.',
+  'Müşteri': 'Customer', 'Teklif no': 'Quote no.', 'Geçerlilik süresi': 'Valid for', 'Teslim süresi': 'Delivery time', 'Örneğin 30 gün': 'For example 30 days', 'Örneğin 3 hafta': 'For example 3 weeks',
+
+  'Ağırlık': 'Weight', '({n} derin)': '({n} deep)', '(boydan boya)': '(through)', 'Ø{n} daire üzerinde': 'on Ø{n} circle', 'Otomatik taslak.': 'Automatic draft.', 'Üretimden önce kontrol et.': 'Check before production.',
+  '{n} eğik ya da serbest biçimli cebin ölçüsü yazılmadı.': ['Size of {n} angled or free-form pocket not shown.', 'Sizes of {n} angled or free-form pockets not shown.'], 'Bazı yer ölçüleri sığmadı. Daha büyük ölçek ya da A3 seç.': 'Some position dimensions did not fit. Choose a larger scale or A3.',
   // araç çubuğu ve başlangıç
   'CADStep: STEP 3D Viewer': 'CADStep: STEP 3D Viewer',
   'Telefonda STEP (.stp, .step) dosyası açan 3B CAD görüntüleyici. Dosya cihazdan seçilir; model parmakla döndürülür, yakınlaştırılır; mesafe, çap ve açı ölçülür. Tam ekran model alanı, altta araç çubuğu. 3D STEP viewer, CAD viewer.': '3D CAD viewer that opens STEP files (.stp, .step) on a phone. Rotate, zoom, and measure distances, diameters and angles.',
@@ -70,7 +76,7 @@ const EN = {
   'Düz yüzey': 'Planar face', 'Silindir': 'Cylinder', 'Eksen boyunca': 'Axial length', 'Koni': 'Cone', 'Koni açısı': 'Included angle', 'Büyük çap': 'Large diameter', 'Küçük çap': 'Small diameter',
   'Küre': 'Sphere', 'Halka yüzey': 'Torus', 'Kesit yarıçapı': 'Minor radius', 'Halka çapı': 'Major diameter', 'Serbest yüzey': 'Freeform surface', 'X': 'X', 'Y': 'Y', 'Z': 'Z',
   'En kısa mesafe': 'Minimum distance', 'X farkı': 'Delta X', 'Y farkı': 'Delta Y', 'Z farkı': 'Delta Z', 'Mesafe': 'Distance', 'Merkez mesafesi': 'Center distance', 'Merkezler arası': 'Center distance',
-  'Dik mesafe': 'Perpendicular distance', 'Eksene mesafe': 'Distance to axis', 'Merkeze mesafe': 'Distance to center', 'Yüzeyler arası': 'Between faces', 'Kenarlar arası': 'Between edges', 'Eksenler arası': 'Between axes',
+  'Dik mesafe': 'Perpendicular distance', 'Merkezden kenara': 'Center to edge', 'Eksene mesafe': 'Distance to axis', 'Merkeze mesafe': 'Distance to center', 'Yüzeyler arası': 'Between faces', 'Kenarlar arası': 'Between edges', 'Eksenler arası': 'Between axes',
   'Açı': 'Angle', 'Bütünler açı': 'Supplementary angle', 'Eksenden yüzeye': 'Axis to face', 'Eksen ile açı': 'Angle to axis', 'Eksen yönünde': 'Along axis', 'Eksenler arası açı': 'Angle between axes',
 
   // parçalar, renk
@@ -115,9 +121,9 @@ const EN = {
   'Resim hazırlanamadı': 'Could not create drawing', 'Parça bu telefon için fazla karmaşık olabilir ya da geometrisi bozuk.': 'The part may be too complex for this phone, or its geometry is damaged.',
   'Resim çizilemedi': 'Could not draw', 'Başka bir görünüş ya da kâğıt seçip yeniden dene.': 'Try another view or sheet size.', 'Bu seçim kâğıda sığmıyor': 'This does not fit on the sheet',
   'Ölçeği Otomatik yap.': 'Set the scale to auto.', 'Ölçeği Otomatik yap ya da A3 seç.': 'Set the scale to auto or choose A3.', 'Görünüş sayısını azalt.': 'Use fewer views.', 'Görünüş sayısını azalt ya da A3 seç.': 'Use fewer views or choose A3.',
-  'Ölçek {olcek}': 'Scale {olcek}', 'Ölçek {olcek}, izometrik 1:2': 'Scale {olcek}, isometric 1:2', 'Ölçek {olcek}. İzometrik 1:2 sığmadı, {iso} çizildi.': 'Scale {olcek}. Isometric 1:2 did not fit, drawn at {iso}.',
+  'Ölçek {olcek}': 'Scale {olcek}', 'Ölçek {olcek}, izometrik 1:2': 'Scale {olcek}, isometric 1:2', 'Ölçek {olcek}. İzometrik 1:2 sığmadı, {iso} çizildi': 'Scale {olcek}. Isometric 1:2 did not fit, drawn at {iso}',
   '{n} deliğin çapı yazılmadı: seçili görünüşlere eğik ya da dik duruyor.': ['{n} hole has no diameter shown: it does not face any selected view.', '{n} holes have no diameter shown: they do not face any selected view.'],
-  'Parça adı': 'Part name', 'Dosya': 'File', 'Tarih': 'Date', 'Birim': 'Unit', 'Dış ölçü (X × Y × Z)': 'Overall size (X × Y × Z)', 'Not': 'Note', 'Otomatik taslak. Üretimden önce kontrol et.': 'Automatic draft. Check before production.',
+  'Parça adı': 'Part name', 'Dosya': 'File', 'Tarih': 'Date', 'Birim': 'Unit', 'Dış ölçü (X × Y × Z)': 'Overall size (X × Y × Z)', 'Not': 'Note',
 
   // parça listesi
   'Parça listesi': 'Parts list', 'Hangi parçalar': 'Which parts', 'Tüm liste': 'All parts', 'Yalnız malzemesi girilen': 'With material only', 'Hammadde ölçülerini ekle': 'Add raw stock sizes',
@@ -143,9 +149,9 @@ const EN = {
   // kaydetme, son açılanlar
   'Kaydet': 'Save', 'Farklı kaydet': 'Save as', 'Dosyayı kapat': 'Close file', 'Başlangıç ekranına ve son açılanlara döner': 'Returns to the start screen and recent files', 'Son açılanlar': 'Recent files',
   'Kaydedilmemiş bilgi var': 'Unsaved changes', '“{ad}” için girdiğin bilgiler kaydedilmedi. Kapatmadan önce kaydedilsin mi?': 'The data you entered for “{ad}” is not saved. Save it before closing?',
-  'Malzeme, renk, teklif vb. bilgiler STEP dosyasının içine yazılır. Geometri değişmez.': 'Material, color, quote data, etc. are written into the STEP file. The geometry does not change.',
+  'Malzeme, renk, not, teklif vb. bilgiler STEP dosyasının içine yazılır. Geometri değişmez.': 'Material, color, notes, quote data, etc. are written into the STEP file. The geometry does not change.',
   'Kaldığın yer geri geldi': 'Your work is back', 'Telefon, kaydetme sırasında sayfayı yeniden başlattı. Girdiğin bilgiler duruyor. Dosyayı kaydettiğin yerde göremiyorsan yeniden kaydet.': 'The phone restarted the page while saving. The data you entered is still here. If you cannot find the saved file, save it again.',
-  'Hangi dosya': 'Which file', 'Dosya adı': 'File name', 'Fiyatları da yaz': 'Include prices', 'Dosyayı alan herkes birim fiyatlarını ve kârını görebilir': 'Anyone who gets the file can see your unit prices and profit',
+  'Hangi dosya': 'Which file', 'Dosya adı': 'File name', 'Fiyatları ve müşteri bilgisini de yaz': 'Include prices and customer details', 'Dosyayı alan herkes birim fiyatlarını, kârını ve müşteri bilgisini görebilir': 'Anyone who gets the file can see your unit prices, profit and customer details',
   'Kaydetmeden kapat': 'Close without saving', 'Klasörü bir sonraki ekranda seçersin.': 'You choose the folder on the next screen.', 'Açılan ekranda “Dosyalar’a Kaydet”e dokun.': 'Tap “Save to Files” on the next screen.',
   'Açılan ekranda “Dosyalar’a Kaydet”e dokun. Aynı klasörü seçersen eskisinin yerine geçer.': 'Tap “Save to Files” on the next screen. Choose the same folder to replace the old file.',
   'Dosya, İndirilenler klasörüne kaydedilir.': 'The file is saved to the Downloads folder.', 'Dosya kaydedilemedi. Başka bir ad ya da klasörle yeniden dene.': 'Could not save the file. Try another name or folder.',

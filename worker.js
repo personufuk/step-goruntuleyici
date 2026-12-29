@@ -1,8 +1,9 @@
 // STEP okuma işi burada, ana ekranı dondurmadan yapılır.
 import { OcctKernel } from './vendor/occt/index.js';
-import { orient, boxOf } from './yon.js?v=2';
+import { orient, boxOf } from './yon.js?v=3';
 import { setups } from './baglama.js?v=1';
-import { describe, single, pair, anchor } from './olcu.js?v=5';
+import { surfaceOf } from './yuzey.js?v=1';
+import { describe, single, pair, anchor } from './olcu.js?v=6';
 
 const WASM = new URL('./vendor/occt/occt-wasm.wasm', import.meta.url);
 const WASM_BYTES = 21533730;
@@ -12,6 +13,8 @@ const shapes = new Map(); // parça no -> { face, edge, vertex }
 const protoShapes = new Map(); // parça no -> şekil
 const faceAreas = new Map(), boxes = new Map(), meshing = new Map(); // parça no -> yüzeylerin yaklaşık alanı, kesin dış kutu, üçgenleme inceliği
 const docs = new Map(); // dosya no -> açık STEP belgesi
+const surfaces = new Map(); // yüzey -> türü ve ölçüleri (yuzey.js)
+const surface = f => { let s = surfaces.get(f); if (!s) surfaces.set(f, s = surfaceOf(kernel, f)); return s; };
 
 // Motor bir adres olarak verilir: baytların kopyası bellekte kalmaz.
 async function engine() {
@@ -114,7 +117,7 @@ function load(buffer, file, fresh, again) {
   const t0 = performance.now();
   if (fresh) {
     for (const d of docs.values()) d.close();
-    for (const m of [shapes, protoShapes, faceAreas, boxes, meshing]) m.clear(); docs.clear(); split.clear();
+    for (const m of [shapes, protoShapes, faceAreas, boxes, meshing, surfaces]) m.clear(); docs.clear(); split.clear();
     kernel.releaseAll();
   }
   const bytes = buffer.byteLength, text = decode(buffer), doc = kernel.importXCAFFromSTEP(text);
@@ -128,6 +131,7 @@ function load(buffer, file, fresh, again) {
   const instances = [], protos = new Map(), nodes = [], order = new Map();
   const no = target => { if (!order.has(target)) order.set(target, order.size); return order.get(target); }; // dosya yeniden okununca da aynı kalan sıra numarası
   const clean = raw => { const n = raw?.replace(/\s+/g, ' ').trim(); return !n || n.startsWith('=>') || /^(SOLID|ASSEMBLY|COMPOUND|SHELL|COMPSOLID|Open CASCADE.*)$/i.test(n) ? '' : n; };
+  // Yalnız sayıdan oluşan yerleştirme adı, dosyayı yazan programın sıra numarasıdır; ürünün kendi adı yeğlenir.
   // unit: parça listesindeki ürün. Okuyucunun ürünü böldüğü adsız alt şekiller (=>[…]) ürünün kendisine sayılır.
   const walk = (label, parentMatrix, inherited, fallback, parent, owner) => {
     const own = doc.getLabelInfo(label);
@@ -136,8 +140,8 @@ function load(buffer, file, fresh, again) {
     const info = ref == null ? own : doc.getLabelInfo(target);
     const matrix = own.isComponent ? mul(parentMatrix, doc.getLocation(label)) : parentMatrix;
     const color = inherited || (own.hasColor && ref != null ? rgb(own.color) : null);
-    const node = nodes.push({ parent, name: clean(own.name) || clean(info.name), part: clean(info.name) }) - 1;
-    const unit = owner && own.name?.startsWith('=>') ? owner : { id: `${file}:${no(target)}`, node };
+    const node = nodes.push({ parent, name: (ref != null && /^\d+$/.test(own.name?.trim()) ? '' : clean(own.name)) || clean(info.name), part: clean(info.name) }) - 1;
+    const unit = owner && own.name?.startsWith('=>') && !clean(info.name) ? owner : { id: `${file}:${no(target)}`, node };
     const kids = doc.getChildren(target);
     if (kids.length) { for (const k of kids) walk(k, matrix, color, info.hasColor ? rgb(info.color) : fallback, node, unit); return; }
     if (info.shapeHandle == null || !kernel.subShapeCount(info.shapeHandle, 'edge') && !kernel.subShapeCount(info.shapeHandle, 'face')) return; // boş parça
@@ -245,6 +249,7 @@ function pickData(id, shape, mesh, wire) {
 
 function forget(file) { // kapatılan dosyanın belleğini bırakır
   for (const [id, s] of shapes) if (id.startsWith(file + ':')) {
+    for (const f of s.face) surfaces.delete(f);
     for (const list of [s.face, s.edge, s.vertex]) for (const h of list) kernel.release(h);
     shapes.delete(id);
     for (const m of [protoShapes, faceAreas, boxes, meshing]) m.delete(id);
@@ -270,9 +275,9 @@ function measure({ ask, items }) {
 function turned(id) {
   const found = new Map(), arr = v => Array.isArray(v) ? v : [v.x, v.y, v.z];
   for (const f of shapes.get(id).face) {
-    if (kernel.surfaceType(f) === 'cylinder') {
-      const s = kernel.surfaceData(f), uv = kernel.uvBounds(f);
-      if ((kernel.shapeOrientation(f) === 'reversed') !== s.isDirect) { // delik değil, dış yüzey
+    const { kind, data: s, uv, out } = surface(f);
+    if (kind === 'cylinder') {
+      if (out) { // delik değil
         let d = arr(s.axis);
         const p = arr(s.location), n = Math.hypot(...d), sign = d[d.findIndex(v => Math.abs(v) > 1e-6)] < 0 ? -1 : 1;
         d = d.map(v => v / n * sign);
@@ -292,9 +297,9 @@ function outline(id) {
   const arr = v => [v.x, v.y, v.z], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], round = [], flat = [];
   let rest = 0;
   face.forEach((f, n) => {
-    const kind = kernel.surfaceType(f);
+    const { kind, data: s, out } = surface(f);
     if (!['plane', 'cylinder', 'cone', 'torus', 'sphere'].includes(kind)) { rest++; return; }
-    const s = kernel.surfaceData(f), away = (kernel.shapeOrientation(f) === 'reversed') === s.isDirect ? -1 : 1, p = arr(s.location), area = faceAreas.get(id)[n]; // away: yüzey dışarı mı bakıyor
+    const away = out ? 1 : -1, p = arr(s.location), area = faceAreas.get(id)[n]; // away: yüzey dışarı mı bakıyor
     if (kind === 'plane') flat.push({ d: arr(s.normal).map(v => v * away), p, area });
     else round.push({ kind, d: s.axis ? arr(s.axis) : null, p, r: s.radius, out: away > 0, area });
   });
@@ -324,14 +329,14 @@ function faces(ids) {
   const along = d => Math.abs(d[0] * axis.d[0] + d[1] * axis.d[1] + d[2] * axis.d[2]) > 1 - 1e-6;
   const make = () => ({ flat: 0, round: 0, free: 0, found: new Map() }), main = make(), side = make(), tilted = [], seen = ids.map(() => []);
   ids.forEach((id, k) => shapes.get(id).face.forEach((face, n) => {
-    const area = faceAreas.get(id)[n], kind = kernel.surfaceType(face), note = (to, more) => seen[k].push({ n, kind, area, side: to === side, ...more });
-    if (kind === 'plane') { const s = kernel.surfaceData(face), d = unit(arr(s.normal)), to = !axis || along(d) ? main : side; to.flat += area; tilted.push({ d, area, p: arr(s.location) }); note(to, { d: (kernel.shapeOrientation(face) === 'reversed') === s.isDirect ? d.map(v => -v) : d }); return; }
+    const area = faceAreas.get(id)[n], { kind, data: s, uv, out } = surface(face), note = (to, more) => seen[k].push({ n, kind, area, side: to === side, ...more });
+    if (kind === 'plane') { const d = unit(arr(s.normal)), to = !axis || along(d) ? main : side; to.flat += area; tilted.push({ d, area, p: arr(s.location) }); note(to, { d: out ? d : d.map(v => -v) }); return; }
     if (!['cylinder', 'cone', 'sphere', 'torus'].includes(kind)) { (axis ? side : main).free += area; note(axis ? side : main); return; }
-    const s = kernel.surfaceData(face), p = arr(s.location), d = s.axis ? unit(arr(s.axis)) : null;
+    const p = arr(s.location), d = s.axis ? unit(arr(s.axis)) : null;
     const to = !axis || off(p) < 1e-3 * axis.r + 1e-3 && (kind === 'sphere' || d && along(d)) ? main : side;
     if (kind !== 'cylinder') { to[kind === 'cone' || to === main && axis ? 'round' : 'free'] += area; note(to); return; }
-    if ((kernel.shapeOrientation(face) === 'reversed') === s.isDirect) { // delik: yarım yüzeyler birleşir
-      const uv = kernel.uvBounds(face), t = p[0] * d[0] + p[1] * d[1] + p[2] * d[2], foot = p.map((v, i) => v - d[i] * t), sign = d[d.findIndex(v => Math.abs(v) > 1e-6)] < 0 ? -1 : 1;
+    if (!out) { // delik: yarım yüzeyler birleşir
+      const t = p[0] * d[0] + p[1] * d[1] + p[2] * d[2], foot = p.map((v, i) => v - d[i] * t), sign = d[d.findIndex(v => Math.abs(v) > 1e-6)] < 0 ? -1 : 1;
       const key = [...foot, ...d.map(v => v * sign * 100), s.radius].map(v => Math.round(v * 100) || 0).join(), h = to.found.get(key) || { r: s.radius, d, area: 0, sweep: 0 };
       h.area += area; h.sweep += uv.uMax - uv.uMin;
       to.found.set(key, h);
@@ -379,11 +384,11 @@ function contours({ part, edge, single }) {
   const mark = kernel.checkpoint(), shape = protoShapes.get(part), { face } = shapes.get(part), areas = faceAreas.get(part);
   const arr = v => Array.isArray(v) ? v : [v.x, v.y, v.z], big = (a, b) => areas[b] - areas[a];
   try {
-    const flat = [...new Set(around(shape, edge))].filter(f => kernel.surfaceType(face[f]) === 'plane').sort(big);
+    const flat = [...new Set(around(shape, edge))].filter(f => surface(face[f]).kind === 'plane').sort(big);
     const out = [];
     for (const f of flat) {
       const lists = single ? [[edge]] : kernel.getSubShapes(face[f], 'wire').map(w => [...new Set(kernel.subShapesIndexed(shape, w, 'edge'))].filter(e => e >= 0)).filter(l => l.includes(edge));
-      for (const edges of lists) out.push({ edges, area: areas[f], normal: arr(kernel.surfaceData(face[f]).normal), walls: [...new Set(edges.flatMap(e => around(shape, e)))].filter(w => w !== f) });
+      for (const edges of lists) out.push({ edges, area: areas[f], normal: arr(surface(face[f]).data.normal), walls: [...new Set(edges.flatMap(e => around(shape, e)))].filter(w => w !== f) });
     }
     return out.length ? out : [{ edges: [edge], area: 0, normal: null, walls: [] }];
   } finally { kernel.releaseSince(mark); }
@@ -424,7 +429,7 @@ async function volumes(ids) {
   }
   busy = null;
 }
-const bodyOf = id => ({ shape: protoShapes.get(id), box: boxes.get(id), loose: shapes.get(id).loose, faces: shapes.get(id).face.map((face, n) => ({ face, area: faceAreas.get(id)[n] })) });
+const bodyOf = id => ({ shape: protoShapes.get(id), box: boxes.get(id), loose: shapes.get(id).loose, faces: shapes.get(id).face.map((face, n) => ({ face, area: faceAreas.get(id)[n], known: surface(face) })) });
 // Bir ürünün bütün gövdeleri birlikte: { unit, ids }. Önce gövdelerin dış ölçüsü, sonra ürünün yönü.
 async function sizes({ unit, ids }) {
   for (const id of ids) {

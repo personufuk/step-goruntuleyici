@@ -1,11 +1,11 @@
 // Parça listesi: aynı parçaları toplar, hammadde ölçüsünü hesaplar, PDF ve Excel tablosu yazar.
-import { share, safeName } from './paylas.js?v=9';
-import { materialButtons } from './agirlik.js?v=15';
-import { pdf, width, clip, heading } from './resim.js?v=15';
-import { t, today, LOCALE } from './dil.js?v=13';
+import { share, safeName } from './paylas.js?v=10';
+import { materialButtons } from './agirlik.js?v=16';
+import { pdf, width, clip, heading } from './resim.js?v=16';
+import { t, today, LOCALE } from './dil.js?v=14';
 import { xlsx, STYLE, column, firmRows } from './excel.js?v=3';
-import { settings, firm, openSettings, kindName } from './ayar.js?v=5';
-import { fill } from './satir.js?v=1';
+import { settings, firm, openSettings, kindName } from './ayar.js?v=6';
+import { fill, finds, MANY } from './satir.js?v=2';
 
 const $ = id => document.getElementById(id);
 const fmt = (n, d = 2) => n.toLocaleString(LOCALE, { maximumFractionDigits: d });
@@ -51,7 +51,7 @@ export function measureUnit(meshes, infos, turn) {
 }
 
 /* ---------- liste ---------- */
-// app: { parts() -> yüzeyi olan bütün parçalar, name(mesh), group(mesh), title() -> dosya adları, weight, look(satır, düğme yazısı, dönüş), track(değişiklik) }
+// app: { made(parça) -> teklifte yazılan adet ya da boş, parts() -> yüzeyi olan bütün parçalar, name(mesh), group(mesh), title() -> dosya adları, weight, look(satır, düğme yazısı, dönüş), track(değişiklik) }
 export class PartList {
   constructor(app) {
     this.app = app;
@@ -65,6 +65,7 @@ export class PartList {
     this.turn = 0;
     $('bomClose').onclick = () => this.close();
     $('bomFilter').onclick = e => { if (e.target.dataset.only !== undefined) { this.only = !!e.target.dataset.only; this.show(); } };
+    $('bomFind').oninput = () => { this.show(); $('bomRows').scrollTop = 0; };
     $('bomRaw').onchange = e => { this.raw.on = e.target.checked; this.show(); };
     $('bomPads').onchange = e => { const { kind, at } = e.target.dataset, v = number(e.target.value); if (v !== null) this.app.track(() => { this.raw[kind][at] = v; }); this.show(); };
     $('bomRows').onclick = e => { const b = e.target.closest('button'); if (b?.dataset.see) return this.see(this.rows[b.dataset.see]); if (b) { this.editing = this.rows[b.dataset.i].units; this.show(); $('bomEdit').scrollTop = 0; } };
@@ -79,7 +80,7 @@ export class PartList {
     $('bomExcel').onclick = () => { if (this.excel) share(this.excel); };
   }
   clear() { Object.assign(this.raw, structuredClone(settings.raw)); this.own.clear(); this.sizes.clear(); this.turns.clear(); this.asked.clear(); this.close(); }
-  open() { $('bom').hidden = false; this.editing = null; this.show(); $('bomRows').scrollTop = 0; }
+  open() { $('bom').hidden = false; this.editing = null; $('bomFind').value = ''; this.show(); $('bomRows').scrollTop = 0; }
   close() { $('bom').hidden = true; this.editing = this.file = this.excel = null; this.turn++; }
   material(material, units = this.editing) {
     const ids = new Set(units.flatMap(u => u.ids));
@@ -154,6 +155,8 @@ export class PartList {
       const twin = rows.get(key);
       if (twin) { twin.count += count; twin.units.push(...row.units); } else rows.set(key, row);
     }
+    // Teklifte adet değiştirildiyse liste de onu yazar. model: modeldeki adet.
+    for (const r of rows.values()) { r.model = r.count; r.count = this.app.made(r.units[0].key) || r.count; }
     return [...rows.values()];
   }
   show() {
@@ -169,14 +172,18 @@ export class PartList {
     $('bomPads').hidden = !this.raw.on;
     for (const i of $('bomPads').querySelectorAll('input')) if (i !== document.activeElement) i.value = fmt(this.raw[i.dataset.kind][i.dataset.at]);
     const el = (tag, cls, text) => { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };
-    fill($('bomRows'), this.rows.map((r, i) => () => {
+    const query = $('bomFind').value.trim();
+    $('bomFind').hidden = this.rows.length <= MANY && !query;
+    fill($('bomRows'), this.rows.map((r, i) => query && !finds(r.name, query) ? null : () => {
       const b = el('button', '', ''), head = el('span', 'top', '');
       b.type = 'button'; b.dataset.i = i;
       head.append(el('b', '', r.name), el('span', '', t('{n} adet', { n: r.count })));
       b.append(head, el('span', 'soft', `${r.sized ? '' : '≈ '}${dims(r)} mm${r.loose ? ' *' : ''}`), el('span', r.material ? 'soft' : 'soft none', `${materialName(r.material) || t('Malzeme seç')}${r.grams !== null ? ` · ${r.ready ? '' : '≈ '}${kg(r.grams)} kg` : r.material && r.volume === null ? ` · ${t('hacim yok')}` : ''}`));
       if (this.raw.on) b.append(el('span', 'soft', [t('Hammadde: {olcu} mm', { olcu: stock(r) }), r.stockGrams !== null && `${kg(r.stockGrams)} kg`, r.special && t('özel pay')].filter(Boolean).join(' · ')));
+      if (r.model !== r.count) b.append(el('span', 'soft', t('Adet teklifte değiştirildi, modelde {n}', { n: r.model })));
       return seeable(b, i);
-    }));
+    }).filter(Boolean));
+    if (query && !$('bomRows').childElementCount) $('bomRows').replaceChildren(el('p', 'empty', t('Bu adda parça yok.')));
     if (!this.rows.length) $('bomRows').replaceChildren(el('p', 'empty', t('Malzemesi girilmiş parça yok. “Tüm liste”de bir parçaya dokunup malzemesini seç.')));
     const notes = [unsized ? t('Kesin ölçüler hesaplanıyor: {biten} / {toplam}.', { biten: this.units.all - unsized, toplam: this.units.all }) : unweighed ? t('Ölçüler hazır. Kesin ağırlıklar hesaplanıyor: {biten} / {toplam}.', { biten: ids.size - unweighed, toplam: ids.size }) : [t('{cesit} çeşit, {adet} adet', { cesit: this.rows.length, adet: count }), this.total.weighed && `${kg(this.total.grams)} kg`, this.raw.on && this.total.stocked && t('hammadde {kg} kg', { kg: kg(this.total.stock) })].filter(Boolean).join(', ') + '.'];
     if (this.rows.some(r => r.loose)) notes.push('* ' + t(LOOSE));

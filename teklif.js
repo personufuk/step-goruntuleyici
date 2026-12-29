@@ -1,14 +1,14 @@
 // Teklif: parça için gereken işler işaretlenir, birim fiyatlar ayarlardan gelir, fiyat hesaplanır. PDF ve Excel çıktısı verir.
-import { share, safeName } from './paylas.js?v=9';
-import { materialButtons } from './agirlik.js?v=15';
-import { dims, stock, materialName, wrap, fold, seeable } from './liste.js?v=15';
-import { settings, prices, amount, money, percent, openSettings, firm, SYMBOL, WORKS, kinds, kindName, perKg } from './ayar.js?v=5';
-import { estimate } from './sure.js?v=5';
-import { fill } from './satir.js?v=1';
+import { share, safeName } from './paylas.js?v=10';
+import { materialButtons } from './agirlik.js?v=16';
+import { dims, stock, materialName, wrap, fold, seeable } from './liste.js?v=16';
+import { settings, prices, amount, money, percent, openSettings, firm, SYMBOL, WORKS, kinds, kindName, perKg } from './ayar.js?v=6';
+import { estimate } from './sure.js?v=6';
+import { fill, finds, MANY } from './satir.js?v=2';
 import { byName, byShape } from './tani.js?v=1';
-import { pdf, width, clip, heading } from './resim.js?v=15';
+import { pdf, width, clip, heading } from './resim.js?v=16';
 import { xlsx, STYLE, firmRows } from './excel.js?v=3';
-import { t, today, LOCALE } from './dil.js?v=13';
+import { t, today, LOCALE } from './dil.js?v=14';
 
 const $ = id => document.getElementById(id);
 const fmt = (n, d = 2) => n.toLocaleString(LOCALE, { maximumFractionDigits: d });
@@ -35,12 +35,18 @@ export class Quote {
     this.editing = null; // bakılan parça, toplu seçimde parçalar
     this.marked = null; // toplu seçim açıksa işaretlenen parçalar
     this.turn = 0;
+    this.about = {}; // müşteri, teklif no, geçerlilik, teslim süresi
+    $('quoteAbout').onclick = () => { for (const i of $('about').querySelectorAll('input')) i.value = this.about[i.dataset.about] || ''; $('about').hidden = false; };
+    $('aboutDone').onclick = () => { document.activeElement?.blur(); $('about').hidden = true; };
+    $('about').onkeydown = e => { if (e.key === 'Enter') $('aboutDone').click(); };
+    $('about').addEventListener('change', e => { this.app.track(() => { this.about = clean({ ...this.about, [e.target.dataset.about]: e.target.value }); }); this.show(); });
+    $('quoteFind').oninput = () => { this.show(); $('quoteRows').scrollTop = 0; };
     $('quoteClose').onclick = () => this.close();
     $('quoteSettings').onclick = () => openSettings('setQuote');
     $('quoteFirm').onclick = () => openSettings('setFirm');
     $('quoteRows').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.see) return this.see(this.rows[b.dataset.see]); const r = this.rows[b.dataset.i], { key } = r.units[0]; if (!this.marked) return this.edit([r]); if (!this.marked.delete(key)) this.marked.add(key); this.show(); };
     $('quoteMany').onclick = () => { this.marked = this.marked ? null : new Set(); this.show(); };
-    $('quoteAll').onclick = () => { const all = this.rows.map(r => r.units[0].key); this.marked = new Set(this.marked.size === all.length ? [] : all); this.show(); };
+    $('quoteAll').onclick = () => { const all = this.rows.filter(r => this.found(r)).map(r => r.units[0].key), off = all.every(k => this.marked.has(k)); for (const k of all) if (off) this.marked.delete(k); else this.marked.add(k); this.show(); };
     $('quotePicked').onclick = () => this.edit(this.rows.filter(r => this.marked.has(r.units[0].key)));
     $('quoteBack').onclick = () => { document.activeElement?.blur(); this.editing = null; this.show(); };
     materialButtons($('quoteMaterials'), m => { this.app.list.material(m, this.editing); this.show(); });
@@ -61,12 +67,14 @@ export class Quote {
     $('quotePdf').onclick = () => { if (this.file) share(this.file); };
     $('quoteExcel').onclick = () => { if (this.excel) share(this.excel); };
   }
-  clear() { this.picks.clear(); this.faces.clear(); this.forms.clear(); this.named.clear(); this.asked.clear(); this.close(); }
-  close() { $('quote').hidden = true; this.marked = this.editing = this.file = this.excel = null; this.turn++; }
+  found(r) { const q = $('quoteFind').value.trim(); return !q || finds(r.name, q); }
+  clear() { this.about = {}; this.picks.clear(); this.faces.clear(); this.forms.clear(); this.named.clear(); this.asked.clear(); this.close(); }
+  close() { $('quote').hidden = $('about').hidden = true; this.marked = this.editing = this.file = this.excel = null; this.turn++; }
   // ids: seçili parçanın gövdeleri; doğrudan onun fiyatı açılır.
   open(ids = null) {
     $('quote').hidden = false;
     this.editing = this.marked = null;
+    $('quoteFind').value = '';
     this.app.list.prepare();
     const rows = this.app.list.collect(), one = rows.length === 1 ? rows[0] : ids && rows.find(r => r.units.some(u => u.ids.some(id => ids.has(id))));
     if (one) this.edit([one]); else this.show();
@@ -182,11 +190,12 @@ export class Quote {
     $('quotePicked').textContent = t('{n} çeşit parça için işlem seç', { n: marked?.size || 0 });
     const ready = [];
     let sum = 0, pending = false;
+    $('quoteFind').hidden = all.length <= MANY && !$('quoteFind').value;
     fill($('quoteRows'), all.map((r, i) => {
       const guess = this.guess(r), std = this.standard(r.units[0].key), done = std ? !!this.picks.get(r.units[0].key)?.buy : r.units.some(u => this.picks.get(u.key)?.done), w = done ? this.work(r) : null, maybe = !std && guess && this.picks.get(r.units[0].key)?.std == null, c = w && this.cost(w), good = c && !c.problems.length && !w.waiting;
       if (good) { ready.push({ ...w, ...c }); sum += c.total; }
       if (c && w.waiting) pending = true;
-      return () => {
+      return this.found(r) && (() => {
         const b = el('button', '', ''), head = el('span', 'top', '');
         b.type = 'button'; b.dataset.i = i;
         if (marked) b.setAttribute('aria-pressed', marked.has(r.units[0].key));
@@ -194,8 +203,9 @@ export class Quote {
         b.append(head, el('span', 'soft', [materialName(r.material), `${dims(r)} mm`].filter(Boolean).join(' · ')), el('span', good ? 'price' : 'soft none', good ? t('Birim {birim}, toplam {toplam}', { birim: price(c.unit), toplam: price(c.total) }) : !c ? std ? t('Standart parça, hesaba katılmaz') : t('Fiyat hesapla') : w.waiting ? t('Hesaplanıyor') : t('Eksik bilgi var')));
         if (maybe) b.append(el('span', 'soft', t('Standart olabilir: {ad}', { ad: guess.why })));
         return seeable(b, i);
-      };
-    }));
+      });
+    }).filter(Boolean));
+    if (all.length && !$('quoteRows').childElementCount) $('quoteRows').replaceChildren(el('p', 'empty', t('Bu adda parça yok.')));
     const vat = cent(sum * settings.vat / 100);
     $('quoteNote').textContent = !ready.length ? pending ? t('Hesaplanıyor') : t('Henüz fiyat hesaplanmadı.') : t('{n} çeşit parçanın toplamı', { n: ready.length }) + (ready.length < all.length ? ` (${t('listede {n} çeşit var', { n: all.length })})` : '') + (settings.vat ? `, ${t('KDV dahil')}` : '') + (ready.length < all.length ? `. ${t('PDF ve Excel’de yalnız fiyatı hesaplanan parçalar yer alır.')}` : '');
     $('quoteSum').textContent = ready.length ? price(sum + vat) : '';
@@ -294,7 +304,7 @@ export class Quote {
     this.file = this.excel = null;
     $('quotePdf').disabled = $('quoteExcel').disabled = true;
     if (!rows.length) return;
-    const title = this.app.title(), about = { title, date: today(), firm: firm(), vat: settings.vat, currency: settings.currency }, name = `${safeName((rows.length === 1 ? rows[0].r.name : title.split(', ')[0]).replace(/\.(stp|step)$/i, ''))}-${t('teklif#dosya')}`;
+    const title = this.app.title(), about = { title, offer: ABOUT.filter(([k]) => this.about[k]).map(([k, name]) => [t(name), this.about[k]]), date: today(), firm: firm(), vat: settings.vat, currency: settings.currency }, name = `${safeName((rows.length === 1 ? rows[0].r.name : title.split(', ')[0]).replace(/\.(stp|step)$/i, ''))}-${t('teklif#dosya')}`;
     const table = book(rows, about), blob = await pdf(pages(rows, about));
     if (mine !== this.turn) return;
     this.file = new File([blob], `${name}.pdf`, { type: 'application/pdf' });
@@ -303,12 +313,17 @@ export class Quote {
   }
 }
 
+/* ---------- teklif bilgileri ---------- */
+const ABOUT = [['to', 'Müşteri'], ['no', 'Teklif no'], ['valid', 'Geçerlilik süresi'], ['lead', 'Teslim süresi']];
+// Boş ve tanınmayan değerleri atar; dosyadan gelen kayıt da buradan geçer.
+export const clean = o => Object.fromEntries(ABOUT.map(([k]) => [k, typeof o?.[k] === 'string' ? o[k].replace(/\s+/g, ' ').trim().slice(0, 80) : '']).filter(([, v]) => v));
+
 /* ---------- çıktılar ---------- */
 const jobs = w => w.std ? t('Standart parça') : Object.keys(JOBS).filter(k => w.on[k] && k !== 'material').map(k => w.pick?.[k] && ['heat', 'coat'].includes(k) ? kindName(k, w.pick[k]) : t(JOBS[k])).join(', ');
 const NOTE = 'Fiyatlar modelden otomatik hesaplanan tahmindir, yazılı onaydan sonra kesinleşir.';
 // rows: { r, on, qty, unit, total }
-export function book(rows, { title, date, firm, vat, currency }) {
-  const top = firmRows(firm), HEAD = top.length + 5, last = HEAD + rows.length, S = STYLE, sign = SYMBOL[currency];
+export function book(rows, { title, offer, date, firm, vat, currency }) {
+  const top = firmRows(firm), HEAD = top.length + offer.length + 5, last = HEAD + rows.length, S = STYLE, sign = SYMBOL[currency];
   const heads = [t('No'), t('Parça adı'), t('Malzeme'), t('İşlemler'), t('Dış ölçü (mm)'), t('Adet'), `${t('Birim fiyat')} (${sign})`, `${t('Toplam')} (${sign})`];
   const body = rows.map(({ r, on, pick, std, qty, unit, total }, i) => [{ v: i + 1, s: S.whole }, { v: r.name, s: S.text }, { v: on.material ? materialName(r.material) : '', s: S.text }, { v: jobs({ on, pick, std }), s: S.text }, { v: dims(r), s: S.text }, { v: qty, s: S.wholeIn }, { v: unit, s: S.twoIn }, { v: total, s: S.two, f: `F${HEAD + 1 + i}*G${HEAD + 1 + i}` }]);
   const sum = cent(rows.reduce((n, w) => n + w.total, 0)), tax = cent(sum * vat / 100), blank = n => Array.from({ length: n }, () => ({ v: '', s: S.sumText }));
@@ -317,10 +332,10 @@ export function book(rows, { title, date, firm, vat, currency }) {
   const plain = v => [{ v, s: S.plain }];
   return xlsx({
     name: t('Teklif'), widths: [6, 38, 16, 30, 24, 9, 18, 18], head: HEAD, last, logo: firm?.logo,
-    rows: [...top, [{ v: t('Teklif'), s: S.title }], plain(title), plain(date), [], heads.map(v => ({ v, s: S.head })), ...body, ...ends, [], plain(t('Mavi değerleri değiştirebilirsin, toplamlar kendiliğinden yeniden hesaplanır.')), plain(t(NOTE))],
+    rows: [...top, [{ v: t('Teklif'), s: S.title }], plain(title), plain(date), ...offer.map(([name, v]) => plain(`${name}: ${v}`)), [], heads.map(v => ({ v, s: S.head })), ...body, ...ends, [], plain(t('Mavi değerleri değiştirebilirsin, toplamlar kendiliğinden yeniden hesaplanır.')), plain(t(NOTE))],
   });
 }
-export function pages(rows, { title, date, firm, vat, currency }) {
+export function pages(rows, { title, offer, date, firm, vat, currency }) {
   const W = 210, H = 297, x0 = 12, x1 = W - 12, ts = 3, pad = 1.6, foot = 18, sign = currency === 'TRY' ? 'TL' : SYMBOL[currency]; // yazı tipinde ₺ yok
   const cash = v => `${money(v)} ${sign}`, out = [];
   const cols = [['No', 9, 1], ['Parça adı', 0], ['Malzeme', 24], ['Dış ölçü (mm)', 38], ['Adet', 14, 1], ['Birim fiyat', 28, 1], ['Toplam', 30, 1]];
@@ -338,6 +353,10 @@ export function pages(rows, { title, date, firm, vat, currency }) {
     text(clip(title, 3, 130), x0, y - 11, 3);
     text(date, x1 - width(date, 3), y - 11, 3);
     y -= 15;
+    if (out.length === 1 && offer.length) { // yalnız ilk sayfada
+      for (const [name, v] of offer) { text(name, x0, y - 2.6, 3); text(clip(v, 3, x1 - x0 - 34), x0 + 34, y - 2.6, 3); y -= 5; }
+      y -= 2;
+    }
     line([[x0, y], [x1, y]], 0.35);
     let x = x0;
     for (const c of cols) { cell(t(c[0]), c, x, y - 4.2, 2.7); x += c[1]; }
