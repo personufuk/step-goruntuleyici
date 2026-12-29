@@ -260,3 +260,5 @@ html,body{touch-action:pan-x pan-y;overscroll-behavior:none}
 #quoteLines{grid-template-columns:minmax(0,1fr) max-content}#quoteLines dt{overflow-wrap:anywhere}#quoteForm .more select+.choice{margin-top:8px}
 /* kaydırılan yazı, çentik ve durum çubuğu payında görünmesin */
 :is(#quoteForm,#settings,#legal,#license) header::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:var(--st);background:var(--bar)}
+/* Geometrisi gereği seçilemeyen hammadde türü; dokununca nedeni yazılır. */
+.kinds button[aria-disabled=true]{color:var(--soft);border-style:dashed}#quoteTypeNote,#bomTypeNote{margin:8px 0 0;max-width:none;font-size:14px;color:var(--accent)}#quoteTypeNote:empty,#bomTypeNote:empty,#quoteForm:is(.std,.many) #quoteTypeNote{display:none}

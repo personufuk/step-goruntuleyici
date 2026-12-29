@@ -878,7 +878,7 @@ function recordOf(d, withPrices = true) {
     const kept = pick && withPrices && { on: JOBS.map(k => pick.on[k] ?? null), qty: pick.qty, turn: pick.turn, mill: pick.mill, heat: pick.heat, coat: pick.coat, own: pick.own, sel: pick.sel, done: pick.done, ...(pick.bulk && { bulk: true }), ...(pick.buy && { buy: pick.buy }) };
     const priced = kept && Object.values(kept).some(v => v && (typeof v !== 'object' || Object.values(v).some(x => x !== null))); // yalnız standart parça seçimi fiyat bilgisi sayılmaz
     if (units.has(unit) || !own && !priced && std === undefined) continue;
-    units.set(unit, { at: node - first, ...(own && { own: { type: own.type, block: own.block, round: own.round } }), ...(std !== undefined && { std }), ...(priced && { quote: kept }) });
+    units.set(unit, { at: node - first, ...(own && { own: { block: own.block, round: own.round } }), ...(std !== undefined && { std }), ...(priced && { quote: kept }) });
   }
   const { block, round } = partList.raw, raw = { block, round }, marked = notesOf(d), offer = withPrices && d === docs[0] ? quote.about : {};
   return { v: 1, nodes: d.count, looks: [...groups].map(([k, at]) => ({ ...JSON.parse(k), at })), units: [...units.values()], ...(JSON.stringify(raw) !== rawBase && { raw }), ...(marked.length && { notes: marked }), ...(Object.keys(offer).length && { offer }) };
@@ -925,7 +925,7 @@ function restore(d) {
     for (const u of [note.units].flat().filter(Boolean)) {
       const mesh = at.get(u.at), key = mesh && partList.app.group(mesh);
       if (!key) continue;
-      if (u.own) { const o = { type: ['block', 'round'].includes(u.own.type) ? u.own.type : undefined, block: three(u.own.block, 3), round: three(u.own.round, 2) }; for (const k in o) if (!o[k]) delete o[k]; partList.own.set(key, o); }
+      if (u.own) { const o = { block: three(u.own.block, 3), round: three(u.own.round, 2) }; for (const k in o) if (!o[k]) delete o[k]; partList.own.set(key, o); }
       if (u.quote || typeof u.std === 'boolean') quote.picks.set(key, { std: typeof u.std === 'boolean' ? u.std : null, on: Object.fromEntries(JOBS.flatMap((k, i) => typeof u.quote?.on?.[i] === 'boolean' ? [[k, u.quote?.on[i]]] : [])), qty: num(u.quote?.qty) || null, turn: num(u.quote?.turn), mill: num(u.quote?.mill), ...Object.fromEntries(['heat', 'coat'].map(k => [k, typeof u.quote?.[k] === 'string' ? addKind(k, u.quote?.[k]) : null])), own: ownOf(u.quote?.own), sel: selOf(u.quote?.sel), done: !!u.quote?.done, bulk: u.quote?.bulk === true, buy: CASH.includes(u.quote?.buy?.c) && count(u.quote?.buy.v) !== null ? { v: u.quote?.buy.v, c: u.quote?.buy.c } : null });
     }
     if (docs.length === 1 && note.raw) for (const [k, n] of [['block', 3], ['round', 2]]) partList.raw[k] = three(note.raw[k], n) || partList.raw[k];

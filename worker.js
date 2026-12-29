@@ -289,7 +289,25 @@ function turned(id) {
       }
     }
   }
-  return [...found.values()].filter(h => h.sweep > Math.PI * 0.95).sort((a, b) => b.r - a.r).slice(0, 4);
+  return [...found.values()].filter(h => h.sweep > Math.PI * 0.8).sort((a, b) => b.r - a.r).slice(0, 4);
+}
+// Tek eksen etrafında dönen dış yüzeylerin, parçanın yan yüzeylerine oranı (0-1) ve o eksen: kare flanşlı mil gibi parçalar için.
+function lathe(id) {
+  const arr = v => Array.isArray(v) ? v : [v.x, v.y, v.z], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], unit = v => { const n = Math.hypot(...v) || 1; return v.map(x => x / n); };
+  const groups = [], sides = [];
+  shapes.get(id).face.forEach((f, n) => {
+    const { kind, data: s, out } = surface(f), area = faceAreas.get(id)[n];
+    if (kind === 'plane') return sides.push({ d: unit(arr(s.normal)), area });
+    if (!out) return; // delik
+    if (!s?.axis || kind === 'sphere') return sides.push({ area });
+    const d = unit(arr(s.axis)), p = arr(s.location), same = g => { const v = p.map((x, i) => x - g.p[i]), t = dot(v, g.d); return Math.abs(dot(d, g.d)) > 1 - 1e-6 && Math.hypot(...v.map((x, i) => x - g.d[i] * t)) < 0.01; };
+    const g = groups.find(same);
+    if (g) g.area += area; else groups.push({ p, d, area });
+  });
+  const main = groups.sort((a, b) => b.area - a.area)[0];
+  if (!main) return null;
+  const rest = groups.slice(1).reduce((n, g) => n + g.area, 0) + sides.reduce((n, s) => n + (s.d && Math.abs(dot(s.d, main.d)) > 0.999 ? 0 : s.area), 0);
+  return { share: main.area / (main.area + rest), p: main.p, d: main.d };
 }
 // Standart parçayı şeklinden tanımak için: en geniş silindirin ekseni etrafındaki çaplar ve altı köşeler (tani.js byShape).
 function outline(id) {
@@ -458,10 +476,10 @@ async function sizes({ unit, ids }) {
     const shape = protoShapes.get(id);
     if (!shape) return;
     if (boxes.has(id)) continue;
-    let box = null, round = [];
-    try { box = boxOf(kernel, [bodyOf(id)]); boxes.set(id, box); round = turned(id); } catch (e) { console.warn('dış ölçü', e); check(e); }
+    let box = null, round = [], spun = null;
+    try { box = boxOf(kernel, [bodyOf(id)]); boxes.set(id, box); round = turned(id); spun = lathe(id); } catch (e) { console.warn('dış ölçü', e); check(e); }
     if (dead) return;
-    postMessage({ type: 'size', id, box, round });
+    postMessage({ type: 'size', id, box, round, spun });
     await rest();
   }
   if (!ids.every(id => protoShapes.has(id))) return;

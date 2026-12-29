@@ -58,7 +58,7 @@ export class Quote {
     $('quoteBack').onclick = () => { document.activeElement?.blur(); this.editing = null; this.show(); };
     materialButtons($('quoteMaterials'), m => { this.app.list.material(m, this.editing); this.show(); });
     $('quoteSee').onclick = () => this.see(this.current());
-    $('quoteType').onclick = e => { const { type } = e.target.dataset; if (type) this.app.track(() => { this.app.list.adjust(o => { o.type = type; }, this.editing); this.change(p => { delete p.on.turn; delete p.on.mill; p.turn = p.mill = null; }); }); };
+    $('quoteType').onclick = e => { const { type } = e.target.dataset, r = this.current(); if (type && r) { this.app.list.refuse(r, type); this.show(); } };
     $('quoteForm').addEventListener('change', e => {
       const { on, min, kind, self, cost, buy } = e.target.dataset, v = amount(e.target.value);
       if (on) this.change(p => { p.on[on] = e.target.checked; });
@@ -87,7 +87,7 @@ export class Quote {
     if (one) this.edit([one]); else this.show();
     $('quoteRows').scrollTop = 0;
   }
-  edit(rows) { this.editing = rows.flatMap(r => r.units); this.many = rows.length > 1; this.show(); $('quoteForm').scrollTop = 0; }
+  edit(rows) { this.app.list.denied = null; this.editing = rows.flatMap(r => r.units); this.many = rows.length > 1; this.show(); $('quoteForm').scrollTop = 0; }
   change(how) {
     this.app.track(() => { for (const u of this.editing) { const p = { ...EMPTY(), ...this.picks.get(u.key) }; p.on = { ...p.on }; p.own = { ...p.own }; p.sel = { ...p.sel }; how(p, u.key); this.picks.set(u.key, p); } });
     this.show();
@@ -237,7 +237,7 @@ export class Quote {
     put($('quoteBuy').querySelector('input'), w.pick?.buy?.c === settings.currency ? money(w.pick.buy.v) : '');
     $('quoteForm').classList.toggle('many', many); // toplu seçimde ölçü, adet ve süre parçaya göre kalır
     for (const b of $('quoteMaterials').children) b.setAttribute('aria-pressed', r.material?.name === b.dataset.name);
-    for (const b of $('quoteType').children) b.setAttribute('aria-pressed', b.dataset.type === r.type);
+    this.app.list.typeButtons($('quoteType'), $('quoteTypeNote'), r, true);
     $('quoteSee').hidden = many;
     $('quoteStock').textContent = t('Parça {parca} mm, hammadde {ham} mm', { parca: dims(r), ham: stock(r) });
     put($('quoteQty'), String(w.qty));

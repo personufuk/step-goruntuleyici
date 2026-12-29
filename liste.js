@@ -31,6 +31,13 @@ function around(meshes, axes, p, d) {
   }
   return { far, length: to - from };
 }
+// En dıştaki noktalar eksenin çevresini boşluksuz dolanıyor mu: koni, küre, halka ve serbest dönel yüzeyli parçalar. Altıgen ve karede köşeler arası 60 ve 90 derecedir.
+function circular(meshes, axes, p, i, far) {
+  const [a, b] = AXES.filter(k => k !== i), turns = [];
+  for (const q of points(meshes, axes)) { const x = q[a] - p[a], y = q[b] - p[b]; if (Math.hypot(x, y) > far * 0.999) turns.push(Math.atan2(y, x)); }
+  turns.sort((x, y) => x - y);
+  return turns.length > 7 && turns.every((v, n) => (n ? v - turns[n - 1] : v + 2 * Math.PI - turns.at(-1)) < 0.76);
+}
 // turn: parçanın kendi yönü (yon.js). Eğik modellenmiş parça o yönde ölçülür.
 export function measureUnit(meshes, infos, turn) {
   const exact = infos.every(k => k.box), axes = turn?.turned ? turn.axes : null;
@@ -43,11 +50,18 @@ export function measureUnit(meshes, infos, turn) {
     const i = d.findIndex(v => Math.abs(v) > 1 - 1e-7);
     return { size, bar: [r * 2, i < 0 ? length : size[i]], guess: 'round', loose: false };
   }
-  // Elle Mil seçilirse: kesiti kareye en yakın eksen, eşitse en uzun olan.
+  // Kesiti kareye en yakın eksen, eşitse en uzun olan.
   const skew = AXES.map(i => { const [a, b] = AXES.filter(k => k !== i).map(k => size[k]); return Math.abs(a - b) / Math.max(a, b, 1e-9); });
   const axis = AXES.reduce((a, b) => skew[b] < skew[a] - 1e-3 || Math.abs(skew[b] - skew[a]) <= 1e-3 && size[b] > size[a] ? b : a);
-  const { far } = around(meshes, axes, AXES.map(i => (box[i] + box[i + 3]) / 2), AXES.map(i => +(i === axis)));
-  return { size, bar: [far * 2, size[axis]], guess: 'block', loose: turn?.sure === false };
+  const middle = AXES.map(i => (box[i] + box[i + 3]) / 2), reach = i => around(meshes, axes, middle, AXES.map(k => +(k === i))).far;
+  for (const i of [axis, ...AXES.filter(k => k !== axis)]) if (skew[i] < 0.005) { const far = reach(i); if (circular(meshes, axes, middle, i, far)) return { size, bar: [Math.max(...AXES.filter(k => k !== i).map(k => size[k])), size[i]], guess: 'round', loose: false }; }
+  // Yan yüzeylerinin çoğu tek eksen etrafında dönen parça (kare flanşlı mil gibi): hammaddesi bloktan çok artmıyorsa ya da boyu çapından uzunsa mil sayılır.
+  const spun = infos.length === 1 && infos[0].spun;
+  if (spun?.share >= 0.5) {
+    const d = place(axes, spun.d), { far, length } = around(meshes, axes, place(axes, spun.p), d), n = d.findIndex(v => Math.abs(v) > 1 - 1e-7), long = n < 0 ? length : size[n];
+    if (long >= far * 2 || Math.PI * far * far * long < size[0] * size[1] * size[2] * 1.25) return { size, bar: [far * 2, long], guess: 'round', loose: false };
+  }
+  return { size, bar: [reach(axis) * 2, size[axis]], guess: 'block', loose: turn?.sure === false };
 }
 
 /* ---------- liste ---------- */
@@ -57,7 +71,7 @@ export class PartList {
     this.app = app;
     this.only = false;
     this.raw = { on: false, ...structuredClone(settings.raw) }; // toplam paylar, mm; başlangıç değerleri ayarlardan
-    this.own = new Map(); // parça -> { type, block, round }
+    this.own = new Map(); // parça -> { block, round }
     this.sizes = new Map();
     this.turns = new Map(); // parça -> kendi yönü
     this.asked = new Set();
@@ -68,11 +82,11 @@ export class PartList {
     $('bomFind').oninput = () => { this.show(); $('bomRows').scrollTop = 0; };
     $('bomRaw').onchange = e => { this.raw.on = e.target.checked; this.show(); };
     $('bomPads').onchange = e => { const { kind, at } = e.target.dataset, v = number(e.target.value); if (v !== null) this.app.track(() => { this.raw[kind][at] = v; }); this.show(); };
-    $('bomRows').onclick = e => { const b = e.target.closest('button'); if (b?.dataset.see) return this.see(this.rows[b.dataset.see]); if (b) { this.editing = this.rows[b.dataset.i].units; this.show(); $('bomEdit').scrollTop = 0; } };
+    $('bomRows').onclick = e => { const b = e.target.closest('button'); if (b?.dataset.see) return this.see(this.rows[b.dataset.see]); if (b) { this.denied = null; this.editing = this.rows[b.dataset.i].units; this.show(); $('bomEdit').scrollTop = 0; } };
     $('bomDone').onclick = () => { this.editing = null; this.show(); };
     materialButtons($('bomMaterials'), m => this.material(m));
     $('bomDensity').onchange = e => { const v = number(e.target.value); if (v > 0 && v < 100) this.material({ density: v, name: '' }); else if (!e.target.value.trim()) this.material(null); else this.show(); };
-    $('bomType').onclick = e => { const { type } = e.target.dataset; if (type) { this.adjust(o => { o.type = type; }); } };
+    $('bomType').onclick = e => { const { type } = e.target.dataset; if (type) { const r = this.current(); if (r) this.refuse(r, type); } };
     $('bomOwn').onchange = e => { const { kind, at } = e.target.dataset, v = number(e.target.value); if (v === null) return this.show(); this.adjust(o => { o[kind] = [...(o[kind] || this.raw[kind])]; o[kind][at] = v; }); };
     $('bomReset').onclick = () => this.adjust(o => { delete o.block; delete o.round; });
     $('bomFirm').onclick = () => openSettings('setFirm');
@@ -86,6 +100,19 @@ export class PartList {
     const ids = new Set(units.flatMap(u => u.ids));
     this.app.track(() => { for (const m of this.app.parts()) if (ids.has(m.userData.picks.id)) m.userData.material = material; });
     this.show();
+  }
+  current() { return this.rows?.find(r => r.units.some(u => this.editing?.some(e => e.key === u.key))); }
+  // Parçanın türü geometrisinden bellidir; başka tür seçilirse nedeni yazılır.
+  refuse(r, type) { this.denied = type === r.type ? null : r.units[0].key; this.show(); }
+  typeNote(r, quote) {
+    if (this.denied !== r.units[0].key) return '';
+    if (!r.sized) return t('Parça geometrisi inceleniyor. Kısa süre sonra yeniden deneyin.');
+    const round = r.type === 'round';
+    return `${round ? t('Bu parça, geometrisi gereği mil parçadır. Blok seçilemez.') : t('Bu parça, geometrisi gereği blok parçadır. Mil seçilemez.')} ${quote ? round ? t('İlave freze işçiliği varsa Frezeleme işlemini seçip süreyi elle girin.') : t('İlave torna işçiliği varsa Tornalama işlemini seçip süreyi elle girin.') : round ? t('İlave freze işçiliği teklif ekranında elle girilir.') : t('İlave torna işçiliği teklif ekranında elle girilir.')}`;
+  }
+  typeButtons(box, note, r, quote) {
+    for (const b of box.children) { b.setAttribute('aria-pressed', b.dataset.type === r.type); b.setAttribute('aria-disabled', b.dataset.type !== r.type); }
+    note.textContent = this.typeNote(r, quote);
   }
   adjust(change, units = this.editing) { this.app.track(() => { for (const u of units) { const o = this.own.get(u.key) || {}; change(o); this.own.set(u.key, o); } }); this.show(); }
   // Listeyi kapatıp yalnız o parçayı gösterir, dönünce liste kaldığı yerden açılır.
@@ -140,7 +167,7 @@ export class PartList {
       if (!turn) this.units.waiting++;
       const saved = this.sizes.get(u.key), shape = saved?.sized === sized ? saved.shape : measureUnit(meshes, infos, turn);
       this.sizes.set(u.key, { sized, shape });
-      const own = this.own.get(u.key) || {}, type = own.type || shape.guess, solid = meshes.every(m => m.userData.picks.solid) && infos.every(k => k.volume > 0);
+      const own = this.own.get(u.key) || {}, type = shape.guess, solid = meshes.every(m => m.userData.picks.solid) && infos.every(k => k.volume > 0);
       const materials = meshes.map(m => m.userData.material), first = materials[0], same = materials.every(m => m?.density === first?.density && m?.name === first?.name);
       const sum = f => infos.reduce((n, k, i) => n + f(k, i), 0), volume = solid ? sum(k => k.volume) : null, count = Math.max(...u.count.values());
       const row = {
@@ -202,7 +229,7 @@ export class PartList {
     $('bomDensity').value = r.material?.density ? fmt(r.material.density, 3) : '';
     $('bomDensity').placeholder = r.material?.mixed ? t('Karışık') : '';
     $('bomStock').hidden = !this.raw.on;
-    for (const b of $('bomType').children) b.setAttribute('aria-pressed', b.dataset.type === r.type);
+    this.typeButtons($('bomType'), $('bomTypeNote'), r, false);
     for (const l of $('bomOwn').children) { const i = l.querySelector('input'); l.hidden = i.dataset.kind !== r.type; if (!l.hidden) i.value = fmt(r.pads[i.dataset.at]); }
     $('bomResult').textContent = t('Parça {parca} mm, min. hammadde {ham} mm', { parca: dims(r), ham: stock(r) });
     $('bomReset').hidden = !r.special;
