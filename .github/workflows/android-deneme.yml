@@ -18,6 +18,7 @@ jobs:
         include:
           - { api: 24, image: default, ram: 2048 }
           - { api: 29, image: default, ram: 2048 }
+          - { api: 30, image: google_apis, ram: 2048 }
           - { api: 33, image: google_apis, ram: 3072 }
           - { api: 34, image: default, ram: 2048 }
           - { api: 36, image: google_apis, ram: 4096 }
