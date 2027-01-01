@@ -86,6 +86,13 @@ def finger(x, y):
     for down in (1, 0): adb('emu', 'event', 'mouse', str(round(x)), str(round(y)), '0', str(down)); time.sleep(0.08)
 
 
+def scroll():
+    """Listeyi parmakla yukarı kaydırır."""
+    if API >= 31: return sh('input swipe 360 1250 360 650 600')
+    for y in range(1250, 640, -50): adb('emu', 'event', 'mouse', '360', str(y), '0', '1'); time.sleep(0.03)
+    time.sleep(0.3); adb('emu', 'event', 'mouse', '360', '650', '0', '0'); time.sleep(1)
+
+
 def tap_text(pattern, seconds=25, file=False):
     last = [None]
     def once():
@@ -204,6 +211,8 @@ def main():
                     sh('input keyevent 20'); time.sleep(0.3)
                     if any(n.get('focused') == 'true' and any(m.get('text') == name for m in n.iter('node')) and not any(c.get('focused') == 'true' for m in n for c in m.iter('node')) for n in nodes()): sh('input keyevent 66'); break
             elif not tap_text(re.escape(name), 8, True) and not closed():
+                scroll() # aranan dosya ekranın altında kalmış olabilir
+                if tap_text(re.escape(name), 8, True) and wait(closed, 6): return True
                 if tap_text('Show roots', 6): tap_text('Downloads', 8); time.sleep(1.5)
                 tap_text(re.escape(name), 10, True)
             if wait(closed, 6): return True
@@ -345,6 +354,7 @@ def main():
     # Uygulama kapalıyken telefonun kendi Dosyalar uygulamasından açma
     sh(f'am force-stop {PKG}')
     sh('rm -f /sdcard/Download/ornek-parca-* /sdcard/Download/deneme-kayit*') # az önce kaydedilenler; aranan dosya listenin altında kalmasın
+    sh('''content delete --uri content://media/external/file --where "_display_name LIKE 'ornek-parca-%' OR _display_name LIKE 'deneme-kayit%'"''')
     sh("am start -W -a android.intent.action.VIEW -d content://com.android.externalstorage.documents/document/primary%3ADownload -t vnd.android.document/directory")
     time.sleep(3)
     if tap_text(r'ornek-parca\.stp', 15, True):
