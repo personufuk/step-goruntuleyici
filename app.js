@@ -1457,7 +1457,7 @@ function startWorker(plain = false) {
   worker?.terminate();
   light = plain;
   engineReady = false; engineRatio = 0; usedMB = 0; working = 0;
-  worker = new Worker(new URL('./worker.js?v=24', import.meta.url), { type: 'module', name: `${native ? 'uygulama' : ''} ${weak ? 'zayif' : ''} ${light ? 'hafif' : ''}` });
+  worker = new Worker(new URL('./worker.js?v=25', import.meta.url), { type: 'module', name: `${native ? 'uygulama' : ''} ${weak ? 'zayif' : ''} ${light ? 'hafif' : ''}` });
   const mine = worker;
   worker.onmessage = ({ data }) => { if (mine === worker) onWorker(data); };
   worker.onerror = e => { if (mine === worker) onWorker(!engineReady ? { type: 'error', code: 'motor', detail: e.message || '' } : job && working === job.id ? { type: 'error', code: 'bellek', file: job.id, detail: e.message } : { type: 'lost' }); };

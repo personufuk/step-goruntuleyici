@@ -340,6 +340,8 @@ def main():
     log = adb('logcat', '-d', timeout=60)
     crash = [l for l in log.splitlines() if 'FATAL EXCEPTION' in l or f'ANR in {PKG}' in l]
     say(not crash, 'çökme ya da donma kaydı yok', crash[:3] or '')
+    slow = [l for l in log.splitlines() if 'yardimci' in l]
+    say(not slow, 'büyük montaj yardımcı okuyucularla açıldı', slow[:2] or '')
 
 
 try: main()
