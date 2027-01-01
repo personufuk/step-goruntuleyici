@@ -247,7 +247,7 @@ let current = null; // yardımcılarla okunan dosya: { file, stop }
 // Dosya bölünemiyorsa ya da ağaç kurulmadan bir yardımcı bozulursa dosyayı geri verir, o zaman tek seferde okunur.
 async function apart(buffer, file, detail, t0) {
   let plan = null;
-  try { plan = divide(buffer, TEAM); } catch (e) { console.warn('bölünemedi', e); }
+  try { plan = divide(buffer, TEAM); } catch (e) { console.warn('bolme', e); }
   if (!plan) return buffer;
   const whole = new Blob([buffer]); // gerekirse geri alınır; bu arada okuyucunun belleğinde durmaz
   if (self.structuredClone) structuredClone(buffer, { transfer: [buffer] });
@@ -267,7 +267,7 @@ async function apart(buffer, file, detail, t0) {
       };
       const all = () => { // bütün ağaçlar geldi: iskeletteki yerlerine konur
         const fill = at => { if (at.tag >= 0) { const real = trees.get(at.tag); Object.assign(at, real ? { key: real.key, label: real.label, title: real.title, tint: real.tint, kids: real.kids, bodies: real.bodies, keys: real.keys } : { kids: [], bodies: 0 }); } else at.kids.forEach(fill); };
-        for (const [tag, n] of plan.solids) if (Object.keys(trees.get(tag)?.keys || []).length !== n) throw new Error('eksik gövde');
+        for (const [tag, n] of plan.solids) if (Object.keys(trees.get(tag)?.keys || []).length !== n) throw new Error('eksik-govde');
         tree.forEach(fill);
         const grown = grow(file, tree);
         ids = new Map([...grown.protos].map(([id, p]) => [p.key, [id, p]]));
@@ -285,17 +285,17 @@ async function apart(buffer, file, detail, t0) {
       const join = (tag, t, nth) => { // gövdeleri yardımcılara dağıtılmış parça yeniden birleşir
         const here = plan.bins[nth].items.get(tag);
         if (!here) return trees.set(tag, t);
-        if (t.kids.length || t.bodies !== here.length) throw new Error('gövde sayısı tutmadı');
+        if (t.kids.length || t.bodies !== here.length) throw new Error('govde-sayisi');
         if (!trees.has(tag)) trees.set(tag, { ...t, bodies: plan.solids.get(tag), keys: [] });
         here.forEach((at, i) => { trees.get(tag).keys[at] = `${t.key}/${i}`; });
       };
       const arrived = () => { if (tree && trees.ready === plan.bins.length && !shown) all(); };
       trees.ready = 0;
-      current = { file, stop: () => no(Object.assign(new Error('vazgeçildi'), { stopped: true })) };
+      current = { file, stop: () => no(Object.assign(new Error('vazgec'), { stopped: true })) };
       plan.bins.forEach(({ text }, i) => {
         const w = new Worker(import.meta.url, { type: 'module', name: `pay ${self.name}` });
         team.push(w);
-        w.onerror = e => { e.preventDefault?.(); no(new Error(e.message || 'yardımcı başlamadı')); };
+        w.onerror = e => { e.preventDefault?.(); no(new Error(e.message || 'yardimci-baslamadi')); };
         w.onmessage = ({ data: m }) => {
           try {
             if (m.type === 'trees') { for (const [tag, t] of m.trees) join(tag, t, i); trees.ready++; arrived(); }
@@ -315,7 +315,7 @@ async function apart(buffer, file, detail, t0) {
     end();
     if (e.stopped) { forget(file); postMessage({ type: 'done', file, failed: 0 }); return null; }
     if (shown) throw Object.assign(e, { code: 'OUT_OF_MEMORY' }); // ekrana parça gitti: dosya sade ayrıntıyla baştan okunur
-    console.warn('yardımcılarla okunamadı', e);
+    console.warn('yardimci', e);
     docs.get(file)?.close(); docs.delete(file);
     if (full(e)) throw e;
     return whole.arrayBuffer();

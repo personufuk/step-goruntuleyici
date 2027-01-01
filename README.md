@@ -11,6 +11,7 @@ Dosya cihazda işlenir, hiçbir sunucuya yüklenmez.
 - `index.html`, `app.js`: ekran, kamera ve dokunma
 - `antet.css`: görünüm (teknik resim paftası: çerçeve, antet, tarama), açık ve koyu tema
 - `worker.js`: STEP okuma, arka planda çalışır
+- `bol.js`: büyük montajı birkaç çekirdekte aynı anda okunacak paylara böler
 - `olcu.js`: ölçü hesapları (mesafe, çap, yarıçap, açı), kesin geometriden
 - `kesit.js`: kesit görünüşü (düzlemle kesme, taralı dolgu)
 - `satir.js`: uzun listelerin satırlarını kaydırdıkça yazar
