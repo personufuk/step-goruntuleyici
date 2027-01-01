@@ -18,6 +18,7 @@ jobs:
         include:
           - { api: 24, image: default, ram: 2048 }
           - { api: 29, image: default, ram: 2048 }
+          - { api: 30, image: default, ram: 2048, webview: 34 }
           - { api: 33, image: google_apis, ram: 3072 }
           - { api: 34, image: default, ram: 2048 }
           - { api: 36, image: google_apis, ram: 4096 }
@@ -35,6 +36,12 @@ jobs:
           yes | $S/sdkmanager --licenses >/dev/null || true
           $S/sdkmanager 'platforms;android-36' 'build-tools;36.0.0' emulator platform-tools 'system-images;android-${{ matrix.api }};${{ matrix.image }};x86_64' | tail -1
           pip install -q websockets pillow
+      - name: Güncel WebView (telefonlarda mağazadan güncellenir, emülatörde eskidir)
+        if: matrix.webview
+        run: |
+          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager 'system-images;android-${{ matrix.webview }};default;x86_64' | tail -1
+          python3 android/deneme/webview.py $ANDROID_HOME/system-images/android-${{ matrix.webview }}/default/x86_64/system.img $RUNNER_TEMP/webview.apk
+          echo "WEBVIEW=$RUNNER_TEMP/webview.apk" >> $GITHUB_ENV
       - name: Paket (deneme anahtarıyla)
         run: |
           export ANAHTAR=$RUNNER_TEMP/a.p12 ANAHTAR_SIFRE=yalniz-deneme

@@ -134,6 +134,7 @@ def main():
     for s in ('window_animation_scale', 'transition_animation_scale', 'animator_duration_scale'): sh(f'settings put global {s} 0')
     adb('root'); time.sleep(3); adb('wait-for-device')
     sh('wm density 320')
+    if os.environ.get('WEBVIEW'): r = adb('install', '-r', os.environ['WEBVIEW'], timeout=300); say('Success' in r, 'WebView güncellendi', '' if 'Success' in r else r[-300:])
     say('Success' in adb('install', '-r', APK, timeout=240), 'kuruldu')
     for f in ('ornek-parca.stp', 'ornek-montaj.stp'): adb('push', f'{SAMPLES}/{f}', f'/sdcard/Download/{f}')
     sh('am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/ornek-parca.stp')
