@@ -97,6 +97,12 @@ const size = new ResizeObserver(() => {
 });
 size.observe(canvas);
 canvas.addEventListener('webglcontextrestored', draw);
+// Android 11'de başka ekrandan (dosya seçici) dönünce çizim ekrana yansımayabiliyor; yalnız alanın boyu değişince geliyor.
+function wake() {
+  if (!native || !renderer) return;
+  canvas.style.height = 'calc(100% - 2px)';
+  setTimeout(() => { canvas.style.height = ''; }, 300);
+}
 
 function measure() {
   const all = new THREE.Box3();
@@ -993,7 +999,7 @@ function snap() {
 for (const what of ['change', 'pointerup', 'keyup']) addEventListener(what, () => { warned = false; snapping ||= setTimeout(later, Math.max(1500, cost * 20)); }, true);
 function later() { snapping = rough ? setTimeout(later, 1000) : 0; if (!snapping) snap(); } // model dönerken beklenir
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) return;
+  if (!document.hidden) return wake();
   const box = document.activeElement; // yazılıp henüz onaylanmamış değer de saklansın
   if (box?.matches('#quoteForm input, #quoteExtra input, #about input, #bomEdit input, #weight input')) box.dispatchEvent(new Event('change', { bubbles: true }));
   snap();
@@ -1692,6 +1698,7 @@ async function closeDoc(d) {
 let plainly = false; // son açılan dosyalardan biri sade ayrıntıyla okundu
 let resuming = null; // kapanan sayfanın dosyaları geri yükleniyor
 function settle() {
+  wake();
   const back = resuming;
   resuming = null;
   if (docs.length) { snap(); const mine = run; setTimeout(() => { if (mine === run) held.calm(); }, 20e3); }

@@ -244,7 +244,13 @@ def main():
         if hit: adb('pull', hit[0], local)
         data = open(local, 'rb').read() if os.path.exists(local) else b''
         say(ok and data.startswith(magic) and len(data) > 5000, f'telefona kaydedildi ({name})', f'{hit} {len(data)} bayt')
-        if PKG not in top(): shot('kaydetme' + name); sh('input keyevent 4')
+        if PKG not in top():
+            shot('kaydetme' + name)
+            print('KAYIT', [(n.get('text') or n.get('content-desc'), n.get('bounds'), n.get('enabled')) for n in nodes() if n.get('text') or n.get('content-desc')], flush=True)
+            for l in [l for l in adb('logcat', '-d', timeout=60).splitlines() if re.search('Documents|Download|MediaProvider|SaveFragment|StorageProvider|obscured', l)][-25:]: print('KAYIT', l[:260], flush=True)
+            if name == '.pdf':
+                finger_ok = tap_text('save|kaydet', 8, True); time.sleep(4); print('KAYIT parmakla', finger_ok, top(), flush=True)
+            if PKG not in top(): sh('input keyevent 4')
     keep('#drawShare', b'%PDF', '.pdf')
     sh('input keyevent 4'); time.sleep(1)
 
