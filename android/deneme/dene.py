@@ -80,13 +80,13 @@ def nodes():
     except (ValueError, ET.ParseError): return []
 
 
-def press(x, y):
-    """Android 12'den önce "input tap" parmak sayılmaz ve dosya seçici onu yok sayar; orada emülatörün kendi dokunuşu kullanılır."""
+def finger(x, y):
+    """Android 12'den önce "input tap" parmak sayılmaz ve dosya listesi onu yok sayar; orada emülatörün kendi dokunuşu kullanılır."""
     if API >= 31: return sh(f'input tap {round(x)} {round(y)}')
     for down in (1, 0): adb('emu', 'event', 'mouse', str(round(x)), str(round(y)), '0', str(down)); time.sleep(0.08)
 
 
-def tap_text(pattern, seconds=25):
+def tap_text(pattern, seconds=25, file=False):
     last = [None]
     def once():
         for n in nodes():
@@ -95,7 +95,8 @@ def tap_text(pattern, seconds=25):
                     last[0] = n.get('bounds')
                     return None
                 x0, y0, x1, y1 = map(int, re.findall(r'\d+', n.get('bounds')))
-                press((x0 + x1) // 2, (y0 + y1) // 2)
+                x, y = (x0 + x1) // 2, (y0 + y1) // 2
+                finger(x, y) if file else sh(f'input tap {x} {y}')
                 return True
     return wait(once, seconds)
 
@@ -103,11 +104,22 @@ def tap_text(pattern, seconds=25):
 def tap(selector):
     """Sayfadaki düğmeye gerçek parmak dokunuşu gibi dokunur."""
     x, y = js(f"(()=>{{const r=document.querySelector({selector!r}).getBoundingClientRect();return [(r.left+r.width/2)*devicePixelRatio,(r.top+r.height/2)*devicePixelRatio]}})()")
-    press(x, y)
+    sh(f'input tap {round(x)} {round(y)}')
 
 
 OPEN = "!document.getElementById('partsBtn').disabled && document.getElementById('busy').hidden && document.getElementById('start').hidden"
 def facts(): return js("document.getElementById('fname').textContent+' | '+[...document.querySelectorAll('#facts dt')].map(e=>e.textContent+': '+e.nextSibling.textContent).join(' | ')")
+def visible():
+    """Model ekranda gerçekten görünüyor mu: çizim alanında zeminden farklı noktaların payı."""
+    import io
+    from PIL import Image
+    im = Image.open(io.BytesIO(adb('exec-out', 'screencap', '-p', binary=True))).convert('L')
+    w, h = im.size
+    im = im.crop((w * 8 // 100, h * 14 // 100, w * 92 // 100, h * 52 // 100)).resize((150, 150))
+    px = list(im.getdata()); ground = max(set(px), key=px.count)
+    return round(sum(abs(v - ground) > 12 for v in px) / len(px), 3)
+
+
 def shown(i): return js(f"!document.getElementById('{i}').hidden")
 
 
@@ -188,15 +200,22 @@ def main():
                 for _ in range(14):
                     sh('input keyevent 20'); time.sleep(0.3)
                     if any(n.get('focused') == 'true' and any(m.get('text') == name for m in n.iter('node')) and not any(c.get('focused') == 'true' for m in n for c in m.iter('node')) for n in nodes()): sh('input keyevent 66'); break
-            elif not tap_text(re.escape(name), 8) and not closed():
+            elif not tap_text(re.escape(name), 8, True) and not closed():
                 if tap_text('Show roots', 6): tap_text('Downloads', 8); time.sleep(1.5)
-                tap_text(re.escape(name), 10)
+                tap_text(re.escape(name), 10, True)
             if wait(closed, 6): return True
             print('seçici açık kaldı', k + 1, flush=True)
         shot('secici')
     say(choose('ornek-parca.stp'), 'dosya seçildi')
     say(wait(lambda: js(OPEN), 60), 'parça açıldı', wait(facts, 10))
     time.sleep(1); shot('2-parca')
+    part = visible()
+    say(part > 0.05, 'model ekranda görünüyor', part)
+    if part <= 0.05: # nedeni
+        js("window.V=document.getElementById('view')")
+        print('GORUNTU', js("JSON.stringify([V.width,V.height,V.clientWidth,V.clientHeight,(V.getContext('webgl2')||V.getContext('webgl')).isContextLost(),document.hidden,document.visibilityState])"), flush=True)
+        for what, code in (('yeniden çizim', "document.getElementById('fit').click()"), ('tampon yenileme', "V.width=V.width;document.getElementById('fit').click()"), ('boyut değişimi', "V.style.height='90%';setTimeout(()=>{V.style.height=''},300)")):
+            js(code); time.sleep(2); print('GORUNTU', what, visible(), flush=True)
 
     # Ölçü: modelin ortasına dokun
     tap('#measureBtn'); time.sleep(1); tap('#view'); time.sleep(2)
@@ -261,7 +280,7 @@ def main():
     # Not: klavye, yazı ve resim
     tap('#viewBtn'); time.sleep(0.5); tap('#notes'); time.sleep(0.7); tap('[data-tool=text]'); time.sleep(0.5)
     x, y = js("[innerWidth*devicePixelRatio/2,innerHeight*devicePixelRatio*0.35]")
-    press(x, y); time.sleep(4)
+    sh(f'input tap {round(x)} {round(y)}'); time.sleep(4)
     keyboard = 'mInputShown=true' in sh('dumpsys input_method')
     sh('input text deneme'); time.sleep(1)
     say(js("document.getElementById('noteText').value") == 'deneme', 'not yazıldı', f"klavye açık: {keyboard}, sayfa boyu {js('innerHeight')}")
@@ -319,7 +338,7 @@ def main():
     sh('rm -f /sdcard/Download/ornek-parca-* /sdcard/Download/deneme-kayit*') # az önce kaydedilenler; aranan dosya listenin altında kalmasın
     sh("am start -W -a android.intent.action.VIEW -d content://com.android.externalstorage.documents/document/primary%3ADownload -t vnd.android.document/directory")
     time.sleep(3)
-    if tap_text(r'ornek-parca\.stp', 15):
+    if tap_text(r'ornek-parca\.stp', 15, True):
         wait(lambda: PKG in top() or re.search('resolver', top(), re.I), 15)
         shot('10-dosyalar')
         if re.search('resolver', top(), re.I): # aynı türü açan başka uygulama varsa telefon hangisiyle açılacağını sorar
