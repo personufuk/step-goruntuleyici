@@ -18,7 +18,7 @@ const EN = {
   'Vazgeç': 'Cancel', 'Tamam': 'OK', 'Kapat': 'Close', 'Bitir': 'Done', 'Geri al': 'Undo', 'Sil': 'Delete', 'Temizle': 'Clear', 'Ekle': 'Add',
 
   'Dil': 'Language', 'Yasal bilgiler ve lisanslar': 'Legal information and licenses',
-  '© 2026 Horizonsmith. Tüm hakları saklıdır.': '© 2026 Horizonsmith. All rights reserved.', 'Gizlilik politikası': 'Privacy policy', 'Pro, tanıtım süresince ücretsiz': 'Pro, free during the launch period', 'Yerleşim ve hizalama: Pro, tanıtım süresince ücretsiz': 'Layout and alignment: Pro, free during the launch period', 'Kaydetme: Pro, tanıtım süresince ücretsiz': 'Saving: Pro, free during the launch period', 'Malzeme, ağırlık ve hammadde: Pro, tanıtım süresince ücretsiz': 'Material, weight and raw stock: Pro, free during the launch period', 'Hammadde: Pro, tanıtım süresince ücretsiz': 'Raw stock: Pro, free during the launch period', 'PDF ve Excel çıktısı: Pro, tanıtım süresince ücretsiz': 'PDF and Excel output: Pro, free during the launch period',
+  '© 2026 Horizonsmith. Tüm hakları saklıdır.': '© 2026 Horizonsmith. All rights reserved.', 'Gizlilik politikası': 'Privacy policy', 'Sürüm': 'Version', 'Pro, tanıtım süresince ücretsiz': 'Pro, free during the launch period', 'Yerleşim ve hizalama: Pro, tanıtım süresince ücretsiz': 'Layout and alignment: Pro, free during the launch period', 'Kaydetme: Pro, tanıtım süresince ücretsiz': 'Saving: Pro, free during the launch period', 'Malzeme, ağırlık ve hammadde: Pro, tanıtım süresince ücretsiz': 'Material, weight and raw stock: Pro, free during the launch period', 'Hammadde: Pro, tanıtım süresince ücretsiz': 'Raw stock: Pro, free during the launch period', 'PDF ve Excel çıktısı: Pro, tanıtım süresince ücretsiz': 'PDF and Excel output: Pro, free during the launch period',
   'Açık kaynak bileşenler kendi lisanslarına tabidir. Open CASCADE Technology © Open Cascade, LGPL 2.1.': 'Open source components are subject to their own licenses. Open CASCADE Technology © Open Cascade, LGPL 2.1.',
 
   // dosya açma
@@ -101,7 +101,7 @@ const EN = {
   // ağırlık
   'Ağırlık ve hacim': 'Weight and volume', 'Tümü': 'All', 'Malzeme': 'Material', 'Yoğunluk': 'Density', 'Malzeme seçin': 'Select material', 'Hacim': 'Volume', 'Yüzey alanı': 'Surface area', 'Karışık': 'Mixed',
   'Standart yapı çeliği': 'Structural steel', 'İmalat ve ıslah çeliği': 'Engineering and Q&T steel', 'Özel takım çeliği': 'Tool steel', 'Çelik sınıfını seçin.': 'Select the steel grade group.',
-  'çelik, hızlı kesim': 'steel, faster cutting', 'Yapı, imalat veya ıslah çeliği (%10 hızlı işlenir)': 'Structural, engineering or Q&T steel (cut 10% faster)', 'Çelik tipi ekle': 'Add steel grade', 'Diğer malzeme ekle': 'Add other material', 'Çelik tipi adı': 'Steel grade name', 'Çelik tipi adı (ör. 1.2379)': 'Steel grade name (e.g. 1.2379)', 'Çelik tipi adını girin.': 'Enter the steel grade name.', 'Fiyat,': 'Price,', 'Bu malzeme listede var. Fiyatını yukarıdan girin.': 'This material is already listed. Enter its price above.',
+  'Diğer malzeme ekle': 'Add other material',
   'Çelik': 'Steel', 'Paslanmaz': 'Stainless steel', 'Alüminyum': 'Aluminum', 'Bronz': 'Bronze', 'Pirinç': 'Brass', 'Dökme demir': 'Cast iron', 'Delrin': 'POM (Delrin)', 'Polyamid': 'Polyamide',
   '{n} adet toplam': 'Total for {n} pcs', 'Hassas değer hesaplanıyor.': 'Calculating exact value.', 'Hassas değerler hesaplanıyor: {biten} / {toplam}.': 'Calculating exact values: {biten} / {toplam}.',
   '{n} gövdenin malzemesi tanımsız, ağırlığa dahil edilmedi.': ['{n} body has no material and is excluded from the weight.', '{n} bodies have no material and are excluded from the weight.'],
@@ -202,6 +202,9 @@ const EN = {
   'Parça seçilmedi. {malzeme}, görünen {n} parçanın tümüne atansın mı? Tek parça için Vazgeç’e dokunup modelden parça seçin.': 'No part selected. Assign {malzeme} to all {n} visible parts? For a single part, tap Cancel and select it on the model.', 'Tümüne ata': 'Assign to all',
 
   // teklif: parça üzerinde seçim ve yeni işler
+  'Sert': 'Hard', '(çelik, paslanmaz, dökme demir vb. : ISO P, M, K)': '(steel, stainless, cast iron, etc.: ISO P, M, K)', 'Yumuşak': 'Soft', '(alüminyum, pirinç, bronz, plastik vb. : ISO N)': '(aluminum, brass, bronze, plastic, etc.: ISO N)',
+  'Tüm ayarları sıfırla': 'Reset all settings', 'Tüm ayarlar sıfırlansın mı?': 'Reset all settings?', 'Sıfırla': 'Reset', 'Ayarlar sıfırlandı.': 'Settings have been reset.',
+  'Fiyatlar, saat ücretleri, kâr ve KDV, firma bilgisi, logo, eklediğiniz malzeme ve işlemler, görünüm ve dil ilk kurulumdaki haline döner. Bu işlem geri alınamaz. Açık dosya ve son açılan dosyalar etkilenmez.': 'Prices, hourly rates, profit and VAT, company details, logo, the materials and processes you added, appearance and language return to their original state. This cannot be undone. The open file and recent files are not affected.',
   'Eksik': 'Missing', '{n} eksik fiyat, sıradakine git': '{n} missing, go to next', 'Montaj': 'Assembly', 'Sevkiyat': 'Shipping', 'Montaj saat ücreti': 'Assembly hourly rate', 'Montaj süresi, saat': 'Assembly time, hours', 'Sevkiyat tutarı,': 'Shipping cost,', 'Parça toplamı': 'Parts total',
   'Montaj ve sevkiyat, teklifin tamamına bir kez eklenir; adetle çarpılmaz.': 'Assembly and shipping are added once to the whole quote, not multiplied by quantity.',
   'Kâr türü': 'Profit type', 'Yüzde, %': 'Percent, %', 'Tutar,': 'Amount,', 'Kâr oranı, %': 'Profit rate, %', 'Kâr tutarı, {para}': 'Profit amount, {para}', 'Kâr: tutarı {para} olarak girin.': 'Profit: enter the amount in {para}.',
@@ -210,7 +213,7 @@ const EN = {
   'Taşlama': 'Grinding', 'Tel erozyon': 'Wire EDM', 'Dalma erozyon': 'Sinker EDM', 'Polisaj': 'Polishing', 'Fiyatı elle gir': 'Enter price manually', 'Birim fiyat (kâr hariç),': 'Unit price (excl. profit),', 'Süre': 'Time',
   '{is}: birim fiyat girin.': '{is}: enter a unit price.', 'elle girildi': 'manual entry', '{is}: yüzey seçin.': '{is}: select faces.', 'Tel erozyon: kontur seçin.': 'Wire EDM: select a contour.',
   '+ Malzeme ekle': '+ Add material', 'Eklenecek malzeme': 'Material to add', 'Malzeme adı': 'Material name',  'Sertlik grubu': 'Hardness group', 
-  'Sert (çelik grubu)': 'Hard (steel group)', 'Yumuşak (alüminyum grubu)': 'Soft (aluminum group)', 'sert': 'hard', 'yumuşak': 'soft', 'Yoğunluk ağırlık, sertlik grubu işleme süresi hesabında kullanılır.': 'Density is used for weight, hardness group for machining time.',
+  'sert': 'hard', 'yumuşak': 'soft', 'Yoğunluk ağırlık hesabında kullanılır. İşleme süresi sert grupta özel takım çeliği, yumuşak grupta alüminyum süresiyle hesaplanır.': 'Density is used for weight. Machining time is calculated as for tool steel in the hard group and as for aluminum in the soft group.',
   'Malzeme adını girin.': 'Enter a material name.', 'Yoğunluğu g/cm³ olarak girin (ör. titanyum: {n}).': 'Enter density in g/cm³ (e.g. titanium: {n}).', 'Sertlik grubunu seçin.': 'Select a hardness group.', 'En fazla 20 malzeme eklenebilir.': 'Up to 20 materials can be added.',
   'Bağlama ve sıfırlama ({n} × {dk} dk)': 'Setup and zeroing ({n} × {dk} min)',
   'Parça türü': 'Part type', 'İmalat parçası': 'Manufactured part', 'Standart parça': 'Standard part', 'standart parça': 'standard part', 'Satın alma': 'Purchase', 'Satın alma birim fiyatı (kâr hariç),': 'Purchase unit price (excl. profit),',
@@ -240,9 +243,11 @@ const EN = {
   'Değişiklikler Kaydet ile uygulanır, Kapat ile iptal edilir.': 'Save applies the changes, Close discards them.',
 };
 
+// İlk açılışın dili: telefon Türkçeyse Türkçe, değilse İngilizce.
+const native = () => !/^tr\b/i.test(navigator.language);
 function first() {
   try { const saved = localStorage.getItem('dil'); if (saved) return saved === 'en'; } catch {} // arka plan işlerinde ve kapalı depolamada yoktur
-  return !/^tr\b/i.test(navigator.language);
+  return native();
 }
 let english = first();
 export let LOCALE = english ? 'en-US' : 'tr-TR';
@@ -252,6 +257,9 @@ export function setLanguage(name) {
   LOCALE = english ? 'en-US' : 'tr-TR';
   try { localStorage.setItem('dil', name); } catch {}
 }
+
+// Seçilmiş dili unutturur, ilk açılışın dilini döndürür.
+export function forgetLanguage() { try { localStorage.removeItem('dil'); } catch {} return native() ? 'en' : 'tr'; }
 
 export function t(key, values = {}) {
   let text = key.split('#')[0];

@@ -1,14 +1,14 @@
 // Teklif: parça için gereken işler işaretlenir, birim fiyatlar ayarlardan gelir, fiyat hesaplanır. PDF ve Excel çıktısı verir.
-import { send, safeName } from './paylas.js?v=14';
-import { materialButtons } from './agirlik.js?v=20';
-import { dims, stock, materialName, wrap, fold, seeable } from './liste.js?v=20';
-import { digits, STEEL, settings, prices, amount, money, percent, openSettings, firm, SYMBOL, WORKS, kinds, kindName, perKg } from './ayar.js?v=10';
-import { estimate } from './sure.js?v=7';
+import { send, safeName } from './paylas.js?v=15';
+import { materialButtons } from './agirlik.js?v=21';
+import { dims, stock, materialName, wrap, fold, seeable } from './liste.js?v=21';
+import { digits, STEEL, settings, prices, amount, money, percent, openSettings, firm, SYMBOL, WORKS, kinds, kindName, perKg } from './ayar.js?v=11';
+import { estimate } from './sure.js?v=8';
 import { fill, finds, MANY } from './satir.js?v=2';
 import { byName, byShape } from './tani.js?v=2';
-import { pdf, width, clip, heading } from './resim.js?v=20';
+import { pdf, width, clip, heading } from './resim.js?v=21';
 import { xlsx, STYLE, firmRows } from './excel.js?v=4';
-import { t, today, LOCALE } from './dil.js?v=18';
+import { t, today, LOCALE } from './dil.js?v=19';
 
 const $ = id => document.getElementById(id);
 const fmt = (n, d = 2) => n.toLocaleString(LOCALE, { maximumFractionDigits: d });
@@ -363,6 +363,7 @@ export class Quote {
     $('quoteResult').hidden = !c;
     $('quoteGo').hidden = !!c || std;
     $('quoteGo').textContent = many ? t('Tümünü hesapla') : t('Hesapla');
+    this.short = c?.need || [];
     if (!c) return;
     if (extra) { c.problems.push(...extra.problems); c.need.push(...extra.need); }
     const more = extra?.lines || [], all = extra ? sum.total : priced?.total || 0, gain = this.gain(), rate = this.vat() || 0, apart = settings.gainRow;
@@ -370,7 +371,6 @@ export class Quote {
     $('quoteLead').textContent = bad ? t('Fiyat hesaplanamadı') : late ? t('Hesaplanıyor') : price(all);
     $('quoteTag').textContent = bad || late ? '' : rate ? t('Tahmini toplam, KDV hariç') : t('Tahmini toplam');
     $('quoteBad').textContent = c.problems.join(' ');
-    this.short = c.need;
     $('quoteFix').hidden = !c.need.length;
     if (!bad && !late) {
       const part = (cost, sold) => gain.v ? split(cost, sold) : '';

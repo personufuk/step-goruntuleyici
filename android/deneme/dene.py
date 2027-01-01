@@ -193,6 +193,27 @@ def main():
     say(True, 'ekran', js("innerWidth+'x'+innerHeight+' '+document.documentElement.style.cssText+' koyu:'+matchMedia('(prefers-color-scheme:dark)').matches+' bellek:'+Android.bellek()"))
     shot('1-acilis')
 
+    # Sürüm yazısı, kendi malzemesi, sıfırlama ve silip yeniden kurma
+    version = re.search(r'versionName=(\S+)', sh(f'dumpsys package {PKG}')).group(1)
+    seen = js("document.querySelector('#start footer p').textContent+' | '+document.getElementById('setVersion').textContent")
+    say(f'CADStep {version} ' in seen and seen.endswith(f'| {version}'), 'sürüm yazısı paketle aynı', seen)
+    SAVED = "localStorage.getItem('ayarlar')||Object.entries(localStorage).map(e=>e.join('=')).join('|')"
+    def enter():
+        tap('#startSettings'); time.sleep(1)
+        js("document.getElementById('own_material').value='Deneme alasimi';document.getElementById('own_density').value='8.1';document.querySelector('#own_soft [data-soft=\"0\"]').click();document.querySelector('[data-add=material]').click()"); time.sleep(0.5)
+        return js("!!document.getElementById('price_material_Deneme alasimi')")
+    say(enter(), 'malzeme eklendi')
+    js("document.getElementById('setVersion').scrollIntoView()"); time.sleep(0.7); shot('1-ayar-surum')
+    js("document.getElementById('setReset').scrollIntoView({block:'center'})"); time.sleep(0.5)
+    tap('#setReset'); time.sleep(0.7); shot('1-sifirla'); tap('#wipeYes'); time.sleep(1)
+    say(not js("document.getElementById('price_material_Deneme alasimi')") and js("document.getElementById('resetNote').textContent") and 'Deneme' not in js(SAVED), 'ayarlar sıfırlandı', js("document.getElementById('resetNote').textContent"))
+    enter() if not shown('settings') else js("document.getElementById('own_material').value='Deneme alasimi';document.getElementById('own_density').value='8.1';document.querySelector('#own_soft [data-soft=\"1\"]').click();document.querySelector('[data-add=material]').click()"); time.sleep(0.5)
+    js("document.getElementById('settingsSave').click()"); time.sleep(1)
+    kept = 'Deneme' in js(SAVED)
+    adb('uninstall', PKG); adb('install', APK, timeout=240); sh(f'am start -W -n {ACT}')
+    wait(lambda: js('!!window.uygulama'), 90); time.sleep(3)
+    say(kept and 'Deneme' not in js(SAVED) and shown('start'), 'silip yeniden kurunca ayarlar boş', f'kaydedilmişti: {kept}')
+
     # Gizlilik politikası uygulamanın içinde, internetsiz açılmalı
     js("document.querySelector('#start footer a').click()")
     say(wait(lambda: 'Horizonsmith' in js("document.getElementById('license').hidden?'':document.getElementById('licenseText').textContent"), 15), 'gizlilik politikası açıldı')
@@ -280,6 +301,9 @@ def main():
     js("document.getElementById('quoteGo').click()")
     say(wait(lambda: js("document.querySelectorAll('#quoteTimes *').length") > 0, 60), 'işleme süresi hesaplandı', js("document.getElementById('quoteTimes').textContent.slice(0,120)"))
     shot('7-teklif')
+    js("document.getElementById('quoteSettings').click()"); time.sleep(1)
+    say(shown('settings'), 'tekliften teklif ayarları açıldı'); shot('7-teklif-ayar')
+    js("document.getElementById('settingsClose').click()"); time.sleep(0.7)
     for _ in range(4):
         if shown('quote'): sh('input keyevent 4'); time.sleep(1)
     say(not shown('quote'), 'geri tuşu teklifi kapattı')

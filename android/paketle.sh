@@ -2,13 +2,13 @@
 # Android paketini hazırlar: android/paketle.sh çıktı.apk (doğrudan kurulan paket) ya da çıktı.aab (Google Play paketi)
 # Gerekenler: JDK 17+ ve Android SDK (platforms;android-36, build-tools;36.0.0; yeri ANDROID_HOME).
 #   ANAHTAR      imza anahtarı (.p12), ANAHTAR_SIFRE parolası. Anahtar depoya konmaz: kaybolursa kurulu uygulama güncellenemez.
-#   BUNDLETOOL   yalnız .aab için: bundletool-all.jar yeri. SURUM_NO her Play yüklemesinde artar, SURUM kullanıcının gördüğü sürümdür.
+#   BUNDLETOOL   yalnız .aab için: bundletool-all.jar yeri. SURUM_NO her Play yüklemesinde artar, sürüm adı uygulama.js içindeki VERSION satırından gelir.
 set -euo pipefail
 out=$(realpath -m "$1"); cd "$(dirname "$0")"; site=..
 ANDROID_JAR=${ANDROID_HOME:?}/platforms/android-36/android.jar; PATH=$ANDROID_HOME/build-tools/36.0.0:$PATH
 : "${ANAHTAR:?}" "${ANAHTAR_SIFRE:?}"
 export ANAHTAR_SIFRE
-CODE=${SURUM_NO:-1} NAME=${SURUM:-1.0}
+CODE=${SURUM_NO:-1} NAME=${SURUM:-$(sed -n "s/^const VERSION = '\(.*\)';$/\1/p" $site/uygulama.js)}; : "${NAME:?}"
 w=$(mktemp -d); trap 'rm -rf "$w"' EXIT
 mkdir -p "$w"/{assets/site,gen,classes,dex}
 ( cd $site && cp --parents index.html gizlilik.html ./*.js antet.css site.webmanifest simge-180.png simge-192.png simge-512.png LICENSE $(find vendor -type f) "$w/assets/site/" )

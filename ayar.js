@@ -1,5 +1,5 @@
 // Ayarlar ekranı: genel ayarlar, teklif ayarları, firma bilgisi ve logo. Hepsi yalnız cihazda saklanır.
-import { t, language, LOCALE } from './dil.js?v=18';
+import { t, language, forgetLanguage, LOCALE } from './dil.js?v=19';
 
 // Hazır malzemelerin anma yoğunlukları, g/cm³
 // Çelikler yalnız fiyat için sınıflara ayrılır; yoğunlukları aynıdır, yapı ile imalat ve ıslah çelikleri daha hızlı işlenir (sure.js).
@@ -7,16 +7,17 @@ export const MATERIALS = [['Standart yapı çeliği', 7.85], ['İmalat ve ıslah
 // Sınıflardan önceki kayıtlarda geçen ad: dosyadaki parçada korunur, teklifte sınıf seçilmesi istenir; listelerde ve fiyatlarda yoktur.
 export const STEEL = 'Çelik', READY = [...MATERIALS, [STEEL, 7.85]];
 const $ = id => document.getElementById(id), KEY = 'ayarlar';
-const START = { theme: '', recent: true, raw: { block: [5, 5, 5], round: [5, 10] }, currency: language() === 'tr' ? 'TRY' : 'EUR', prices: {}, profit: 0, vat: 0, gainRow: false, own: { material: [], heat: [], coat: [] }, stuff: {}, weighed: [], pace: { turn: 100, mill: 100 }, firm: {}, logo: null };
+const START = () => ({ theme: '', recent: true, raw: { block: [5, 5, 5], round: [5, 10] }, currency: language() === 'tr' ? 'TRY' : 'EUR', prices: {}, profit: 0, vat: 0, gainRow: false, own: { material: [], heat: [], coat: [] }, stuff: {}, weighed: [], pace: { turn: 100, mill: 100 }, firm: {}, logo: null });
 const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
-export const settings = { ...START, ...load() };
+export const settings = { ...START(), ...load() };
 for (const p of Object.values(settings.prices)) delete p?.material?.[STEEL];
-settings.own = { ...START.own, ...settings.own }; // eski kayıtta kendi malzemeleri yoktur
+for (const s of Object.values(settings.stuff)) delete s.mild; // kaldırılan çelik tipi işareti
+settings.own = { ...START().own, ...settings.own }; // eski kayıtta kendi malzemeleri yoktur
 // Saklanamazsa (kapalı depolama, dolu telefon) ayar bu açılış için geçerli kalır.
 export function save() { try { localStorage.setItem(KEY, JSON.stringify(settings)); return true; } catch (e) { console.warn(e); return false; } }
 
 /* ---------- işlem türleri ---------- */
-// En çok kullanılanlar; kullanıcı kendi türünü ekleyebilir (settings.own). stuff: eklenen malzemenin yoğunluğu ve sertliği { density, soft }, yapı, imalat ve ıslah çeliğinde mild: true. weighed: kilogramla fiyatlanan kaplamalar.
+// En çok kullanılanlar; kullanıcı kendi türünü ekleyebilir (settings.own). stuff: eklenen malzemenin yoğunluğu ve sertliği { density, soft }. weighed: kilogramla fiyatlanan kaplamalar.
 export const KINDS = {
   material: [...MATERIALS.map(([name]) => name), 'Diğer'],
   heat: ['Islah', 'Vakumda sertleştirme', 'Sementasyon', 'İndüksiyon', 'Nitrasyon', 'Gerilim giderme', 'Normalizasyon'],
@@ -33,9 +34,9 @@ export function addKind(what, text) {
   settings.own[what].push(name);
   return name;
 }
-export function addMaterial(text, density, soft, mild = false) {
+export function addMaterial(text, density, soft) {
   const name = addKind('material', text);
-  if (name && name !== STEEL && !KINDS.material.includes(name)) settings.stuff[name] ||= { density, soft, ...(mild && { mild }) };
+  if (name && name !== STEEL && !KINDS.material.includes(name)) settings.stuff[name] ||= { density, soft };
   return name;
 }
 
@@ -95,7 +96,7 @@ function row(what, name) {
   const l = document.createElement('div'), s = document.createElement('label'), i = document.createElement('input'), label = kindName(what, name);
   l.className = 'wide'; s.textContent = label;
   const own = what === 'material' && settings.own.material.includes(name) && settings.stuff[name];
-  if (own) { const d = document.createElement('small'); d.textContent = `${own.density.toLocaleString(LOCALE, { maximumFractionDigits: 3 })} g/cm³, ${own.mild ? t('çelik, hızlı kesim') : own.soft ? t('yumuşak') : t('sert')}`; s.append(d); }
+  if (own) { const d = document.createElement('small'); d.textContent = `${own.density.toLocaleString(LOCALE, { maximumFractionDigits: 3 })} g/cm³, ${own.soft ? t('yumuşak') : t('sert')}`; s.append(d); }
   Object.assign(i, { type: 'text', inputMode: 'decimal', autocomplete: 'off', id: `price_${what}_${name}` });
   s.htmlFor = i.id;
   i.dataset.price = `${what}/${name}`;
@@ -116,7 +117,6 @@ export function showSettings() {
     if ($(id).dataset.now !== now) { $(id).dataset.now = now; $(id).replaceChildren(...kinds(what).map(name => row(what, name))); }
   }
   const num = v => v ? v.toLocaleString(LOCALE, { maximumFractionDigits: 4 }) : '';
-  if (!$('own_steel').value && $('steel_density') !== document.activeElement) $('steel_density').value = num(STEEL_DENSITY);
   for (const i of $('settings').querySelectorAll('[data-price]')) if (i !== document.activeElement) i.value = num(get(i.dataset.price));
   for (const i of $('settings').querySelectorAll('[data-price]')) lack(i, i === document.activeElement ? amount(i.value) : get(i.dataset.price));
   lacks();
@@ -146,7 +146,7 @@ export function openSettings(at = 'setGeneral', need = []) {
   needed = new Set(need);
   if ($('settings').hidden) before = { settings: JSON.stringify(settings), language: language() };
   $('settings').hidden = false;
-  $('logoNote').textContent = '';
+  $('logoNote').textContent = $('resetNote').textContent = '';
   showSettings();
   $('settings').scrollTop = 0;
   if (at !== 'setGeneral') $('settings').scrollTop = $(at).offsetTop - $('settings').querySelector('header').offsetHeight + 12;
@@ -160,7 +160,6 @@ let before = null;
 const kept = () => showSettings();
 $('settingsSave').onclick = () => {
   document.activeElement?.blur(); // yazılmakta olan kutu da kaydedilsin
-  if ($('own_steel').value.trim() && !addSteel()) return;
   if ($('own_material').value.trim() && !addStuff()) return;
   for (const what of ['heat', 'coat']) { const box = $('own_' + what); if (box.value.trim() && addKind(what, box.value)) box.value = ''; }
   const forget = !settings.recent && JSON.parse(before.settings).recent;
@@ -169,13 +168,36 @@ $('settingsSave').onclick = () => {
   if (forget) app.forget();
   app.changed();
 };
+// Yazılıp eklenmemiş malzeme ve işlem adları
+function empty() {
+  for (const what of ['material', 'density', 'heat', 'coat']) $('own_' + what).value = '';
+  soften();
+  $('own_note').textContent = '';
+}
+function soften(v = '') { for (const b of $('own_soft').children) b.setAttribute('aria-pressed', b.dataset.soft === v); }
+$('own_soft').onclick = e => { const b = e.target.closest('button'); if (b) soften(b.dataset.soft); };
+// Bütün ayarlar ilk kurulumdaki haline döner ve hemen kaydedilir; Kapat eskisini geri getirmez.
+$('setReset').onclick = () => { document.activeElement?.blur(); $('wipe').hidden = false; $('wipeNo').focus(); };
+$('wipeNo').onclick = () => { $('wipe').hidden = true; };
+$('wipeYes').onclick = () => {
+  $('wipe').hidden = true;
+  app.language(forgetLanguage());
+  forgetLanguage(); // dil değişince yeniden yazılır
+  Object.assign(settings, START());
+  save();
+  before = { settings: JSON.stringify(settings), language: language() };
+  needed = new Set();
+  empty();
+  applyTheme();
+  showSettings();
+  app.changed();
+  $('resetNote').textContent = t('Ayarlar sıfırlandı.');
+};
 $('settingsClose').onclick = () => {
   document.activeElement?.blur();
   $('settings').hidden = true;
   Object.assign(settings, JSON.parse(before.settings));
-  for (const what of ['material', 'density', 'soft', 'heat', 'coat', 'steel']) $('own_' + what).value = '';
-  $('steel_price').value = $('own_note').textContent = $('steel_note').textContent = '';
-  $('steel_mild').checked = false;
+  empty();
   applyTheme();
   app.language(before.language);
   app.changed();
@@ -189,39 +211,23 @@ $('settings').addEventListener('click', e => {
   if (weigh) { settings.weighed = settings.weighed.includes(weigh) ? settings.weighed.filter(n => n !== weigh) : [...settings.weighed, weigh]; e.target.blur(); kept(); }
   if (drop === 'material') delete settings.stuff[name];
   if (drop) { settings.own[drop] = settings.own[drop].filter(n => n !== name); e.target.blur(); kept(); }
-  if (add === 'steel') addSteel(); else if (add === 'material') addStuff(); else if (add) addOwn(add);
+  if (add === 'material') addStuff(); else if (add) addOwn(add);
 });
 // Kendi malzemesi: ad, yoğunluk ve sertlik birlikte girilir. Eksikse o kutuya döner.
 function addStuff() {
-  const box = $('own_material'), density = amount($('own_density').value), soft = $('own_soft').value, has = density > 0 && density < 100;
-  const lack = !box.value.trim() ? [box, t('Malzeme adını girin.')] : isSteel(box.value) ? [box, t('Çelik sınıfını seçin.')] : !has ? [$('own_density'), t('Yoğunluğu g/cm³ olarak girin (ör. titanyum: {n}).', { n: 4.43 })] : !soft ? [$('own_soft'), t('Sertlik grubunu seçin.')] : null;
+  const box = $('own_material'), density = amount($('own_density').value), soft = $('own_soft').querySelector('[aria-pressed=true]')?.dataset.soft, has = density > 0 && density < 100;
+  const lack = !box.value.trim() ? [box, t('Malzeme adını girin.')] : isSteel(box.value) ? [box, t('Çelik sınıfını seçin.')] : !has ? [$('own_density'), t('Yoğunluğu g/cm³ olarak girin (ör. titanyum: {n}).', { n: 4.43 })] : !soft ? [$('own_soft').firstElementChild, t('Sertlik grubunu seçin.')] : null;
   const name = !lack && addMaterial(box.value, density, soft === '1');
   $('own_note').textContent = lack ? lack[1] : name ? '' : t('En fazla 20 malzeme eklenebilir.');
   if (!name) { (lack ? lack[0] : box).focus(); return false; }
   if (settings.stuff[name]) settings.stuff[name] = { density, soft: soft === '1' }; // aynı ad yeniden yazılırsa bilgisi güncellenir
-  for (const id of ['own_material', 'own_density', 'own_soft']) $(id).value = '';
+  for (const id of ['own_material', 'own_density']) $(id).value = '';
+  soften();
   showSettings();
   $(`price_material_${name}`)?.focus();
   return true;
 }
 const isSteel = text => [STEEL, t(STEEL)].some(s => s.toLowerCase() === text.trim().toLowerCase());
-// Kendi çelik tipi: ad yeterlidir; yoğunluk çelikten gelir, işleme süresi takım çeliği gibi, işaretlenirse yapı ve ıslah çeliği gibi hesaplanır.
-const STEEL_DENSITY = 7.85;
-function addSteel() {
-  const box = $('own_steel'), density = amount($('steel_density').value), has = density > 0 && density < 100, price = amount($('steel_price').value);
-  const wrong = !box.value.trim() ? [box, t('Çelik tipi adını girin.')] : !has ? [$('steel_density'), t('Yoğunluğu g/cm³ olarak girin (ör. titanyum: {n}).', { n: 4.43 })] : null;
-  const known = !wrong && READY.some(([n]) => [n, t(n)].some(s => s.toLowerCase() === box.value.trim().toLowerCase())), name = !wrong && !known && addMaterial(box.value, density, false);
-  $('steel_note').textContent = wrong ? wrong[1] : known ? isSteel(box.value) ? t('Çelik sınıfını seçin.') : t('Bu malzeme listede var. Fiyatını yukarıdan girin.') : name ? '' : t('En fazla 20 malzeme eklenebilir.');
-  if (!name) { (wrong ? wrong[0] : box).focus(); return false; }
-  settings.stuff[name] = { density, soft: false, ...($('steel_mild').checked && { mild: true }) };
-  if (price > 0) ((settings.prices[settings.currency] ||= EMPTY()).material ||= {})[name] = price;
-  box.value = $('steel_price').value = '';
-  $('steel_mild').checked = false;
-  document.activeElement?.blur();
-  showSettings();
-  if (!(price > 0)) $(`price_material_${name}`)?.focus();
-  return true;
-}
 function addOwn(what) {
   const box = $('own_' + what), name = addKind(what, box.value);
   if (!name) return box.focus();
