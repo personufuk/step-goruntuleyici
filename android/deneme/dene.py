@@ -80,7 +80,13 @@ def nodes():
     except (ValueError, ET.ParseError): return []
 
 
-def tap_text(pattern, seconds=25, up=0):
+def press(x, y):
+    """Android 12'den önce "input tap" parmak sayılmaz ve dosya seçici onu yok sayar; orada emülatörün kendi dokunuşu kullanılır."""
+    if API >= 31: return sh(f'input tap {round(x)} {round(y)}')
+    for down in (1, 0): adb('emu', 'event', 'mouse', str(round(x)), str(round(y)), '0', str(down)); time.sleep(0.08)
+
+
+def tap_text(pattern, seconds=25):
     last = [None]
     def once():
         for n in nodes():
@@ -89,7 +95,7 @@ def tap_text(pattern, seconds=25, up=0):
                     last[0] = n.get('bounds')
                     return None
                 x0, y0, x1, y1 = map(int, re.findall(r'\d+', n.get('bounds')))
-                sh(f'input tap {(x0 + x1) // 2} {(y0 + y1) // 2 - up}')
+                press((x0 + x1) // 2, (y0 + y1) // 2)
                 return True
     return wait(once, seconds)
 
@@ -97,7 +103,7 @@ def tap_text(pattern, seconds=25, up=0):
 def tap(selector):
     """Sayfadaki düğmeye gerçek parmak dokunuşu gibi dokunur."""
     x, y = js(f"(()=>{{const r=document.querySelector({selector!r}).getBoundingClientRect();return [(r.left+r.width/2)*devicePixelRatio,(r.top+r.height/2)*devicePixelRatio]}})()")
-    sh(f'input tap {round(x)} {round(y)}')
+    press(x, y)
 
 
 OPEN = "!document.getElementById('partsBtn').disabled && document.getElementById('busy').hidden && document.getElementById('start').hidden"
@@ -175,11 +181,14 @@ def main():
     tap('#openBig')
     say(wait(lambda: 'documentsui' in top().lower(), 25), 'dosya seçici açıldı', top())
     def choose(name):
-        """Dosyaya dokunur ve seçicinin kapandığını görür. Android 11'in kutulu görünümünde ada dokunmak dosyayı açmaz, üstündeki resme ya da liste görünümüne geçilir."""
+        """Dosyaya dokunur ve seçicinin kapandığını görür."""
         closed = lambda: 'documentsui' not in top().lower()
-        for k in range(4):
-            if k == 2: tap_text('List view', 6); time.sleep(1.5)
-            if not tap_text(re.escape(name), 8, 180 if k == 1 else 0) and not closed():
+        for k in range(3):
+            if k == 2: # dokunuş işe yaramadıysa tuşlarla
+                for _ in range(14):
+                    sh('input keyevent 20'); time.sleep(0.3)
+                    if any(n.get('focused') == 'true' and any(m.get('text') == name for m in n.iter('node')) and not any(c.get('focused') == 'true' for m in n for c in m.iter('node')) for n in nodes()): sh('input keyevent 66'); break
+            elif not tap_text(re.escape(name), 8) and not closed():
                 if tap_text('Show roots', 6): tap_text('Downloads', 8); time.sleep(1.5)
                 tap_text(re.escape(name), 10)
             if wait(closed, 6): return True
@@ -252,7 +261,7 @@ def main():
     # Not: klavye, yazı ve resim
     tap('#viewBtn'); time.sleep(0.5); tap('#notes'); time.sleep(0.7); tap('[data-tool=text]'); time.sleep(0.5)
     x, y = js("[innerWidth*devicePixelRatio/2,innerHeight*devicePixelRatio*0.35]")
-    sh(f'input tap {round(x)} {round(y)}'); time.sleep(4)
+    press(x, y); time.sleep(4)
     keyboard = 'mInputShown=true' in sh('dumpsys input_method')
     sh('input text deneme'); time.sleep(1)
     say(js("document.getElementById('noteText').value") == 'deneme', 'not yazıldı', f"klavye açık: {keyboard}, sayfa boyu {js('innerHeight')}")
