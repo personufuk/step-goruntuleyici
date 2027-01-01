@@ -1,10 +1,10 @@
 // Parça listesi: aynı parçaları toplar, hammadde ölçüsünü hesaplar, PDF ve Excel tablosu yazar.
-import { send, safeName } from './paylas.js?v=14';
-import { materialButtons } from './agirlik.js?v=20';
-import { pdf, width, clip, heading } from './resim.js?v=20';
-import { t, today, LOCALE } from './dil.js?v=18';
+import { send, safeName } from './paylas.js?v=15';
+import { materialButtons } from './agirlik.js?v=21';
+import { pdf, width, clip, heading } from './resim.js?v=21';
+import { t, today, LOCALE } from './dil.js?v=19';
 import { xlsx, STYLE, column, firmRows } from './excel.js?v=4';
-import { digits, settings, firm, openSettings, kindName } from './ayar.js?v=10';
+import { digits, settings, firm, openSettings, kindName } from './ayar.js?v=11';
 import { fill, finds, MANY } from './satir.js?v=2';
 
 const $ = id => document.getElementById(id);

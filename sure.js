@@ -14,8 +14,8 @@ const EXTRA = 1.55; // delik süresi, yalnız matkap ilerlemesinden hesaplanana 
 // Malzemenin işlenme hızı, çeliğe oranla.
 const PACE = { steel: 1, iron: 1, mild: 1.1, stainless: 1 / 1.15, aluminium: 1.4, brass: 1.4, plastic: 1.5 };
 const NAMES = { 'Çelik': 'steel', 'Standart yapı çeliği': 'mild', 'İmalat ve ıslah çeliği': 'mild', 'Özel takım çeliği': 'steel', 'Paslanmaz': 'stainless', 'Alüminyum': 'aluminium', 'Bronz': 'brass', 'Pirinç': 'brass', 'Dökme demir': 'iron', 'Delrin': 'plastic', 'Polyamid': 'plastic' };
-// soft: kullanıcının kendi malzemesi için seçtiği sertlik; yumuşaksa yoğunluk yalnız plastiği metalden ayırır.
-const kindOf = m => !m?.density ? 'steel' : m.mild ? 'mild' : typeof m.soft === 'boolean' ? !m.soft ? 'steel' : m.density < 2.2 ? 'plastic' : 'aluminium' : NAMES[m.name] || (m.density < 2.2 ? 'plastic' : m.density < 4 ? 'aluminium' : m.density < 7.4 && m.density > 6.8 ? 'iron' : m.density > 8.2 ? 'brass' : 'steel');
+// soft: kullanıcının kendi malzemesi için seçtiği sertlik; sert özel takım çeliği, yumuşak alüminyum hızında işlenir.
+const kindOf = m => !m?.density ? 'steel' : typeof m.soft === 'boolean' ? m.soft ? 'aluminium' : 'steel' : NAMES[m.name] || (m.density < 2.2 ? 'plastic' : m.density < 4 ? 'aluminium' : m.density < 7.4 && m.density > 6.8 ? 'iron' : m.density > 8.2 ? 'brass' : 'steel');
 
 // Ø20'den büyük delik matkapla değil, freze ya da torna kalemiyle işlenir.
 const SMALL = 20, drillFeed = d => 115 / Math.max(d, 2) ** 0.32; // çelikte mm/dk: Ø5'te 69, Ø10'da 55, Ø17'de 46

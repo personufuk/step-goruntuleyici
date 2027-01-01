@@ -1,21 +1,21 @@
 import * as THREE from 'three';
 import { Section } from './kesit.js?v=2';
-import { openDrawing } from './cizim.js?v=21';
-import { Weight, ownMaterials, materialButtons } from './agirlik.js?v=20';
-import { PartList, materialName, measureUnit, dims } from './liste.js?v=20';
+import { openDrawing } from './cizim.js?v=22';
+import { Weight, ownMaterials, materialButtons } from './agirlik.js?v=21';
+import { PartList, materialName, measureUnit, dims } from './liste.js?v=21';
 import { fill, finds, MANY } from './satir.js?v=2';
 import { headOf, spread } from './ayir.js?v=2';
-import { Notes } from './notlar.js?v=19';
-import { send, safeName } from './paylas.js?v=14';
-import { native, weak, connect } from './uygulama.js?v=13';
-import { Quote, clean } from './teklif.js?v=11';
-import { Saver, open as openRecord } from './kaydet.js?v=10';
+import { Notes } from './notlar.js?v=20';
+import { send, safeName } from './paylas.js?v=15';
+import { native, weak, connect } from './uygulama.js?v=14';
+import { Quote, clean } from './teklif.js?v=12';
+import { Saver, open as openRecord } from './kaydet.js?v=11';
 import { recent, remember as keepRecent, take, clearRecent } from './son.js?v=1';
-import { digits, READY, addMaterial, settings, kinds, addKind, prices, priced, setPrices, percent, WORKS, amount, openSettings, connectSettings, showSettings } from './ayar.js?v=10';
+import { digits, READY, addMaterial, settings, kinds, addKind, prices, priced, setPrices, percent, WORKS, amount, openSettings, connectSettings, showSettings } from './ayar.js?v=11';
 import { Undo } from './geri.js?v=2';
 import { indexOf, thickness, across, cavity } from './secim.js?v=2';
-import * as held from './tasi.js?v=3';
-import { t, today, translatePage, setLanguage, language, LOCALE } from './dil.js?v=18';
+import * as held from './tasi.js?v=4';
+import { t, today, translatePage, setLanguage, language, LOCALE } from './dil.js?v=19';
 
 const $ = id => document.getElementById(id);
 const canvas = $('view');
@@ -878,7 +878,7 @@ $('asideDone').onclick = () => {
 function recordOf(d, withPrices = true, root = -1) {
   const first = root < 0 ? d.node + 1 : root, groups = new Map(), units = new Map();
   for (const m of under(root < 0 ? d.node : root)) {
-    const { paint, alpha, material, node } = m.userData, look = { ...(paint && { c: hex(paint) }), ...(alpha < 1 && { a: alpha }), ...(material && { m: [material.density, material.name, ...(typeof material.soft === 'boolean' ? [material.mild ? 2 : +material.soft] : [])] }) };
+    const { paint, alpha, material, node } = m.userData, look = { ...(paint && { c: hex(paint) }), ...(alpha < 1 && { a: alpha }), ...(material && { m: [material.density, material.name, ...(typeof material.soft === 'boolean' ? [+material.soft] : [])] }) };
     const key = JSON.stringify(look);
     if (key !== '{}') groups.set(key, [...(groups.get(key) || []), node - first]);
     if (!drawable(m)) continue;
@@ -926,8 +926,8 @@ function restore(d) {
       if (/^#[0-9a-f]{6}$/.test(c)) mesh.userData.paint = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255);
       if (num(a, 1)) mesh.userData.alpha = a;
       if (Array.isArray(m) && num(m[0], 100)) {
-        const ready = typeof m[1] === 'string' && READY.some(([n]) => n === m[1]) ? m[1] : '', own = !ready && typeof m[1] === 'string' && [0, 1, 2].includes(m[2]) && addMaterial(m[1], m[0], m[2] === 1, m[2] === 2); // 0 sert, 1 yumuşak, 2 yapı, imalat ya da ıslah çeliği
-        mesh.userData.material = { density: m[0], name: ready || own || '', ...(own && !READY.some(([n]) => n === own) && { soft: m[2] === 1, ...(m[2] === 2 && { mild: true }) }) };
+        const ready = typeof m[1] === 'string' && READY.some(([n]) => n === m[1]) ? m[1] : '', own = !ready && typeof m[1] === 'string' && [0, 1, 2].includes(m[2]) && addMaterial(m[1], m[0], m[2] === 1); // 0 sert, 1 yumuşak, 2 yapı, imalat ya da ıslah çeliği
+        mesh.userData.material = { density: m[0], name: ready || own || '', ...(own && !READY.some(([n]) => n === own) && { soft: m[2] === 1 }) };
       }
       dress(mesh);
     }

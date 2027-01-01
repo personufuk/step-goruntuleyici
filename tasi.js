@@ -1,6 +1,6 @@
 // Telefon belleği başka uygulamaya verirken sayfayı uyarmadan kapatabilir; büyük dosya açılırken de bellek yetmeyebilir.
 // Açık dosyaların kopyası ve girilen bilgiler cihazda tutulur, sayfa yeniden başlayınca kaldığı yerden açılır. Dosya kapatılınca silinir.
-import { open, join } from './kaydet.js?v=10';
+import { open, join } from './kaydet.js?v=11';
 
 const STORE = 'step-yarim', KEY = 'yarim', GONE = 'yarim-bitti', NOTE = './kayit', DAY = 24 * 3600e3;
 // { v, at, tries, saving, files: [{ id, name }], docs: [{ id, name, note, clean }] }
