@@ -7,7 +7,7 @@ const NAMES = ['PRODUCT', 'PRODUCT_DEFINITION', 'PRODUCT_DEFINITION_WITH_ASSOCIA
   'NEXT_ASSEMBLY_USAGE_OCCURRENCE', 'STYLED_ITEM', 'OVER_RIDING_STYLED_ITEM', 'MECHANICAL_DESIGN_GEOMETRIC_PRESENTATION_REPRESENTATION', 'DRAUGHTING_MODEL', 'APPLICATION_PROTOCOL_DEFINITION', 'AXIS2_PLACEMENT_3D',
   'MAPPED_ITEM', 'CONTEXT_DEPENDENT_OVER_RIDING_STYLED_ITEM', 'PROMISSORY_USAGE_OCCURRENCE', 'DOCUMENT_FILE', 'EXTERNALLY_DEFINED_REPRESENTATION_ITEM', 'SPECIFIED_HIGHER_USAGE_OCCURRENCE',
   'MANIFOLD_SOLID_BREP', 'SHAPE_REPRESENTATION', 'ADVANCED_BREP_SHAPE_REPRESENTATION', 'MANIFOLD_SURFACE_SHAPE_REPRESENTATION', 'FACETED_BREP_SHAPE_REPRESENTATION', 'GEOMETRICALLY_BOUNDED_SURFACE_SHAPE_REPRESENTATION', 'GEOMETRICALLY_BOUNDED_WIREFRAME_SHAPE_REPRESENTATION', 'EDGE_BASED_WIREFRAME_SHAPE_REPRESENTATION', 'SHELL_BASED_WIREFRAME_SHAPE_REPRESENTATION'];
-const T = Object.fromEntries(NAMES.map((n, i) => [n, i + 1])), BY = new Map(NAMES.map((n, i) => [code(n), i + 1]));
+export const T = Object.fromEntries(NAMES.map((n, i) => [n, i + 1])), BY = new Map(NAMES.map((n, i) => [code(n), i + 1]));
 const REPS = T.SHAPE_REPRESENTATION, STOP = [T.MAPPED_ITEM, T.CONTEXT_DEPENDENT_OVER_RIDING_STYLED_ITEM, T.PROMISSORY_USAGE_OCCURRENCE, T.DOCUMENT_FILE, T.EXTERNALLY_DEFINED_REPRESENTATION_ITEM, T.SPECIFIED_HIGHER_USAGE_OCCURRENCE];
 const LATIN = new TextDecoder('latin1');
 
@@ -17,11 +17,12 @@ class Grow { // büyüyen sayı dizisi
 }
 
 // Kayıtların yerini, türünü ve gösterdiği öbür kayıtları çıkarır.
-function scan(b) {
+// notes: CATIA'nın veri bölümünden önce yazdığı açıklama satırı da kabul edilir.
+export function scan(b, notes = false) {
   const end = b.length, ids = new Grow(1 << 16), from = new Grow(1 << 16), to = new Grow(1 << 16), types = new Grow(1 << 16), at = new Grow(1 << 16), refs = new Grow(1 << 18);
-  const head = LATIN.decode(b.subarray(0, Math.min(end, 1 << 20))).search(/;\s*DATA\s*;/);
-  if (head < 0) return null;
-  let i = b.indexOf(59, head + 1) + 1, most = 0;
+  const head = (notes ? /;\s*(?:\/\*[^]*?\*\/\s*)*DATA\s*;/ : /;\s*DATA\s*;/).exec(LATIN.decode(b.subarray(0, Math.min(end, 1 << 20))));
+  if (!head) return null;
+  let i = head.index + head[0].length, most = 0;
   for (;;) {
     while (i < end && b[i] <= 32) i++;
     if (b[i] === 47 && b[i + 1] === 42) { do i = b.indexOf(47, i + 2); while (i > 0 && b[i - 1] !== 42); if (i < 0) return null; i++; continue; }
@@ -54,37 +55,22 @@ function scan(b) {
   return { b, n: ids.n, ids: ids.a, from: from.a, to: to.a, types: types.a, at: at.a, refs: refs.a, most, tail: i };
 }
 
-const TAG = /@@(\d+)@@/g;
-export const untag = raw => raw?.replace(TAG, '');
-export const tagOf = raw => { const m = /^@@(\d+)@@/.exec(raw || ''); return m ? +m[1] : -1; };
-
-// Birçok katı gövdeden oluşan büyük parça gövde gövde dağıtılabilir; items: payda parçanın kaçıncı gövdeleri var.
-// { skeleton, bins: [{ text: ArrayBuffer, items: Map(işaret -> [gövde sırası]) }], solids: Map(işaret -> gövde sayısı) } ya da null
-export function divide(buffer, count) {
-  const b = new Uint8Array(buffer), f = scan(b);
-  if (!f) return null;
-  const { n, ids, from, to, types, at, refs } = f, list = (k, i = 0) => refs[at[k] + i], all = k => refs.subarray(at[k], at[k + 1]), textOf = k => { let s = ''; for (let i = from[k]; i < to[k]; i++) s += String.fromCharCode(b[i]); return s; }; // baytlar değişmeden geri yazılabilir
-  const of = new Map(); // tür -> kayıtlar
+// Kaydın gösterdikleri ve metni.
+export const reader = ({ b, from, to, at, refs }) => ({
+  list: (k, i = 0) => refs[at[k] + i],
+  all: k => refs.subarray(at[k], at[k + 1]),
+  textOf: k => { let s = ''; for (let i = from[k]; i < to[k]; i++) s += String.fromCharCode(b[i]); return s; }, // baytlar değişmeden geri yazılabilir
+});
+export const isRepresentation = ({ types }) => k => types[k] >= REPS;
+// Kayıtları türüne göre verir. Bölünemeyecek bir yapı varsa null.
+export function sorted({ n, types }) {
+  const of = new Map();
   for (let k = 0; k < n; k++) if (types[k]) { if (STOP.includes(types[k])) return null; of.has(types[k]) ? of.get(types[k]).push(k) : of.set(types[k], [k]); }
-  const get = t => of.get(t) || [], isRep = k => types[k] >= REPS;
-  // Parçalar: biçimi olan, altında başka parça bulunmayan ürünler.
-  const parents = new Set(get(T.NEXT_ASSEMBLY_USAGE_OCCURRENCE).map(k => list(k, 0))), links = new Map(), placed = new Set(), owners = new Map(), products = new Map(), parts = [];
-  const link = (a, b, k) => { if (!links.has(a)) links.set(a, []); links.get(a).push([b, k]); };
-  for (const k of get(T.SHAPE_REPRESENTATION_RELATIONSHIP)) { const [x, y] = all(k); if (x < 0 || y < 0) return null; link(x, y, k); link(y, x, k); }
-  for (const k of get(T.CONTEXT_DEPENDENT_SHAPE_REPRESENTATION)) { const rel = list(k); if (rel < 0) return null; for (const r of all(rel)) if (isRep(r)) placed.add(r); }
-  for (const k of get(T.SHAPE_DEFINITION_REPRESENTATION)) {
-    const shape = list(k, 0), rep = list(k, 1);
-    if (shape < 0 || types[shape] !== T.PRODUCT_DEFINITION_SHAPE) continue;
-    const def = list(shape);
-    if (def < 0 || types[def] !== T.PRODUCT_DEFINITION && types[def] !== T.PRODUCT_DEFINITION_WITH_ASSOCIATED_DOCUMENTS) continue;
-    const product = [...all(list(def))].find(r => types[r] === T.PRODUCT);
-    if (product === undefined || !isRep(rep)) return null;
-    products.set(product, (products.get(product) || 0) + 1);
-    const reps = new Set([rep]), ties = new Set();
-    for (const r of reps) for (const [other, tie] of links.get(r) || []) { reps.add(other); ties.add(tie); }
-    for (const r of reps) { if (!isRep(r)) return null; owners.set(r, (owners.get(r) || 0) + 1); }
-    parts.push({ sdr: k, def, product, rep, reps: [...reps], ties: [...ties] });
-  }
+  return t => of.get(t) || [];
+}
+// gather: verilen kayıtların gösterdiği her şeyi toplar. write: seçilen kayıtları renkleriyle birlikte ayrı bir dosya olarak yazar.
+export function tools(f, get) {
+  const { b, n, ids, from, to, types, at, refs } = f, { list, all } = reader(f);
   const mark = new Int32Array(n); // kaydı en son hangi tarama gördü
   let round = 0;
   const stack = [];
@@ -96,25 +82,6 @@ export function divide(buffer, count) {
     seeds.forEach(add); run();
     return { has: k => mark[k] === seen, more: k => { add(k); run(); }, size: () => size };
   };
-  const mine = parts.filter(p => !parents.has(p.def) && products.get(p.product) === 1 && p.reps.every(r => owners.get(r) === 1 && (r === p.rep || !placed.has(r))) && p.reps.some(r => [...all(r)].slice(0, -1).some(i => i >= 0 && types[i] !== T.AXIS2_PLACEMENT_3D)));
-  for (const p of mine) p.size = gather(p.reps).size();
-  mine.sort((x, y) => y.size - x.size);
-  const total = mine.reduce((s, p) => s + p.size, 0), units = [], solids = new Map();
-  if (total < 1.5e6) return null; // bölmenin kazancı yok
-  mine.forEach((p, tag) => {
-    p.tag = tag;
-    const made = p.reps.filter(r => [...all(r)].slice(0, -1).some(i => i >= 0 && types[i] !== T.AXIS2_PLACEMENT_3D)), items = [...all(made[0])].slice(0, -1).filter(i => i >= 0 && types[i] !== T.AXIS2_PLACEMENT_3D);
-    if (p.size > total / count / 2 && made.length === 1 && items.length > 1 && new Set(items).size === items.length && items.every(i => types[i] === T.MANIFOLD_SOLID_BREP)) {
-      p.made = made[0]; p.items = items;
-      solids.set(tag, items.length);
-      items.forEach((item, i) => units.push({ p, i, size: gather([item]).size() }));
-    } else units.push({ p, size: p.size });
-  });
-  units.sort((x, y) => y.size - x.size);
-  if (units.length < 2 || units[0].size > total * 0.85) return null;
-  const bins = Array.from({ length: Math.min(count, units.length) }, () => ({ size: 0, parts: new Map() }));
-  for (const u of units) { const least = bins.reduce((x, y) => y.size < x.size ? y : x); least.size += u.size; if (!least.parts.has(u.p)) least.parts.set(u.p, []); if (u.i !== undefined) least.parts.get(u.p).push(u.i); }
-
   const styles = [...get(T.STYLED_ITEM), ...get(T.OVER_RIDING_STYLED_ITEM)], boxes = [...get(T.MECHANICAL_DESIGN_GEOMETRIC_PRESENTATION_REPRESENTATION), ...get(T.DRAUGHTING_MODEL)], protocol = get(T.APPLICATION_PROTOCOL_DEFINITION);
   const target = k => types[k] === T.STYLED_ITEM ? list(k, at[k + 1] - at[k] - 1) : list(k, at[k + 1] - at[k] - 2);
   const bytes = s => Uint8Array.from(s, c => c.charCodeAt(0));
@@ -141,6 +108,59 @@ export function divide(buffer, count) {
     for (const p of pieces) { out.set(p, o); o += p.length; }
     return out.buffer;
   };
+  return { gather, write };
+}
+
+const TAG = /@@(\d+)@@/g;
+export const untag = raw => raw?.replace(TAG, '');
+export const tagOf = raw => { const m = /^@@(\d+)@@/.exec(raw || ''); return m ? +m[1] : -1; };
+
+// Birçok katı gövdeden oluşan büyük parça gövde gövde dağıtılabilir; items: payda parçanın kaçıncı gövdeleri var.
+// { skeleton, bins: [{ text: ArrayBuffer, items: Map(işaret -> [gövde sırası]) }], solids: Map(işaret -> gövde sayısı) } ya da null
+export function divide(buffer, count) {
+  const b = new Uint8Array(buffer), f = scan(b);
+  if (!f) return null;
+  const { ids, types, at } = f, { list, all, textOf } = reader(f), get = sorted(f);
+  if (!get) return null;
+  const isRep = isRepresentation(f);
+  // Parçalar: biçimi olan, altında başka parça bulunmayan ürünler.
+  const parents = new Set(get(T.NEXT_ASSEMBLY_USAGE_OCCURRENCE).map(k => list(k, 0))), links = new Map(), placed = new Set(), owners = new Map(), products = new Map(), parts = [];
+  const link = (a, b, k) => { if (!links.has(a)) links.set(a, []); links.get(a).push([b, k]); };
+  for (const k of get(T.SHAPE_REPRESENTATION_RELATIONSHIP)) { const [x, y] = all(k); if (x < 0 || y < 0) return null; link(x, y, k); link(y, x, k); }
+  for (const k of get(T.CONTEXT_DEPENDENT_SHAPE_REPRESENTATION)) { const rel = list(k); if (rel < 0) return null; for (const r of all(rel)) if (isRep(r)) placed.add(r); }
+  for (const k of get(T.SHAPE_DEFINITION_REPRESENTATION)) {
+    const shape = list(k, 0), rep = list(k, 1);
+    if (shape < 0 || types[shape] !== T.PRODUCT_DEFINITION_SHAPE) continue;
+    const def = list(shape);
+    if (def < 0 || types[def] !== T.PRODUCT_DEFINITION && types[def] !== T.PRODUCT_DEFINITION_WITH_ASSOCIATED_DOCUMENTS) continue;
+    const product = [...all(list(def))].find(r => types[r] === T.PRODUCT);
+    if (product === undefined || !isRep(rep)) return null;
+    products.set(product, (products.get(product) || 0) + 1);
+    const reps = new Set([rep]), ties = new Set();
+    for (const r of reps) for (const [other, tie] of links.get(r) || []) { reps.add(other); ties.add(tie); }
+    for (const r of reps) { if (!isRep(r)) return null; owners.set(r, (owners.get(r) || 0) + 1); }
+    parts.push({ sdr: k, def, product, rep, reps: [...reps], ties: [...ties] });
+  }
+  const { gather, write } = tools(f, get);
+  const mine = parts.filter(p => !parents.has(p.def) && products.get(p.product) === 1 && p.reps.every(r => owners.get(r) === 1 && (r === p.rep || !placed.has(r))) && p.reps.some(r => [...all(r)].slice(0, -1).some(i => i >= 0 && types[i] !== T.AXIS2_PLACEMENT_3D)));
+  for (const p of mine) p.size = gather(p.reps).size();
+  mine.sort((x, y) => y.size - x.size);
+  const total = mine.reduce((s, p) => s + p.size, 0), units = [], solids = new Map();
+  if (total < 1.5e6) return null; // bölmenin kazancı yok
+  mine.forEach((p, tag) => {
+    p.tag = tag;
+    const made = p.reps.filter(r => [...all(r)].slice(0, -1).some(i => i >= 0 && types[i] !== T.AXIS2_PLACEMENT_3D)), items = [...all(made[0])].slice(0, -1).filter(i => i >= 0 && types[i] !== T.AXIS2_PLACEMENT_3D);
+    if (p.size > total / count / 2 && made.length === 1 && items.length > 1 && new Set(items).size === items.length && items.every(i => types[i] === T.MANIFOLD_SOLID_BREP)) {
+      p.made = made[0]; p.items = items;
+      solids.set(tag, items.length);
+      items.forEach((item, i) => units.push({ p, i, size: gather([item]).size() }));
+    } else units.push({ p, size: p.size });
+  });
+  units.sort((x, y) => y.size - x.size);
+  if (units.length < 2 || units[0].size > total * 0.85) return null;
+  const bins = Array.from({ length: Math.min(count, units.length) }, () => ({ size: 0, parts: new Map() }));
+  for (const u of units) { const least = bins.reduce((x, y) => y.size < x.size ? y : x); least.size += u.size; if (!least.parts.has(u.p)) least.parts.set(u.p, []); if (u.i !== undefined) least.parts.get(u.p).push(u.i); }
+
   const rename = new Map();
   for (const p of mine) {
     const m = /^(#\d+\s*=\s*PRODUCT\s*\(\s*)('(?:[^']|'')*')(\s*,\s*)('(?:[^']|'')*'|\$)([^]*)$/.exec(textOf(p.product));

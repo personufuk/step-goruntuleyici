@@ -45,6 +45,7 @@ export class Saver {
     $('keepDocs').onclick = e => { const { i } = e.target.dataset; if (i) { this.pick(this.app.docs()[i]); this.show(); } };
     $('keepName').onkeydown = e => { if (e.key === 'Enter') { e.target.blur(); this.save(); } };
   }
+  // doc.single: açık dosya değil, montajdan ayrılan tek parça; kaydı doc.note içindedir.
   // rename: farklı kaydet. closing: dosya kapanıyor, kaydetmeden devam etme seçeneği de çıkar. Dönen söz: 'saved', 'skip' ya da 'cancel'.
   ask(doc, { rename = false, closing = false } = {}) {
     this.end('cancel');
@@ -63,23 +64,23 @@ export class Saver {
   show() {
     const { doc, rename, closing } = this, docs = this.app.docs();
     $('keep').hidden = false;
-    $('keepTitle').textContent = closing ? t('Kaydedilmemiş değişiklikler') : rename ? t('Farklı kaydet') : t('Kaydet');
-    $('keepText').textContent = closing ? t('“{ad}” dosyasındaki değişiklikler kaydedilsin mi?', { ad: doc.name }) : t('Malzeme, renk, not ve teklif verileri STEP dosyasına eklenir. Geometri değişmez.');
-    $('keepDocs').hidden = closing || docs.length < 2;
+    $('keepTitle').textContent = doc.single ? t('Parçayı farklı kaydet') : closing ? t('Kaydedilmemiş değişiklikler') : rename ? t('Farklı kaydet') : t('Kaydet');
+    $('keepText').textContent = doc.single ? t('Seçili parça ayrı bir STEP dosyası olarak kaydedilir. Açık dosya değişmez.') : closing ? t('“{ad}” dosyasındaki değişiklikler kaydedilsin mi?', { ad: doc.name }) : t('Malzeme, renk, not ve teklif verileri STEP dosyasına eklenir. Geometri değişmez.');
+    $('keepDocs').hidden = doc.single || closing || docs.length < 2;
     $('keepDocs').replaceChildren(...docs.map((d, i) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.i = i; b.textContent = d.name; b.setAttribute('aria-pressed', d === doc); return b; }));
     $('keepNameRow').hidden = !rename;
-    $('keepPriceRow').hidden = !this.app.priced(doc);
+    $('keepPriceRow').hidden = doc.single || !this.app.priced(doc);
     $('keepHint').textContent = native ? t('Klasör bir sonraki adımda seçilir.') : IOS ? rename ? t('Açılan ekranda “Dosyalar’a Kaydet” seçeneğini kullanın.') : t('Açılan ekranda “Dosyalar’a Kaydet” seçeneğini kullanın. Aynı klasör seçilirse mevcut dosya değiştirilir.') : globalThis.showSaveFilePicker ? '' : t('Dosya İndirilenler klasörüne kaydedilir.');
     $('keepSkip').hidden = !closing;
     $('keepGo').disabled = false;
   }
   async save() {
     const { doc, rename } = this, name = rename ? safeName($('keepName').value.trim() || stem(doc.name)) + ending(doc.name) : doc.name;
-    const note = this.app.note(doc, !$('keepPriceRow').hidden && $('keepPrice').checked), file = join(doc.cut, note, name);
+    const note = doc.single ? doc.note : this.app.note(doc, !$('keepPriceRow').hidden && $('keepPrice').checked), file = join(doc.cut, note, name);
     $('keepGo').disabled = !native; // uygulamada klasör seçmeden geri dönülebilir
     try {
       const kept = await write(file, rename ? null : doc.handle);
-      if (kept) { await this.app.saved(doc, kept.file, kept.handle); return this.end('saved'); }
+      if (kept) { if (!doc.single) await this.app.saved(doc, kept.file, kept.handle); return this.end('saved'); }
     } catch (e) { console.warn('kaydedilemedi', e); $('keepHint').textContent = t('Dosya kaydedilemedi. Farklı bir ad veya klasör deneyin.'); }
     $('keepGo').disabled = false;
   }

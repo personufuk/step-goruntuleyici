@@ -618,6 +618,22 @@ function sums({ kind, items }) {
   });
 }
 
+// Seçilen gövdelerden ayrı bir STEP dosyası. parts: { id, matrix, color, name }; birden çoksa her biri montajdaki yerine konur.
+const ascii = s => s.replace(/[^\x00-\x7f]+/g, r => `\\X2\\${[...Array(r.length)].map((_, i) => r.charCodeAt(i).toString(16).toUpperCase().padStart(4, '0')).join('')}\\X0\\`); // STEP'te Türkçe harfin yazılışı
+function alone(name, parts) {
+  const shape = p => protoShapes.get(p.id);
+  parts.forEach(shape); // kapalı paketler aşağıdaki işaretten önce açılır
+  const mark = kernel.checkpoint(), doc = kernel.createXCAFDocument();
+  try {
+    if (parts.length === 1) doc.addShape(shape(parts[0]), { name, color: parts[0].color });
+    else {
+      const made = new Map(), root = doc.addShape(kernel.makeCompound(parts.map(p => kernel.located(shape(p), p.matrix))), { assembly: true, name });
+      doc.getChildren(root).forEach((k, i) => { doc.setName(k, parts[i].name); const own = doc.getReferredLabel(k); if (own !== null && !made.has(own)) { made.set(own, 1); doc.setName(own, parts[i].name); doc.setColor(own, parts[i].color); } });
+    }
+    return new TextEncoder().encode(ascii(doc.exportSTEP()));
+  } finally { doc.close(); if (!dead) kernel.releaseSince(mark); }
+}
+
 // Ölçüler, yönler ve hacimler arkada tek tek hesaplanır, araya giren ölçü istekleri beklemez. Son istenen öne geçer.
 let waiting = [], busy = null, rested = 0, asked = -Infinity;
 async function rest() {
@@ -689,6 +705,13 @@ onmessage = async ({ data }) => {
   if (data.brep) { // teknik resim için parçanın kopyası
     try { const brep = new Uint8Array(kernel.toBREPBinary(protoShapes.get(data.brep))); postMessage({ type: 'brep', brep }, [brep.buffer]); }
     catch (e) { check(e); postMessage({ type: 'brep', detail: String(e?.message || e) }); }
+    return;
+  }
+  if (data.single) { // seçilen parça dosyadan olduğu gibi alınamadı: geometrisi yeniden yazılır
+    const { ask, name, parts } = data.single;
+    try { const step = alone(name, parts); postMessage({ type: 'single', ask, step }, [step.buffer]); }
+    catch (e) { console.warn('tek parça', e); check(e); postMessage({ type: 'single', ask }); }
+    asked = performance.now();
     return;
   }
   if (data.faces) { // teklif: işleme süresi için

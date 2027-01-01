@@ -1,6 +1,6 @@
 // Ağırlık ve hacim: hacim okuyucudan kesin geometriyle gelir, malzeme parçaya atanır.
 import { t, LOCALE } from './dil.js?v=18';
-import { MATERIALS, settings, openSettings, kindName } from './ayar.js?v=10';
+import { MATERIALS, STEEL, settings, openSettings, kindName } from './ayar.js?v=10';
 
 const $ = id => document.getElementById(id);
 const fmt = (n, d) => n.toLocaleString(LOCALE, { maximumFractionDigits: d });
@@ -20,6 +20,9 @@ function button(name, press) {
 }
 export function materialButtons(box, choose) {
   box.append(...MATERIALS.map(([name, density]) => button(name, off => choose(off ? null : { density, name }))));
+  const old = button(STEEL, () => choose(null)); // yalnız eski dosyadaki parçada, seçili malzeme olarak görünür
+  old.dataset.old = '';
+  box.append(old);
   boxes.push({ box, choose });
   ownMaterials();
 }

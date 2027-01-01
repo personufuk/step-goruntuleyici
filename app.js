@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { Section } from './kesit.js?v=2';
 import { openDrawing } from './cizim.js?v=21';
-import { Weight, ownMaterials } from './agirlik.js?v=20';
-import { PartList, materialName } from './liste.js?v=20';
+import { Weight, ownMaterials, materialButtons } from './agirlik.js?v=20';
+import { PartList, materialName, measureUnit, dims } from './liste.js?v=20';
 import { fill, finds, MANY } from './satir.js?v=2';
 import { headOf, spread } from './ayir.js?v=2';
 import { Notes } from './notlar.js?v=19';
@@ -11,7 +11,7 @@ import { native, weak, connect } from './uygulama.js?v=13';
 import { Quote, clean } from './teklif.js?v=11';
 import { Saver, open as openRecord } from './kaydet.js?v=10';
 import { recent, remember as keepRecent, take, clearRecent } from './son.js?v=1';
-import { digits, MATERIALS, addMaterial, settings, KINDS, kinds, addKind, prices, priced, setPrices, percent, WORKS, amount, openSettings, connectSettings, showSettings } from './ayar.js?v=10';
+import { digits, READY, addMaterial, settings, kinds, addKind, prices, priced, setPrices, percent, WORKS, amount, openSettings, connectSettings, showSettings } from './ayar.js?v=10';
 import { Undo } from './geri.js?v=2';
 import { indexOf, thickness, across, cavity } from './secim.js?v=2';
 import * as held from './tasi.js?v=3';
@@ -516,6 +516,7 @@ function pickPart(i) { // seçilen parçayı modelde parlatır
     }
     scene.add(tree.glow);
   }
+  showInfo();
   draw();
 }
 // Hiç panel açık değilken dokunulan parça için tek satır: gizle, göster, yalnız onu göster.
@@ -655,7 +656,7 @@ function lone(mesh) {
   return loners.get(move);
 }
 let listing = 0, pause = 250;
-function listSoon() { listing ||= setTimeout(() => { listing = 0; const from = performance.now(); partList.show(); quote.show(); if (docs.length && !job && outer().text !== $('fsub').textContent) describeDocs(); pause = Math.min(5000, Math.max(250, (performance.now() - from) * 6)); }, pause); } // sonuçlar tek tek gelir, liste seyrek yenilenir; yenilemesi uzun süren liste daha seyrek
+function listSoon() { listing ||= setTimeout(() => { listing = 0; const from = performance.now(); partList.show(); quote.show(); if (docs.length && !job && outer().text !== $('fsub').textContent) describeDocs(); else if (!stuffOpen) showInfo(); pause = Math.min(5000, Math.max(250, (performance.now() - from) * 6)); }, pause); } // sonuçlar tek tek gelir, liste seyrek yenilenir; yenilemesi uzun süren liste daha seyrek
 $('bomBtn').onclick = () => partList.open();
 
 /* ---------- teklif ve ayarlar ---------- */
@@ -867,10 +868,11 @@ $('asideDone').onclick = () => {
 
 /* ---------- kaydetme ---------- */
 // Dosyaya yazılacak kayıt. Parçalar, okuyucunun verdiği sıradaki yerleriyle (at) anılır; o sıra her açılışta aynıdır.
-function recordOf(d, withPrices = true) {
-  const first = d.node + 1, groups = new Map(), units = new Map();
-  for (const m of under(d.node)) {
-    const { paint, alpha, material, node } = m.userData, look = { ...(paint && { c: hex(paint) }), ...(alpha < 1 && { a: alpha }), ...(material && { m: [material.density, material.name, ...(typeof material.soft === 'boolean' ? [+material.soft] : [])] }) };
+// root: yalnız o satırın altındakiler yazılır (tek parça farklı kaydedilirken).
+function recordOf(d, withPrices = true, root = -1) {
+  const first = root < 0 ? d.node + 1 : root, groups = new Map(), units = new Map();
+  for (const m of under(root < 0 ? d.node : root)) {
+    const { paint, alpha, material, node } = m.userData, look = { ...(paint && { c: hex(paint) }), ...(alpha < 1 && { a: alpha }), ...(material && { m: [material.density, material.name, ...(typeof material.soft === 'boolean' ? [material.mild ? 2 : +material.soft] : [])] }) };
     const key = JSON.stringify(look);
     if (key !== '{}') groups.set(key, [...(groups.get(key) || []), node - first]);
     if (!drawable(m)) continue;
@@ -880,6 +882,7 @@ function recordOf(d, withPrices = true) {
     if (units.has(unit) || !own && !priced && std === undefined) continue;
     units.set(unit, { at: node - first, ...(own && { own: { block: own.block, round: own.round } }), ...(std !== undefined && { std }), ...(priced && { quote: kept }) });
   }
+  if (root >= 0) return { v: 1, nodes: tree.nodes.filter((n, i) => i >= root && within(i, root)).length, looks: [...groups].map(([k, at]) => ({ ...JSON.parse(k), at })), units: [...units.values()] };
   const { block, round } = partList.raw, raw = { block, round }, marked = notesOf(d), offer = withPrices && d === docs[0] ? quote.about : {};
   return { v: 1, nodes: d.count, looks: [...groups].map(([k, at]) => ({ ...JSON.parse(k), at })), units: [...units.values()], ...(JSON.stringify(raw) !== rawBase && { raw }), ...(marked.length && { notes: marked }), ...(Object.keys(offer).length && { offer }) };
 }
@@ -917,8 +920,8 @@ function restore(d) {
       if (/^#[0-9a-f]{6}$/.test(c)) mesh.userData.paint = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255);
       if (num(a, 1)) mesh.userData.alpha = a;
       if (Array.isArray(m) && num(m[0], 100)) {
-        const ready = typeof m[1] === 'string' && MATERIALS.some(([n]) => n === m[1]) ? m[1] : '', own = !ready && typeof m[1] === 'string' && [0, 1].includes(m[2]) && addMaterial(m[1], m[0], !!m[2]);
-        mesh.userData.material = { density: m[0], name: ready || own || '', ...(own && !MATERIALS.some(([n]) => n === own) && { soft: !!m[2] }) };
+        const ready = typeof m[1] === 'string' && READY.some(([n]) => n === m[1]) ? m[1] : '', own = !ready && typeof m[1] === 'string' && [0, 1, 2].includes(m[2]) && addMaterial(m[1], m[0], m[2] === 1, m[2] === 2); // 0 sert, 1 yumuşak, 2 yapı, imalat ya da ıslah çeliği
+        mesh.userData.material = { density: m[0], name: ready || own || '', ...(own && !READY.some(([n]) => n === own) && { soft: m[2] === 1, ...(m[2] === 2 && { mild: true }) }) };
       }
       dress(mesh);
     }
@@ -950,7 +953,7 @@ const within = (i, root) => { for (; i >= 0; i = tree.nodes[i].parent) if (i ===
 function offerPrices(p) {
   if (!p || !['TRY', 'EUR', 'USD'].includes(p.currency) || Object.values(settings.prices).some(priced)) return;
   const num = v => typeof v === 'number' && v >= 0 && v < 1e9 ? v : null, all = { material: {}, heat: {}, coat: {}, ...Object.fromEntries(Object.keys(WORKS).map(k => [k, num(p[k])])) };
-  for (const k of ['material', 'heat', 'coat']) for (const [name, v] of Object.entries(p[k] || {}).slice(0, 60)) { const known = k === 'material' ? KINDS.material.includes(name) && name : addKind(k, name); if (known && num(v)) all[k][known] = v; }
+  for (const k of ['material', 'heat', 'coat']) for (const [name, v] of Object.entries(p[k] || {}).slice(0, 60)) { const known = k === 'material' ? (READY.some(([n]) => n === name) || kinds('material').includes(name)) && name : addKind(k, name); if (known && num(v)) all[k][known] = v; }
   if (Array.isArray(p.weighed)) settings.weighed = p.weighed.filter(n => kinds('coat').includes(n));
   Object.assign(settings, { profit: num(p.profit) || 0, vat: num(p.vat) || 0 });
   setPrices(p.currency, all);
@@ -992,7 +995,7 @@ function later() { snapping = rough ? setTimeout(later, 1000) : 0; if (!snapping
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) return;
   const box = document.activeElement; // yazılıp henüz onaylanmamış değer de saklansın
-  if (box?.matches('#quoteForm input, #about input, #bomEdit input, #weight input')) box.dispatchEvent(new Event('change', { bubbles: true }));
+  if (box?.matches('#quoteForm input, #quoteExtra input, #about input, #bomEdit input, #weight input')) box.dispatchEvent(new Event('change', { bubbles: true }));
   snap();
   held.calm();
 });
@@ -1519,6 +1522,7 @@ async function gone() {
   await revive();
   if (tool.picks.length && !tool.result) ask(); // yarıda kalan ölçü
   if (lost > 1) return fail(t('Bellek yetersiz'), t('Ağırlık ve parça listesi hesabı kısmen tamamlandı. Görüntüleme ve ölçüm kullanılabilir.'));
+  if (single && !single.file && !single.failed) single.rewrite();
   weight.again(); partList.again(); quote.again();
   partList.prepare();
 }
@@ -1547,6 +1551,7 @@ function onWorker(m) {
   if (m.type === 'oriented') { partList.learn(m); if (docs.length && allParts().length === 1) describeDocs(); return listSoon(); }
   if (m.type === 'size') return weight.measured(m);
   if (m.type === 'volume') { weight.receive(m, mode === 'weight'); return listSoon(); }
+  if (m.type === 'single') { if (single?.ask === m.ask) single.done(m.step); return; }
   if (m.type === 'brep') { m.brep ? copying?.resolve(m.brep) : copying?.reject(m.detail); copying = null; return; }
   if (m.type === 'done' || m.type === 'error') working = 0;
   if (m.type === 'error') console.warn(m.detail);
@@ -1624,7 +1629,7 @@ async function next() {
   const mine = run, item = queue.shift();
   if (!item) return settle();
   const { file, nth, of } = item;
-  const me = job = { id: ++lastId, source: file, name: file.name, bytes: file.size, start: performance.now(), triangles: 0, nth, of, move: new THREE.Matrix4() };
+  const me = job = { id: ++lastId, source: file, name: file.name, bytes: file.size, start: performance.now(), nth, of, move: new THREE.Matrix4() };
   if (engineReady) reading();
   else stage(t('STEP modülü yükleniyor'), t('İlk kullanımda indirilir: %{n}', { n: Math.round(engineRatio * 100) }), engineRatio * 0.4);
   let buffer;
@@ -1711,16 +1716,16 @@ function settle() {
   if (arrived) offerArrived();
 }
 let took = 0;
-// Bütün modelin dış ölçüsü. Okuyucunun kesin kutusu geldikçe üçgenlerden bulunanın yerini alır: yuvarlak yüzeyin üçgenleri biraz içeride kalır.
-function outer() {
-  const all = new THREE.Box3(), one = new THREE.Box3(), parts = allParts();
+// Bütün modelin ya da verilen parçaların dış ölçüsü. Okuyucunun kesin kutusu geldikçe üçgenlerden bulunanın yerini alır: yuvarlak yüzeyin üçgenleri biraz içeride kalır.
+function outer(parts = allParts()) {
+  const all = new THREE.Box3(), one = new THREE.Box3();
   let exact = true;
   for (const o of parts) if (!o.userData.box.isEmpty()) {
     const { matrix: m, home, picks } = o.userData, b = weight.known.get(picks.id)?.box, straight = b && [0, 1, 2, 4, 5, 6, 8, 9, 10].every(i => Math.abs(m[i]) < 1e-9 || Math.abs(m[i]) > 1 - 1e-9);
     if (!straight) exact = false;
     all.union(straight ? one.set(one.min.set(b[0], b[1], b[2]), one.max.set(b[3], b[4], b[5])).applyMatrix4(o.matrixHome ??= rowMajor(m)) : home); // dizili olsa da orijinal konumdaki ölçü
   }
-  const turn = parts.length === 1 && partList.turnOf(parts); // tek parça eğikse kendi yönündeki ölçüsü
+  const turn = parts.length === 1 && allParts().length === 1 && partList.turnOf(parts); // tek parça eğikse kendi yönündeki ölçüsü
   const s = turn?.turned ? new THREE.Vector3(...[0, 1, 2].map(i => turn.box[i + 3] - turn.box[i])) : all.getSize(new THREE.Vector3());
   return { exact: exact || !!turn?.turned, text: `${[s.x, s.y, s.z].map(v => fmt(v, v < 1 ? 3 : 1)).join(' × ')}\u00a0mm` };
 }
@@ -1737,18 +1742,111 @@ function describeDocs(ms) {
     [t('Parça'), counted(allParts())],
     [t('Dosya boyutu'), bytesText(bytes)],
     [adding ? t('Son açılış süresi') : t('Açılış süresi'), sec(took)],
-    [t('Okuma / çizim'), `${sec(sum('readMs'))} / ${sec(sum('meshMs'))}`],
-    [t('Üçgen'), fmt(sum('triangles'), 0)],
   ];
-  $('facts').replaceChildren(...rows.flatMap(([k, v]) => {
-    const a = document.createElement('dt'), b = document.createElement('dd');
-    a.textContent = k; b.textContent = v;
-    return [a, b];
-  }));
+  general = rows;
+  showInfo();
 }
+
+/* ---------- bilgi: seçili parça ---------- */
+let general = [], stuffOpen = false; // general: parça seçili değilken görünen satırlar. stuffOpen: malzeme seçenekleri açık
+let single = null; // seçili parçanın ayrı dosyası: { key, ask, file, failed }
+const INFO = ['dt', 'dd'];
+function showInfo() {
+  if ($('info').hidden || !docs.length) return;
+  const i = tree.picked, doc = i >= 0 && docs.find(d => within(i, d.node)), one = partList.quantity(allParts().filter(drawable)) === 1;
+  const meshes = (doc ? under(i) : one ? allParts() : []).filter(drawable), rows = doc ? partRows(i, doc) : [...general];
+  if (!doc) single = null;
+  if (meshes.length) rows.splice(doc ? 2 : 1, 0, [t('Malzeme'), stuffButton(meshes)]); else stuffOpen = false;
+  $('facts').replaceChildren(...rows.flatMap(row => row.map((v, k) => { const e = document.createElement(INFO[k]); e.append(v); return e; })));
+  $('infoStuff').hidden = !stuffOpen;
+  $('infoSave').hidden = !doc || stuffOpen;
+  $('infoSaveAs').disabled = doc && !isWhole(i, doc) && !single?.file;
+}
+// Gövdelerin hepsinde aynıysa malzemesi, değilse "Karışık"; hiç yoksa "Belirtilmemiş". Dokununca seçenekler açılır.
+function stuffButton(meshes) {
+  const all = meshes.map(m => m.userData.material || null), [first] = all, same = all.every(m => m?.name === first?.name && m?.density === first?.density), b = document.createElement('button');
+  b.type = 'button'; b.id = 'infoMaterial';
+  b.textContent = same ? materialName(first) || t('Belirtilmemiş') : t('Karışık');
+  b.setAttribute('aria-label', t('Malzeme: {ad}, değiştir', { ad: b.textContent }));
+  b.setAttribute('aria-expanded', stuffOpen);
+  b.onclick = () => { stuffOpen = !stuffOpen; showInfo(); $('infoMaterial').focus({ preventScroll: true }); if (stuffOpen) $('infoStuff').scrollIntoView({ block: 'nearest' }); };
+  for (const o of $('infoMaterials').children) o.setAttribute('aria-pressed', same && !!first && first.name === o.dataset.name);
+  return b;
+}
+materialButtons($('infoMaterials'), material => {
+  const meshes = (tree.picked >= 0 ? under(tree.picked) : allParts()).filter(drawable);
+  stuffOpen = false;
+  partList.material(material, [{ ids: meshes.map(m => m.userData.picks.id) }]);
+  showInfo();
+});
+const isWhole = (i, doc) => i === doc.node || under(i).length === under(doc.node).length;
+// Montajdaki adı. Adsız alt şekil ve gövde, içinde olduğu parçanın adını taşır.
+function pickedName(i) {
+  const doc = docs.find(d => within(i, d.node)), { name, body } = tree.nodes[i], meshes = under(i);
+  if (i === doc.node || meshes.length === 1 && !body) return i === doc.node ? doc.name.replace(/\.(stp|step)$/i, '') : partName(meshes[0]);
+  let up = body || !name ? tree.nodes[i].parent : -1;
+  while (up > doc.node && (tree.nodes[up].body || !tree.nodes[up].name)) up = tree.nodes[up].parent;
+  return [up > doc.node && tree.nodes[up].name, name].filter(Boolean).join(' ') || t('Seçili grup');
+}
+function partRows(i, doc) {
+  const meshes = under(i), count = partList.quantity(meshes.filter(drawable)), size = sizeOf(meshes), whole = isWhole(i, doc);
+  if (!whole) alone(i, doc);
+  return [
+    [t('Parça adı'), pickedName(i)],
+    [size.exact ? t('Dış ölçü') : t('Dış ölçü (yaklaşık)'), size.text],
+    ...(count > 1 ? [[t('Parça'), counted(meshes)]] : []),
+    [t('Parça boyutu'), whole ? bytesText(doc.bytes) : single.file ? bytesText(single.file.size) : single.failed ? t('Hesaplanamadı') : t('Hesaplanıyor…')],
+  ];
+}
+// Tek ürünün ölçüsü parça listesindekiyle aynıdır (milde çap × boy); alt montajın ve tek gövdenin kutusu modeldeki duruşuyla verilir.
+function sizeOf(meshes) {
+  const solid = meshes.filter(drawable), unit = solid[0] && partList.app.group(solid[0]), ids = new Set(solid.map(m => m.userData.picks.id));
+  const all = solid[0] && new Set(allParts().filter(m => drawable(m) && partList.app.group(m) === unit).map(m => m.userData.picks.id));
+  if (!unit || solid.some(m => partList.app.group(m) !== unit) || all.size !== ids.size || ids.size !== solid.length || solid.some(m => String(m.userData.matrix) !== String(solid[0].userData.matrix))) return outer(meshes);
+  const turn = partList.turnOf(solid), infos = [...ids].map(id => weight.known.get(id));
+  if (!turn || !infos.every(k => k?.box)) return outer(meshes);
+  const s = measureUnit(solid, infos, turn), r = { type: s.guess, bar: s.bar, size: s.size };
+  return { exact: true, text: `${dims(r)}\u00a0mm` };
+}
+// Seçili parçanın ayrı dosyası. Önce dosyadaki kayıtları olduğu gibi alınır (tek.js), olmazsa okuyucu geometriyi yeniden yazar.
+let singles = 0;
+function alone(i, doc) {
+  const key = `${doc.id}:${i}`;
+  if (single?.key === key) return;
+  const mine = single = { key, ask: ++singles, file: null, failed: false }, meshes = under(i), name = pickedName(i);
+  const done = bytes => { if (single !== mine) return; if (bytes) mine.file = new Blob([bytes]); else mine.failed = true; showInfo(); };
+  mine.done = done;
+  mine.rewrite = () => {
+    if (single !== mine) return;
+    if (!worker || lost > 2) return done(null);
+    worker.postMessage({ single: { ask: mine.ask, name, parts: meshes.map(m => ({ id: m.userData.picks.id, matrix: m.userData.matrix, color: m.userData.base.rgb, name: partName(m) })) } });
+  };
+  const ids = new Map(meshes.map(m => [m.userData.picks.id, m])), root = meshes.length && meshes[0].userData.unit.node, body = meshes.length === 1 && tree.nodes[i].body ? tree.nodes[i].body - 1 : -1;
+  const owner = body >= 0 ? tree.nodes[i].parent : i, { name: shown, part } = tree.nodes[owner], title = part || shown;
+  const points = [...ids.values()].length === 1 ? sample(meshes[0]) : [];
+  let w = null;
+  try { if (title) w = new Worker(new URL('./tek.js?v=1', import.meta.url), { type: 'module' }); } catch (e) { console.warn(e); }
+  if (!w || !meshes.length || body < 0 && meshes.length === 1 && root !== owner && within(owner, root)) { w?.terminate(); return mine.rewrite(); } // ürünün adsız alt şekli dosyada ayrı durmaz
+  const end = out => { w.terminate(); out ? done(out) : mine.rewrite(); };
+  w.onmessage = ({ data }) => end(data.out);
+  w.onerror = e => { e.preventDefault(); end(null); };
+  w.postMessage({ file: new Blob([doc.cut.head, doc.cut.tail]), want: { name: title, faces: [...ids.values()].reduce((n, m) => n + facesOf(m), 0), points, body, bodies: body >= 0 ? tree.kids[owner].length : 0 } });
+}
+const facesOf = m => { const { faceRanges: f } = m.userData.picks, all = new Set(); for (let g = 2; g < f.length; g += 3) all.add(f[g]); return all.size; };
+const sample = m => { const { vertices: v } = m.userData.picks, n = v.length / 3; return n ? [0, 1, 2, 3].map(k => [...v.subarray(Math.floor(k * n / 4) * 3, Math.floor(k * n / 4) * 3 + 3)]) : []; };
+$('infoSaveAs').onclick = async () => {
+  const i = tree.picked, doc = docs.find(d => within(i, d.node));
+  if (!doc) return;
+  if (isWhole(i, doc)) { sheet(); return saver.ask(doc, { rename: true }); }
+  const { file } = single, name = `${safeName(pickedName(i))}.stp`, note = recordOf(doc, false, i);
+  const cut = await openRecord(file);
+  sheet();
+  saver.ask({ single: true, name, cut, note }, { rename: true });
+};
 function clear() {
   if (aside) { dropGlow(); aside = null; delete document.documentElement.dataset.aside; }
   lost = 0;
+  single = null;
   view.clear(); data.clear();
   section.stop();
   notes.clear();
@@ -1817,7 +1915,6 @@ function addPart(p) {
     mesh.userData = { node, unit: { id: i.unit.id, node: job.node + 1 + i.unit.node }, matrix: m, picks: p, lines, move: job.move, place: Object.assign(new THREE.Matrix4(), { file: job.move }), shift: new THREE.Vector3(), home, resting: home.clone(), box: home.clone(), base: { rgb: i.color || p.color, vertex: own }, paint: null, alpha: 1, layer: job.id % 4 };
     tree.meshes[node].push(mesh);
     model.add(mesh, lines);
-    job.triangles += p.indices.length / 3;
   }
   if (!job.shown || performance.now() - job.shown > 600 + model.children.length / 2) {
     job.shown = performance.now();
@@ -1917,7 +2014,7 @@ $('kinds').onclick = e => {
 };
 $('fit').onclick = () => { sheet(); fit(); };
 $('viewBtn').onclick = () => { $('apartBtn').disabled = pieces().length < 2; sheet('views'); };
-$('infoBtn').onclick = () => sheet('info');
+$('infoBtn').onclick = () => { stuffOpen = false; sheet('info'); showInfo(); };
 function showEdges() { $('edges').textContent = $('edges').getAttribute('aria-pressed') === 'true' ? t('Kenar çizgilerini gizle') : t('Kenar çizgilerini göster'); }
 $('edges').onclick = e => {
   const on = e.currentTarget.getAttribute('aria-pressed') !== 'true';
