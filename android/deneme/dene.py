@@ -96,6 +96,9 @@ def tap_text(pattern, seconds=25, file=False):
                     return None
                 x0, y0, x1, y1 = map(int, re.findall(r'\d+', n.get('bounds')))
                 x, y = (x0 + x1) // 2, (y0 + y1) // 2
+                if x1 <= x0: # Android 11'in kaydetme ekranı SAVE düğmesinin yerini 0,0 bildiriyor; düğme ekranda sağ altta
+                    if 'save' not in pattern: return None
+                    x, y = 604, 1416
                 finger(x, y) if file else sh(f'input tap {x} {y}')
                 return True
     return wait(once, seconds)
