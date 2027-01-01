@@ -1,10 +1,10 @@
 // Parça listesi: aynı parçaları toplar, hammadde ölçüsünü hesaplar, PDF ve Excel tablosu yazar.
-import { send, safeName } from './paylas.js?v=13';
-import { materialButtons } from './agirlik.js?v=19';
-import { pdf, width, clip, heading } from './resim.js?v=19';
-import { t, today, LOCALE } from './dil.js?v=17';
+import { send, safeName } from './paylas.js?v=14';
+import { materialButtons } from './agirlik.js?v=20';
+import { pdf, width, clip, heading } from './resim.js?v=20';
+import { t, today, LOCALE } from './dil.js?v=18';
 import { xlsx, STYLE, column, firmRows } from './excel.js?v=4';
-import { digits, settings, firm, openSettings, kindName } from './ayar.js?v=9';
+import { digits, settings, firm, openSettings, kindName } from './ayar.js?v=10';
 import { fill, finds, MANY } from './satir.js?v=2';
 
 const $ = id => document.getElementById(id);
@@ -270,7 +270,7 @@ export function wrap(text, size, room) { // en çok iki satır
 // PDF sütunları: [başlık, genişlik, yazı, sağa dayalı]
 function columns(raw) {
   return [
-    ['No', 9, (r, i) => String(i + 1), 1], ['Parça adı', 0, r => r.name], ['Adet', 11, r => String(r.count), 1], ['Malzeme', 23, r => materialName(r.material)],
+    ['No', 9, (r, i) => String(i + 1), 1], ['Parça adı', 0, r => r.name], ['Adet', 11, r => String(r.count), 1], ['Malzeme', 25, r => materialName(r.material)],
     ['Dış ölçü (mm)\nX × Y × Z veya Ø × boy', 42, r => dims(r) + (r.loose ? ' *' : '')],
     ['Ağırlık\n(kg / adet)', 19, r => r.grams === null ? '' : kg(r.grams), 1], ['Toplam\nağırlık (kg)', 20, r => r.grams === null ? '' : kg(r.grams * r.count), 1],
     ['Yüzey alanı\n(cm² / adet)', 21, r => fixed(r.area / 100, digits(r.area / 100, 2, 0.1)), 1], ['Hacim\n(cm³ / adet)', 21, r => r.volume === null ? '' : fixed(r.volume / 1000, digits(r.volume / 1000, 2, 0.1)), 1],
@@ -312,7 +312,7 @@ export function book(rows, total, { title, date, raw, only, firm }) {
   add('no', 'No', 6, (r, i) => ({ v: i + 1, s: S.whole }));
   add('name', 'Parça adı', 38, r => ({ v: r.name, s: S.text }));
   add('count', 'Adet', 8, put('count', S.wholeIn, r => r.count));
-  add('material', 'Malzeme', 14, r => ({ v: materialName(r.material), s: S.text }));
+  add('material', 'Malzeme', 22, r => ({ v: materialName(r.material), s: S.text }));
   add('density', 'Yoğunluk\n(g/cm³)', 11, put('density', S.anyIn, r => r.material?.density ?? ''));
   add('type', 'Tür', 9, r => ({ v: t(r.type === 'round' ? 'Mil' : 'Blok'), s: S.text }));
   ['Dış ölçü (mm)\nX veya Ø', 'Dış ölçü (mm)\nY veya boy', 'Dış ölçü (mm)\nZ'].forEach((head, n) => add('size' + n, head, 13, put('size' + n, S.anyIn, r => n in sides(r) ? r3(sides(r)[n]) : '')));
@@ -374,11 +374,11 @@ export function pages(rows, total, { title, date, raw, only, firm }) {
   start();
   const foot = 16;
   rows.forEach((r, i) => {
-    const name = wrap(r.name, ts, cols[1][1] - pad * 2), h = name.length > 1 ? 8.6 : 5.6;
+    const name = wrap(r.name, ts, cols[1][1] - pad * 2), stuff = wrap(cols[3][2](r), ts, cols[3][1] - pad * 2), h = name.length > 1 || stuff.length > 1 ? 8.6 : 5.6;
     if (y - h < foot) start();
     let x = x0;
     cols.forEach((c, n) => {
-      if (n === 1) name.forEach((s, k) => cell(s, c, x, y - 3.8 - k * 3.2, ts));
+      if (n === 1 || n === 3) (n === 1 ? name : stuff).forEach((s, k) => cell(s, c, x, y - 3.8 - k * 3.2, ts));
       else {
         const s = c[2](r, i), room = c[1] - pad * 2, size = Math.min(ts, ts * room / (width(s, ts) || 1)); // uzun ölçü kırpılmaz, küçülür
         cell(s, c, x, y - 3.8, size);

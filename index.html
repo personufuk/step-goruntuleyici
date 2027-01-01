@@ -60,8 +60,6 @@ p{margin:0;color:var(--soft);max-width:34ch}
 .main{background:var(--accent);color:var(--on);font-weight:650;border-radius:12px;padding:0 28px;min-height:54px}
 .plain{text-decoration:underline;text-underline-offset:4px;padding:0 16px}
 .sheet{position:absolute;left:max(12px,var(--sl));right:max(12px,var(--sr));bottom:calc(78px + var(--sb));max-width:420px;margin:auto;background:var(--bar);border:1px solid var(--line);border-radius:14px;padding:14px 16px;max-height:calc(100% - 86px - var(--sb) - var(--st));overflow:auto;overscroll-behavior:contain}
-/* Yatay telefonda paneller sağda durur, model solda görünür kalır. */
-@media (max-height:480px) and (min-width:520px){#bom{overflow:auto;scroll-padding-bottom:70px}#bomMain{height:auto;min-height:100%}#bomRows{overflow:visible;flex:1 0 auto}}
 #offline{font-size:14px}
 #offline::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#2e9e5b;margin-right:8px}
 #views{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:8px}
@@ -242,10 +240,10 @@ button:disabled{opacity:.35}
 /* Dar ve yatay ekranlar: yazılar düğmelere sığsın. */
 #materials,#bomMaterials{grid-template-columns:repeat(auto-fit,minmax(84px,1fr))}
 @media (max-width:374px),(max-height:480px){.kinds button,#views button{font-size:13px;padding:0 1px}#layouts button{font-size:11.5px}}
-@media (max-height:480px) and (min-width:520px){#drawViews{grid-template-columns:repeat(2,minmax(0,1fr))}#bomFoot{position:sticky;bottom:0;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);align-items:center;padding:6px 16px}#bomFoot .main{min-height:46px}#bomNote{font-size:13px}}
+@media (max-height:480px) and (min-width:520px){#drawViews{grid-template-columns:repeat(2,minmax(0,1fr))}}
 #drop{position:absolute;inset:12px;border:3px dashed var(--accent);border-radius:18px;pointer-events:none}
 </style>
-<link rel="stylesheet" href="antet.css?v=11">
+<link rel="stylesheet" href="antet.css?v=13">
 </head>
 <body>
 <script>try{if(localStorage.getItem('yarim'))document.documentElement.dataset.yarim=''}catch{}</script>
@@ -295,7 +293,7 @@ button:disabled{opacity:.35}
     <p>LGPL 2.1 uyarınca, Open CASCADE Technology’nin değiştirilmiş bir sürümünü kullanabilmek için yazılımı kendi kullanımınız amacıyla değiştirebilir ve bu değişikliklerin hatalarını ayıklamak için tersine mühendislik yapabilirsiniz. 2. bölüm bu hakları sınırlamaz.</p>
     <h2>5. Gizlilik</h2>
     <p>Açtığınız dosyalar yalnız cihazınızda işlenir; Horizonsmith’e ya da başka birine gönderilmez. Hesap, reklam, izleme ve kullanım ölçümü yoktur, kişisel veri toplanmaz. Bir dosya yalnız siz “Paylaş” dediğinizde ve seçtiğiniz uygulama üzerinden cihazınızdan çıkar.</p>
-    <p>Cihazda yalnız şunlar tutulur: dil seçiminiz ve ayarlarınız (birim fiyatlar, girdiğiniz firma bilgisi ve logo dahil), son açtığınız en çok üç dosyanın kopyası ve dosya açma, kaydetme ve paylaşma sırasında oluşan geçici kopyalar. Son dosyaları başlangıç ekranından silebilir, saklanmalarını Ayarlar’dan kapatabilirsiniz. “Kaydet” dediğinizde girdiğiniz malzeme, renk, not, teklif vb. bilgiler STEP dosyasının içine yazılır; fiyatlar ve müşteri bilgisi yalnız siz işaretlerseniz eklenir ve o dosyayı alan kişi bunları okuyabilir.<span class="web-only"> Çevrimdışı kullanım için uygulamanın kendi dosyaları da saklanır; bunları tarayıcınızın site verilerini silerek kaldırabilirsiniz. Web sayfası GitHub Pages üzerinde barındırılır; GitHub, her barındırma hizmeti gibi ziyaretçilerin IP adresini kendi gizlilik bildirimine göre kaydedebilir.</span><span class="app-only"> Bunların tümü uygulama kaldırılınca silinir. Uygulamanın internet izni yoktur.</span></p>
+    <p>Cihazda yalnız şunlar tutulur: dil seçiminiz ve ayarlarınız (birim fiyatlar, girdiğiniz firma bilgisi ve logo dahil), son açtığınız en çok üç dosyanın kopyası, açık dosyaların ve girdiğiniz verilerin uygulama beklenmedik şekilde kapanırsa geri yüklenmesi için tutulan ve dosya kapatılınca silinen geçici kopyası, kaydetme ve paylaşma sırasında oluşan geçici kopyalar. Son dosyaları başlangıç ekranından silebilir, saklanmalarını Ayarlar’dan kapatabilirsiniz. “Kaydet” dediğinizde girdiğiniz malzeme, renk, not, teklif vb. bilgiler STEP dosyasının içine yazılır; fiyatlar ve müşteri bilgisi yalnız siz işaretlerseniz eklenir ve o dosyayı alan kişi bunları okuyabilir.<span class="web-only"> Çevrimdışı kullanım için uygulamanın kendi dosyaları da saklanır; bunları tarayıcınızın site verilerini silerek kaldırabilirsiniz. Web sayfası GitHub Pages üzerinde barındırılır; GitHub, her barındırma hizmeti gibi ziyaretçilerin IP adresini kendi gizlilik bildirimine göre kaydedebilir.</span><span class="app-only"> Bunların tümü uygulama kaldırılınca silinir. Uygulamanın internet izni yoktur.</span></p>
     <h2>6. Ölçüler ve sorumluluk</h2>
     <p>Ölçü, ağırlık, teknik resim, parça listesi, işleme süresi ve fiyat bilgi amaçlıdır. İşleme süresi ve fiyat, girdiğiniz değerlerle yapılan tahmindir; teklif verip vermemek ve verilen teklifin sonuçları kullanıcıya aittir. İmalattan, siparişten ya da güvenlikle ilgili bir karardan önce resmî teknik resimle doğrulayın. Yazılım olduğu gibi sunulur; kanunun izin verdiği ölçüde, kullanımından doğan zararlardan sorumluluk kabul edilmez. Tüketicinin kanundan doğan hakları ile kast ve ağır kusur hâlleri saklıdır.</p>
     <h2>7. İzin ve iletişim</h2>
@@ -322,7 +320,7 @@ button:disabled{opacity:.35}
     <p>As required by LGPL 2.1, you may modify the software for your own use in order to use it with a modified version of Open CASCADE Technology, and you may reverse engineer it to debug such modifications. Section 2 does not limit these rights.</p>
     <h2>5. Privacy</h2>
     <p>The files you open are processed only on your device and are not sent to Horizonsmith or anyone else. There are no accounts, ads, tracking or usage analytics, and no personal data is collected. A file leaves your device only when you choose to share it, through the app you select.</p>
-    <p>Only the following are kept on the device: your language choice and settings (including unit prices and any company details and logo you enter), copies of up to three files you opened last, and temporary copies made while opening, saving and sharing files. You can delete the recent files on the start screen and turn off keeping them in Settings. When you choose “Save”, the materials, colors, notes, quote data, etc. you entered are written into the STEP file; prices and customer details are added only if you tick them, and anyone who receives that file can read them.<span class="web-only"> The software’s own files are also stored for offline use; you can remove them by clearing the site data in your browser. The web page is hosted on GitHub Pages; like any hosting service, GitHub may log visitors’ IP addresses under its own privacy statement.</span><span class="app-only"> All of it is deleted when the app is uninstalled. The app has no internet permission.</span></p>
+    <p>Only the following are kept on the device: your language choice and settings (including unit prices and any company details and logo you enter), copies of up to three files you opened last, a temporary copy of the open files and the data you enter, kept to restore them if the app closes unexpectedly and deleted when you close the file, and temporary copies made while saving and sharing files. You can delete the recent files on the start screen and turn off keeping them in Settings. When you choose “Save”, the materials, colors, notes, quote data, etc. you entered are written into the STEP file; prices and customer details are added only if you tick them, and anyone who receives that file can read them.<span class="web-only"> The software’s own files are also stored for offline use; you can remove them by clearing the site data in your browser. The web page is hosted on GitHub Pages; like any hosting service, GitHub may log visitors’ IP addresses under its own privacy statement.</span><span class="app-only"> All of it is deleted when the app is uninstalled. The app has no internet permission.</span></p>
     <h2>6. Measurements and liability</h2>
     <p>Measurements, weights, drawings, parts lists, machining times and prices are for information only. Machining times and prices are estimates based on the values you enter; the decision to issue a quote and its consequences rest with the user. Verify them against the official drawing before manufacturing, ordering or any safety-related decision. The software is provided as is; to the extent permitted by law, no liability is accepted for damage arising from its use. Statutory consumer rights and cases of intent and gross negligence remain unaffected.</p>
     <h2>7. Permission and contact</h2>
@@ -358,6 +356,7 @@ button:disabled{opacity:.35}
 <section id="parts" class="sheet" aria-label="Parçalar" hidden>
   <div class="row"><b id="partsTitle"></b><span><button type="button" data-undo="view" disabled>Geri al</button><button id="showAll" type="button">Tümünü göster</button></span></div>
   <div id="arrange" hidden>
+    <p class="pro">Yerleşim ve hizalama: Pro, tanıtım süresince ücretsiz</p>
     <p id="arrangeText"></p>
     <div class="kinds" id="layouts" role="group" aria-label="Dosya yerleşimi">
       <button type="button" data-layout="home">Orijinal konum</button><button type="button" data-layout="row">Yan yana</button>
@@ -370,6 +369,7 @@ button:disabled{opacity:.35}
 </section>
 <section id="paint" class="sheet" aria-label="Renk ve saydamlık" hidden>
   <div class="row"><b id="paintName"></b><span><button type="button" data-undo="view" disabled>Geri al</button><button id="paintDone" type="button">Tamam</button></span></div>
+  <p class="pro">Pro, tanıtım süresince ücretsiz</p>
   <div id="swatches" role="group" aria-label="Renk"></div>
   <div class="kinds" id="alphas" role="group" aria-label="Saydamlık">
     <button type="button" data-alpha="1">Opak</button><button type="button" data-alpha="0.45">Yarı saydam</button><button type="button" data-alpha="0.18">Çok saydam</button>
@@ -378,18 +378,21 @@ button:disabled{opacity:.35}
 </section>
 <section id="align" class="sheet" aria-label="Noktadan hizala" hidden>
   <div class="row"><b>Noktadan hizala</b><span><button id="alignBack" type="button">Geri al</button><button id="alignDone" type="button">Bitir</button></span></div>
+  <p class="pro">Pro, tanıtım süresince ücretsiz</p>
   <p id="alignText" role="status"></p>
 </section>
 <button id="hiddenNote" class="note" type="button" hidden><span id="hiddenCount"></span> · <b>Tümünü göster</b></button>
 <section id="opener" class="sheet" aria-label="Dosya" hidden>
   <p id="openerName" hidden></p>
   <div class="two" id="keepers"><button id="keepBtn" type="button"><b>Kaydet</b></button><button id="keepAsBtn" type="button"><b>Farklı kaydet</b></button></div>
+  <p class="pro">Kaydetme: Pro, tanıtım süresince ücretsiz</p>
   <button id="openAdd" type="button"><b>Mevcuda ekle</b><span>Yeni dosya, açık modelle birlikte gösterilir</span></button>
   <button id="openNew" type="button"><b>Değiştir</b><span>Açık model kapatılır, yeni dosya açılır</span></button>
   <button id="closeAll" type="button"><b>Dosyayı kapat</b><span>Başlangıç ekranına döner</span></button>
 </section>
 <section id="section" class="sheet" aria-label="Kesit" hidden>
   <div class="row"><b>Kesit</b><span><button id="cutHide" type="button">Paneli gizle</button><button id="cutOff" type="button">Kesiti kapat</button></span></div>
+  <p class="pro">Pro, tanıtım süresince ücretsiz</p>
   <div class="kinds" id="cutAxis" role="group" aria-label="Kesit düzlemi">
     <button type="button" data-axis="x">X</button><button type="button" data-axis="y">Y</button><button type="button" data-axis="z">Z</button>
     <button type="button" id="cutFlip">Ters çevir</button>
@@ -399,11 +402,13 @@ button:disabled{opacity:.35}
 </section>
 <section id="apart" class="sheet" aria-label="Patlatılmış görünüm" hidden>
   <div class="row"><b>Patlatılmış görünüm</b><span><button id="apartHide" type="button">Paneli gizle</button><button id="apartOff" type="button">Montajı topla</button></span></div>
+  <p class="pro">Pro, tanıtım süresince ücretsiz</p>
   <label for="apartAt"><span>Patlatma mesafesi</span><output id="apartText" for="apartAt"></output></label>
   <input id="apartAt" type="range" min="0" max="1" step="any">
 </section>
 <section id="weight" class="sheet" aria-label="Ağırlık ve hacim" hidden>
   <div class="row"><b id="weightName"></b><span><button type="button" data-undo="data" disabled>Geri al</button><button id="weightAll" type="button">Tümü</button><button id="weightClose" type="button">Kapat</button></span></div>
+  <p class="pro">Pro, tanıtım süresince ücretsiz</p>
   <div id="weightLead" aria-live="polite"></div>
   <dl id="weightRows"></dl>
   <p id="weightNote"></p>
@@ -422,6 +427,7 @@ button:disabled{opacity:.35}
 </section>
 <section id="note" class="sheet" aria-label="Not ve işaretleme" hidden>
   <div class="row"><b>Notlar</b><span><button id="noteDrop" type="button" hidden>Sil</button><button id="noteUndo" type="button">Geri al</button><button id="noteClose" type="button">Kapat</button></span></div>
+  <p class="pro">Pro, tanıtım süresince ücretsiz</p>
   <p id="noteHint" role="status"></p>
   <div class="kinds" id="noteTools" role="group" aria-label="Araç">
     <button type="button" data-tool="">Döndür</button><button type="button" data-tool="arrow">Ok</button><button type="button" data-tool="text">Metin</button><button type="button" data-tool="dim">Ölçü</button>
@@ -432,13 +438,14 @@ button:disabled{opacity:.35}
 <form id="noteForm" hidden><input id="noteText" type="text" maxlength="60" enterkeyhint="done" autocomplete="off" aria-label="Not metni" placeholder="Not metni"><button type="submit">Ekle</button><button id="noteCancel" type="button">Vazgeç</button></form>
 <section id="draft" class="sheet" aria-label="Teknik resim için parça seçin" hidden>
   <div class="row"><b>Teknik resim</b><button id="draftOff" type="button">Vazgeç</button></div>
+  <p class="pro">Pro, tanıtım süresince ücretsiz</p>
   <p id="draftText" role="status"></p>
   <button id="draftGo" class="main" type="button">Teknik resmi oluştur</button>
 </section>
 <button id="apartNote" class="note" type="button" hidden>Patlatılmış görünüm · <b>Ayarla</b></button>
 <button id="cutNote" class="note" type="button" hidden>Kesit aktif · <b>Ayarla</b></button>
 <section id="views" class="sheet" aria-label="Görünüşler" hidden><button id="cut" class="act" type="button">Kesit görünüşü</button><button id="apartBtn" class="act" type="button">Patlatılmış görünüm</button><button id="drawing" class="act" type="button">Teknik resim</button><button id="notes" class="act" type="button">Not ekle</button><button id="edges" class="act" type="button" aria-pressed="true">Kenar çizgilerini gizle</button></section>
-<section id="info" class="sheet" aria-label="Model bilgisi" hidden><div class="row"><b>Dil</b><div class="lang" role="group" aria-label="Dil"><button type="button" data-lang="tr" lang="tr" title="Türkçe">TR</button><button type="button" data-lang="en" lang="en" title="English">EN</button></div></div><dl id="facts"></dl><div class="two" id="infoMore"><button id="weightBtn" type="button">Ağırlık hesapla</button><button id="quoteBtn" type="button">Teklif hesapla</button></div><button id="infoSettings" type="button">Ayarlar</button></section>
+<section id="info" class="sheet" aria-label="Model bilgisi" hidden><div class="row"><b>Dil</b><div class="lang" role="group" aria-label="Dil"><button type="button" data-lang="tr" lang="tr" title="Türkçe">TR</button><button type="button" data-lang="en" lang="en" title="English">EN</button></div></div><dl id="facts"></dl><div id="infoStuff" hidden><p class="pro">Pro, tanıtım süresince ücretsiz</p><div class="kinds" id="infoMaterials" role="group" aria-label="Malzeme"></div></div><div id="infoSave" hidden><button id="infoSaveAs" type="button">Farklı kaydet</button><p class="pro">Kaydetme: Pro, tanıtım süresince ücretsiz</p></div><div class="two" id="infoMore"><button id="weightBtn" type="button">Ağırlık hesapla</button><button id="quoteBtn" type="button">Teklif hesapla</button></div><button id="infoSettings" type="button">Ayarlar</button></section>
 
 <nav id="tools" aria-label="Araçlar" hidden>
   <button id="open" type="button" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h9l5 5v13H5zM14 3v5h5"/><path class="h" d="M8 18l5-5M11 18l5-5M8 14l1.5-1.5M14.5 18l1.5-1.5"/></svg>Dosya</button>
@@ -473,19 +480,19 @@ button:disabled{opacity:.35}
 <section id="bom" role="dialog" aria-label="Parça listesi" hidden>
   <div id="bomMain">
     <header><b>Parça listesi</b><span><button id="bomFirm" type="button">Firma bilgisi</button><button id="bomClose" type="button">Kapat</button></span></header>
-  <p class="pro">Pro, tanıtım süresince ücretsiz</p>
     <div id="bomSet">
       <div class="kinds" id="bomFilter" role="group" aria-label="Liste filtresi"><button type="button" data-only="">Tüm parçalar</button><button type="button" data-only="1">Malzemesi tanımlı</button></div>
       <div class="bar"><label class="check"><input id="bomRaw" type="checkbox">Hammadde ölçülerini dahil et</label><button type="button" data-undo="data" disabled>Geri al</button></div>
-      <div class="pads" id="bomPads" hidden><p>İşleme payı (toplam), mm</p><label>Blok X<input type="text" inputmode="decimal" autocomplete="off" data-kind="block" data-at="0"></label><label>Blok Y<input type="text" inputmode="decimal" autocomplete="off" data-kind="block" data-at="1"></label><label>Blok Z<input type="text" inputmode="decimal" autocomplete="off" data-kind="block" data-at="2"></label><label>Mil çapı<input type="text" inputmode="decimal" autocomplete="off" data-kind="round" data-at="0"></label><label>Mil boyu<input type="text" inputmode="decimal" autocomplete="off" data-kind="round" data-at="1"></label></div>
+      <div class="pads" id="bomPads" hidden><p class="pro">Hammadde: Pro, tanıtım süresince ücretsiz</p><p>İşleme payı (toplam), mm</p><label>Blok X<input type="text" inputmode="decimal" autocomplete="off" data-kind="block" data-at="0"></label><label>Blok Y<input type="text" inputmode="decimal" autocomplete="off" data-kind="block" data-at="1"></label><label>Blok Z<input type="text" inputmode="decimal" autocomplete="off" data-kind="block" data-at="2"></label><label>Mil çapı<input type="text" inputmode="decimal" autocomplete="off" data-kind="round" data-at="0"></label><label>Mil boyu<input type="text" inputmode="decimal" autocomplete="off" data-kind="round" data-at="1"></label></div>
     </div>
     <input id="bomFind" class="find" type="search" enterkeyhint="search" autocomplete="off" aria-label="Parça ara" placeholder="Parça ara" hidden>
     <div id="bomRows"></div>
-    <div id="bomFoot"><p id="bomNote" role="status"></p><div class="two"><button id="bomExcel" class="main" type="button">Excel paylaş</button><button id="bomShare" class="main" type="button">PDF paylaş</button></div></div>
+    <div id="bomFoot"><p id="bomNote" role="status"></p><p class="pro">PDF ve Excel çıktısı: Pro, tanıtım süresince ücretsiz</p><div class="two"><button id="bomExcel" class="main" type="button">Excel paylaş</button><button id="bomShare" class="main" type="button">PDF paylaş</button></div></div>
   </div>
   <div id="bomEdit" role="dialog" aria-label="Parça ayarı" hidden>
     <header><b id="bomName"></b><span><button type="button" data-undo="data" disabled>Geri al</button><button id="bomDone" type="button">Tamam</button></span></header>
     <div>
+      <p class="pro">Malzeme, ağırlık ve hammadde: Pro, tanıtım süresince ücretsiz</p>
       <div class="kinds" id="bomMaterials" role="group" aria-label="Malzeme" style="margin:0"></div>
       <label class="wide">Yoğunluk, g/cm³<input id="bomDensity" type="text" inputmode="decimal" autocomplete="off"></label>
     </div>
@@ -504,7 +511,20 @@ button:disabled{opacity:.35}
   <p class="pro">Pro, tanıtım süresince ücretsiz</p>
     <div class="bar"><p id="quoteTip"></p><button type="button" data-undo="data" disabled>Geri al</button><button id="quoteAll" type="button" hidden>Tümünü seç</button><button id="quoteMany" type="button">Çoklu seçim</button></div>
     <input id="quoteFind" class="find" type="search" enterkeyhint="search" autocomplete="off" aria-label="Parça ara" placeholder="Parça ara" hidden>
-    <div id="quoteRows" class="rows"></div>
+    <div id="quoteRows" class="rows"><div id="quoteList"></div><div id="quoteExtra">
+      <div class="job"><label class="check"><input type="checkbox" data-extra="assembly">Montaj</label><output data-sum="assembly"></output></div>
+      <div class="more"><label class="wide"><span>Montaj süresi, saat</span><input type="text" inputmode="decimal" autocomplete="off" data-value="assembly"></label><p data-split="assembly"></p></div>
+      <div class="job"><label class="check"><input type="checkbox" data-extra="shipping">Sevkiyat</label></div>
+      <div class="more"><label class="wide"><span>Sevkiyat tutarı, <span class="unit"></span></span><input type="text" inputmode="decimal" autocomplete="off" data-value="shipping"></label><p data-split="shipping"></p></div>
+      <p id="quoteExtraNote">Montaj ve sevkiyat, teklifin tamamına bir kez eklenir; adetle çarpılmaz.</p>
+      <div class="job gain"><b>Kâr</b><div class="kinds pair" id="quoteGain" role="group" aria-label="Kâr türü"><button type="button" data-gain="p">Yüzde, %</button><button type="button" data-gain="v">Tutar, <span class="unit"></span></button></div></div>
+      <label class="wide"><span id="quoteGainName"></span><input type="text" inputmode="decimal" autocomplete="off" data-value="profit"></label>
+      <p id="quoteGainNote"></p>
+      <div class="job vat"><label class="check"><input type="checkbox" data-extra="vat">KDV</label></div>
+      <div class="more"><label class="wide"><span>KDV oranı, %</span><input type="text" inputmode="decimal" autocomplete="off" data-value="vat"></label></div>
+      <p class="none" id="quoteExtraBad" role="status"></p>
+      <dl id="quoteTotals"></dl>
+    </div></div>
     <div class="foot" id="quotePickFoot" hidden><button id="quotePicked" class="main" type="button"></button></div>
     <div class="foot" id="quoteFoot"><p id="quoteNote" role="status"></p><b id="quoteSum"></b><div class="two"><button id="quoteExcel" class="main" type="button">Excel paylaş</button><button id="quotePdf" class="main" type="button">PDF paylaş</button></div><div class="two"><button id="quoteAbout" class="link" type="button">Müşteri ve teklif bilgisi</button><button id="quoteFirm" class="link" type="button">Logo ve firma bilgisi</button></div></div>
   </div>
@@ -538,6 +558,7 @@ button:disabled{opacity:.35}
       <div class="more" data-more="polish"><div class="choice" data-ask><p data-chosen="polish"></p><div><button type="button" data-choose="polish"></button><button type="button" data-every="polish">Tüm yüzeyler</button></div></div><label class="check"><input type="checkbox" data-self="polish">Fiyatı elle gir</label><label class="wide paid" data-paid><span>Birim fiyat (kâr hariç), <span class="unit"></span></span><input type="text" inputmode="decimal" autocomplete="off" data-cost="polish"></label></div>
       <div class="job"><label class="check"><input type="checkbox" data-on="coat">Kaplama</label><output data-take="coat"></output></div>
       <div class="more" data-more="coat"><select data-kind="coat" data-ask aria-label="Kaplama türü"></select><div class="choice" data-ask><p data-chosen="coat"></p><div><button type="button" data-choose="coat"></button><button type="button" data-every="coat">Tüm yüzeyler</button></div></div><label class="check"><input type="checkbox" data-self="coat">Fiyatı elle gir</label><label class="wide paid" data-paid><span>Birim fiyat (kâr hariç), <span class="unit"></span></span><input type="text" inputmode="decimal" autocomplete="off" data-cost="coat"></label></div>
+      <div id="quoteOnce"></div>
       <div id="quoteTimes"></div>
       <p id="quoteWhy"></p>
       <button id="quoteGo" class="main" type="button">Hesapla</button>
@@ -558,9 +579,10 @@ button:disabled{opacity:.35}
     <h2 id="setQuote">Teklif ayarları</h2>
     <p>Para birimi. Fiyatlar her para birimi için ayrı tutulur, kur dönüşümü yapılmaz.</p>
     <div class="kinds" id="setCurrency" role="group" aria-label="Para birimi"><button type="button" data-currency="TRY">₺ TL</button><button type="button" data-currency="EUR">€ Euro</button><button type="button" data-currency="USD">$ Dolar</button></div>
-    <h3>Tezgâh saat ücreti (hazırlık, CAM, kesici takım masrafı, tesviye, ölçme/kontrol süreleri vb. dahil), <span class="unit"></span>/saat</h3>
+    <h3>Tezgâh saat ücreti (hazırlık, CAM programlama süresi, kesici takım masrafı dahil), <span class="unit"></span>/saat</h3>
     <label class="wide"><span>Torna</span><input type="text" inputmode="decimal" autocomplete="off" data-price="turn"></label>
     <label class="wide"><span>Freze</span><input type="text" inputmode="decimal" autocomplete="off" data-price="mill"></label>
+    <label class="wide"><span>Montaj saat ücreti</span><input type="text" inputmode="decimal" autocomplete="off" data-price="assembly"></label>
     <p>Süre katsayısı, %. Hesaplanan süreyi tezgâh koşullarına göre ayarlar. 100: değişiklik yok, 150: süre 1,5 katı.</p>
     <label class="wide"><span>Torna süre katsayısı, %</span><input id="pace_turn" type="text" inputmode="decimal" autocomplete="off"></label>
     <label class="wide"><span>Freze süre katsayısı, %</span><input id="pace_mill" type="text" inputmode="decimal" autocomplete="off"></label>
@@ -571,6 +593,10 @@ button:disabled{opacity:.35}
     <label class="wide"><span>Polisaj, /cm²</span><input type="text" inputmode="decimal" autocomplete="off" data-price="polish"></label>
     <h3 id="setMaterial">Malzeme, <span class="unit"></span>/kg</h3>
     <div id="setMaterials"></div>
+    <h3>Çelik tipi ekle</h3>
+    <div class="own stuff"><input id="own_steel" type="text" maxlength="40" autocomplete="off" aria-label="Çelik tipi adı" placeholder="Çelik tipi adı (ör. 1.2379)"><label>Yoğunluk, g/cm³<input id="steel_density" type="text" inputmode="decimal" autocomplete="off"></label><label><span>Fiyat, <span class="unit"></span>/kg</span><input id="steel_price" type="text" inputmode="decimal" autocomplete="off"></label><label class="check"><input id="steel_mild" type="checkbox">Yapı, imalat veya ıslah çeliği (%10 hızlı işlenir)</label><button type="button" data-add="steel">Ekle</button></div>
+    <p id="steel_note" role="status"></p>
+    <h3>Diğer malzeme ekle</h3>
     <div class="own stuff"><input id="own_material" type="text" maxlength="40" autocomplete="off" aria-label="Eklenecek malzeme" placeholder="Malzeme adı"><input id="own_density" type="text" inputmode="decimal" autocomplete="off" aria-label="Yoğunluk, g/cm³" placeholder="Yoğunluk, g/cm³"><select id="own_soft" aria-label="Sertlik grubu"><option value="">Sertlik grubu</option><option value="0">Sert (çelik grubu)</option><option value="1">Yumuşak (alüminyum grubu)</option></select><button type="button" data-add="material">Ekle</button></div>
     <p id="own_note" role="status"></p>
     <p>Yoğunluk ağırlık, sertlik grubu işleme süresi hesabında kullanılır.</p>
@@ -581,9 +607,13 @@ button:disabled{opacity:.35}
     <p>Birimi değiştirmek için (dm² / kg) satır sonundaki birime dokunun.</p>
     <div id="setCoat"></div>
     <div class="own"><input id="own_coat" type="text" maxlength="40" autocomplete="off" enterkeyhint="done" aria-label="Eklenecek kaplama" placeholder="Kaplama adı"><button type="button" data-add="coat">Ekle</button></div>
-    <h3>Kâr ve vergi, %</h3>
-    <label class="wide"><span>Kâr (maliyet üzerinden)</span><input id="setProfit" type="text" inputmode="decimal" autocomplete="off"></label>
-    <label class="wide"><span>KDV (isteğe bağlı)</span><input id="setVat" type="text" inputmode="decimal" autocomplete="off"></label>
+    <h3 id="setGain">Kâr ve KDV, %</h3>
+    <p>Girilen oranlar teklife otomatik gelir. Teklif ekranında değiştirilebilir.</p>
+    <label class="wide"><span>Kâr oranı</span><input id="setProfit" type="text" inputmode="decimal" autocomplete="off"></label>
+    <label class="wide"><span>KDV oranı</span><input id="setVat" type="text" inputmode="decimal" autocomplete="off"></label>
+    <h3>Kârın teklifte gösterimi</h3>
+    <label class="check"><input id="gain_spread" type="checkbox"><span>Kârı maliyetlere dağıt<small>Müşteri kârı görmez. Her maliyete eklenen pay yalnızca teklif ekranında gösterilir.</small></span></label>
+    <label class="check"><input id="gain_row" type="checkbox"><span>Kârı ayrı satırda göster<small>Kâr, PDF ve Excel çıktısında müşteriye görünür.</small></span></label>
     <h2 id="setFirm">Firma bilgisi</h2>
     <p>PDF ve Excel çıktılarının başlığında yer alır. Boş alanlar gösterilmez.</p>
     <div class="logo"><img id="logoShow" alt="Logo" hidden><button id="logoPick" type="button"></button><button id="logoDrop" type="button" hidden>Logoyu kaldır</button></div>
@@ -596,6 +626,7 @@ button:disabled{opacity:.35}
     <p>Değişiklikler Kaydet ile uygulanır, Kapat ile iptal edilir.</p>
     <p>Ayarlar yalnızca bu cihazda saklanır.</p>
   </div>
+  <button id="setLack" type="button" hidden></button>
 </section>
 <section id="about" class="ask" role="dialog" aria-modal="true" aria-label="Müşteri ve teklif bilgisi" hidden><div>
   <b>Müşteri ve teklif bilgisi</b>
@@ -609,6 +640,7 @@ button:disabled{opacity:.35}
 <section id="keep" class="ask" role="dialog" aria-modal="true" aria-label="Kaydet" hidden><div>
   <b id="keepTitle"></b>
   <p id="keepText"></p>
+  <p class="pro">Kaydetme: Pro, tanıtım süresince ücretsiz</p>
   <div class="kinds" id="keepDocs" role="group" aria-label="Kaydedilecek dosya"></div>
   <label class="line" id="keepNameRow">Dosya adı<input id="keepName" type="text" maxlength="120" autocomplete="off" enterkeyhint="done"></label>
   <label class="check" id="keepPriceRow"><input id="keepPrice" type="checkbox"><span>Fiyat ve müşteri bilgilerini dahil et <small>Dosyayı alan kişiler birim fiyat, kâr ve müşteri bilgilerini görebilir</small></span></label>
@@ -631,6 +663,6 @@ button:disabled{opacity:.35}
 <input id="file" type="file" multiple hidden aria-label="STEP dosyası seçin">
 
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="./app.js?v=34"></script>
+<script type="module" src="./app.js?v=37"></script>
 </body>
 </html>

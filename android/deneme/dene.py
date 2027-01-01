@@ -80,7 +80,20 @@ def nodes():
     except (ValueError, ET.ParseError): return []
 
 
-def tap_text(pattern, seconds=25):
+def finger(x, y):
+    """Android 12'den önce "input tap" parmak sayılmaz ve dosya listesi onu yok sayar; orada emülatörün kendi dokunuşu kullanılır."""
+    if API >= 31: return sh(f'input tap {round(x)} {round(y)}')
+    for down in (1, 0): adb('emu', 'event', 'mouse', str(round(x)), str(round(y)), '0', str(down)); time.sleep(0.08)
+
+
+def scroll():
+    """Listeyi parmakla yukarı kaydırır."""
+    if API >= 31: return sh('input swipe 360 1250 360 650 600')
+    for y in range(1250, 640, -50): adb('emu', 'event', 'mouse', '360', str(y), '0', '1'); time.sleep(0.03)
+    time.sleep(0.3); adb('emu', 'event', 'mouse', '360', '650', '0', '0'); time.sleep(1)
+
+
+def tap_text(pattern, seconds=25, file=False):
     last = [None]
     def once():
         for n in nodes():
@@ -89,7 +102,11 @@ def tap_text(pattern, seconds=25):
                     last[0] = n.get('bounds')
                     return None
                 x0, y0, x1, y1 = map(int, re.findall(r'\d+', n.get('bounds')))
-                sh(f'input tap {(x0 + x1) // 2} {(y0 + y1) // 2}')
+                x, y = (x0 + x1) // 2, (y0 + y1) // 2
+                if x1 <= x0: # Android 11'in kaydetme ekranı SAVE düğmesinin yerini 0,0 bildiriyor; düğme ekranda sağ altta
+                    if 'save' not in pattern: return None
+                    x, y = 604, 1416
+                finger(x, y) if file else sh(f'input tap {x} {y}')
                 return True
     return wait(once, seconds)
 
@@ -102,6 +119,17 @@ def tap(selector):
 
 OPEN = "!document.getElementById('partsBtn').disabled && document.getElementById('busy').hidden && document.getElementById('start').hidden"
 def facts(): return js("document.getElementById('fname').textContent+' | '+[...document.querySelectorAll('#facts dt')].map(e=>e.textContent+': '+e.nextSibling.textContent).join(' | ')")
+def visible():
+    """Model ekranda gerçekten görünüyor mu: çizim alanında zeminden farklı noktaların payı."""
+    import io
+    from PIL import Image
+    im = Image.open(io.BytesIO(adb('exec-out', 'screencap', '-p', binary=True))).convert('L')
+    w, h = im.size
+    im = im.crop((w * 8 // 100, h * 14 // 100, w * 92 // 100, h * 52 // 100)).resize((150, 150))
+    px = list(im.getdata()); ground = max(set(px), key=px.count)
+    return round(sum(abs(v - ground) > 12 for v in px) / len(px), 3)
+
+
 def shown(i): return js(f"!document.getElementById('{i}').hidden")
 
 
@@ -110,6 +138,14 @@ def kill_page():
     pids = [l.split()[0] for l in sh('ps -A -o PID,NAME').splitlines() if 'sandboxed_process' in l and 'webview' in l]
     print('kapatılan süreç', pids, flush=True)
     for p in pids: sh(f'kill -9 {p}')
+
+
+def close_all():
+    """Açık dosyaları kaydetmeden kapatır; sonraki açılışta geri gelmezler."""
+    js("document.getElementById('closeAll').click()"); time.sleep(1)
+    for _ in range(4):
+        if shown('keep'): js("document.getElementById('keepSkip').click()"); time.sleep(0.7)
+    time.sleep(1)
 
 
 def boot():
@@ -126,6 +162,7 @@ def main():
     for s in ('window_animation_scale', 'transition_animation_scale', 'animator_duration_scale'): sh(f'settings put global {s} 0')
     adb('root'); time.sleep(3); adb('wait-for-device')
     sh('wm density 320')
+    if os.environ.get('WEBVIEW'): r = adb('install', '-r', os.environ['WEBVIEW'], timeout=300); say('Success' in r, 'WebView güncellendi', '' if 'Success' in r else r[-300:])
     say('Success' in adb('install', '-r', APK, timeout=240), 'kuruldu')
     for f in ('ornek-parca.stp', 'ornek-montaj.stp'): adb('push', f'{SAMPLES}/{f}', f'/sdcard/Download/{f}')
     sh('am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/ornek-parca.stp')
@@ -166,13 +203,31 @@ def main():
     tap('#openBig')
     say(wait(lambda: 'documentsui' in top().lower(), 25), 'dosya seçici açıldı', top())
     def choose(name):
-        if tap_text(re.escape(name), 8): return True
-        if tap_text('Show roots', 6): tap_text('Downloads', 8)
-        if tap_text(re.escape(name), 10): return True
+        """Dosyaya dokunur ve seçicinin kapandığını görür."""
+        closed = lambda: 'documentsui' not in top().lower()
+        for k in range(3):
+            if k == 2: # dokunuş işe yaramadıysa tuşlarla
+                for _ in range(14):
+                    sh('input keyevent 20'); time.sleep(0.3)
+                    if any(n.get('focused') == 'true' and any(m.get('text') == name for m in n.iter('node')) and not any(c.get('focused') == 'true' for m in n for c in m.iter('node')) for n in nodes()): sh('input keyevent 66'); break
+            elif not tap_text(re.escape(name), 8, True) and not closed():
+                scroll() # aranan dosya ekranın altında kalmış olabilir
+                if tap_text(re.escape(name), 8, True) and wait(closed, 6): return True
+                if tap_text('Show roots', 6): tap_text('Downloads', 8); time.sleep(1.5)
+                tap_text(re.escape(name), 10, True)
+            if wait(closed, 6): return True
+            print('seçici açık kaldı', k + 1, flush=True)
         shot('secici')
     say(choose('ornek-parca.stp'), 'dosya seçildi')
     say(wait(lambda: js(OPEN), 60), 'parça açıldı', wait(facts, 10))
     time.sleep(1); shot('2-parca')
+    part = visible()
+    say(part > 0.05, 'model ekranda görünüyor', part)
+    if part <= 0.05: # nedeni
+        js("window.V=document.getElementById('view')")
+        print('GORUNTU', js("JSON.stringify([V.width,V.height,V.clientWidth,V.clientHeight,(V.getContext('webgl2')||V.getContext('webgl')).isContextLost(),document.hidden,document.visibilityState])"), flush=True)
+        for what, code in (('yeniden çizim', "document.getElementById('fit').click()"), ('tampon yenileme', "V.width=V.width;document.getElementById('fit').click()"), ('boyut değişimi', "V.style.height='90%';setTimeout(()=>{V.style.height=''},300)")):
+            js(code); time.sleep(2); print('GORUNTU', what, visible(), flush=True)
 
     # Ölçü: modelin ortasına dokun
     tap('#measureBtn'); time.sleep(1); tap('#view'); time.sleep(2)
@@ -201,7 +256,13 @@ def main():
         if hit: adb('pull', hit[0], local)
         data = open(local, 'rb').read() if os.path.exists(local) else b''
         say(ok and data.startswith(magic) and len(data) > 5000, f'telefona kaydedildi ({name})', f'{hit} {len(data)} bayt')
-        if PKG not in top(): shot('kaydetme' + name); sh('input keyevent 4')
+        if PKG not in top():
+            shot('kaydetme' + name)
+            print('KAYIT', [(n.get('text') or n.get('content-desc'), n.get('bounds'), n.get('enabled')) for n in nodes() if n.get('text') or n.get('content-desc')], flush=True)
+            for l in [l for l in adb('logcat', '-d', timeout=60).splitlines() if re.search('Documents|Download|MediaProvider|SaveFragment|StorageProvider|obscured', l)][-25:]: print('KAYIT', l[:260], flush=True)
+            if name == '.pdf':
+                finger_ok = tap_text('save|kaydet', 8, True); time.sleep(4); print('KAYIT parmakla', finger_ok, top(), flush=True)
+            if PKG not in top(): sh('input keyevent 4')
     keep('#drawShare', b'%PDF', '.pdf')
     sh('input keyevent 4'); time.sleep(1)
 
@@ -271,12 +332,32 @@ def main():
             shot('10-eklendi')
     else: say(True, 'gelen dosya denenemedi', 'emülatörde dosya kaydı yok')
 
+    # Telefon uygulamayı arkada kapatınca model ve girilen bilgiler geri gelmeli
+    NOTE = "JSON.stringify((JSON.parse(localStorage.getItem('yarim'))||{docs:[]}).docs.map(d=>[d.name,d.note]))"
+    js("document.getElementById('bomBtn').click()"); time.sleep(2)
+    js("document.querySelector('#bomRows .item button').click()"); time.sleep(0.7)
+    js("document.querySelectorAll('#bomMaterials button')[1].click()"); time.sleep(0.5)
+    for i in ('bomDone', 'bomClose'): js(f"document.getElementById('{i}').click()"); time.sleep(0.5)
+    sh('input keyevent 3'); time.sleep(2)
+    before = js(NOTE)
+    sh(f'am kill {PKG}'); time.sleep(2)
+    how = 'am kill'
+    if sh(f'pidof {PKG}'): how = 'kill -9'; sh(f'kill -9 $(pidof {PKG})'); time.sleep(2)
+    gone = not sh(f'pidof {PKG}')
+    sh(f'am start -W -n {ACT}'); wait(lambda: js('!!window.uygulama'), 60)
+    ok = wait(lambda: js(OPEN), 90); time.sleep(3)
+    shot('10-geri-geldi')
+    say(gone and ok and '"m":[' in before and js(NOTE) == before, 'arkada kapanınca model ve bilgiler geri geldi', f"{how}; {js('document.getElementById(`fname`).textContent')}; {js('document.getElementById(`failText`).textContent')}; {before[:200]}")
+    close_all()
+    say(shown('start') and not js("localStorage.getItem('yarim')"), 'dosyalar kapatılınca geçici kopya silindi')
+
     # Uygulama kapalıyken telefonun kendi Dosyalar uygulamasından açma
     sh(f'am force-stop {PKG}')
     sh('rm -f /sdcard/Download/ornek-parca-* /sdcard/Download/deneme-kayit*') # az önce kaydedilenler; aranan dosya listenin altında kalmasın
+    sh('''content delete --uri content://media/external/file --where "_display_name LIKE 'ornek-parca-%' OR _display_name LIKE 'deneme-kayit%'"''')
     sh("am start -W -a android.intent.action.VIEW -d content://com.android.externalstorage.documents/document/primary%3ADownload -t vnd.android.document/directory")
     time.sleep(3)
-    if tap_text(r'ornek-parca\.stp', 15):
+    if tap_text(r'ornek-parca\.stp', 15, True):
         wait(lambda: PKG in top() or re.search('resolver', top(), re.I), 15)
         shot('10-dosyalar')
         if re.search('resolver', top(), re.I): # aynı türü açan başka uygulama varsa telefon hangisiyle açılacağını sorar
@@ -288,6 +369,7 @@ def main():
     else: say(True, 'Dosyalar uygulaması denenemedi', top()); shot('10-dosyalar')
 
     # Büyük montaj
+    close_all()
     sh(f'am force-stop {PKG}'); sh(f'am start -W -n {ACT}'); wait(lambda: js('!!window.uygulama'), 60); time.sleep(2)
     tap('#openBig'); wait(lambda: 'documentsui' in top().lower(), 25)
     say(choose('ornek-montaj.stp'), 'montaj seçildi')
@@ -295,16 +377,16 @@ def main():
     say(True, 'bellek', ' '.join(re.findall(r'TOTAL(?: PSS)?:\s+\d+', sh(f'dumpsys meminfo {PKG}'))[:1]))
     shot('11-montaj')
 
-    # Android görüntü sürecini kapatırsa uygulama ayakta kalmalı
-    kill_page()
-    ok = wait(lambda: js('!!window.uygulama') and shown('fail') and shown('start'), 60)
+    # Android görüntü sürecini kapatırsa uygulama ayakta kalmalı, açık model geri gelmeli
+    kill_page(); time.sleep(3)
+    ok = wait(lambda: js('!!window.uygulama') and js(OPEN), 240, 2)
     shot('12-bellek')
-    say(ok, 'görüntü süreci kapanınca sayfa yeniden açıldı', wait(lambda: js("document.getElementById('failText').textContent"), 10))
+    say(ok, 'görüntü süreci kapanınca montaj geri geldi', wait(facts, 10))
 
     # Büyük dosya açılırken kapanırsa dosya kendiliğinden yeniden açılmalı
-    js("document.getElementById('failClose').click()")
+    close_all()
     tap('#openBig'); wait(lambda: 'documentsui' in top().lower(), 25); choose('ornek-montaj.stp')
-    if wait(lambda: not js("document.getElementById('busy').hidden"), 20, 0.3):
+    if say(wait(lambda: not js("document.getElementById('busy').hidden"), 20, 0.3), 'montaj yeniden seçildi'):
         time.sleep(2)
         busy = not js("document.getElementById('busy').hidden")
         kill_page(); time.sleep(3)
@@ -312,6 +394,8 @@ def main():
     log = adb('logcat', '-d', timeout=60)
     crash = [l for l in log.splitlines() if 'FATAL EXCEPTION' in l or f'ANR in {PKG}' in l]
     say(not crash, 'çökme ya da donma kaydı yok', crash[:3] or '')
+    slow = [l for l in log.splitlines() if 'yardimci' in l]
+    say(not slow, 'büyük montaj yardımcı okuyucularla açıldı', slow[:2] or '')
 
 
 try: main()

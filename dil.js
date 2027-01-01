@@ -18,7 +18,7 @@ const EN = {
   'Vazgeç': 'Cancel', 'Tamam': 'OK', 'Kapat': 'Close', 'Bitir': 'Done', 'Geri al': 'Undo', 'Sil': 'Delete', 'Temizle': 'Clear', 'Ekle': 'Add',
 
   'Dil': 'Language', 'Yasal bilgiler ve lisanslar': 'Legal information and licenses',
-  '© 2026 Horizonsmith. Tüm hakları saklıdır.': '© 2026 Horizonsmith. All rights reserved.', 'Gizlilik politikası': 'Privacy policy', 'Pro, tanıtım süresince ücretsiz': 'Pro, free during the launch period',
+  '© 2026 Horizonsmith. Tüm hakları saklıdır.': '© 2026 Horizonsmith. All rights reserved.', 'Gizlilik politikası': 'Privacy policy', 'Pro, tanıtım süresince ücretsiz': 'Pro, free during the launch period', 'Yerleşim ve hizalama: Pro, tanıtım süresince ücretsiz': 'Layout and alignment: Pro, free during the launch period', 'Kaydetme: Pro, tanıtım süresince ücretsiz': 'Saving: Pro, free during the launch period', 'Malzeme, ağırlık ve hammadde: Pro, tanıtım süresince ücretsiz': 'Material, weight and raw stock: Pro, free during the launch period', 'Hammadde: Pro, tanıtım süresince ücretsiz': 'Raw stock: Pro, free during the launch period', 'PDF ve Excel çıktısı: Pro, tanıtım süresince ücretsiz': 'PDF and Excel output: Pro, free during the launch period',
   'Açık kaynak bileşenler kendi lisanslarına tabidir. Open CASCADE Technology © Open Cascade, LGPL 2.1.': 'Open source components are subject to their own licenses. Open CASCADE Technology © Open Cascade, LGPL 2.1.',
 
   // dosya açma
@@ -56,7 +56,7 @@ const EN = {
 
   // bilgi
   'Model bilgisi': 'Model info', 'Dosya#adet': 'Files', 'Dış ölçü': 'Overall size', 'Dış ölçü (yaklaşık)': 'Overall size (approx.)', 'Parça': 'Parts',
-  'Dosya boyutu': 'File size', 'Açılış süresi': 'Open time', 'Son açılış süresi': 'Last open time', 'Okuma / çizim': 'Read / draw', 'Üçgen': 'Triangles', '{n} sn': '{n} s', 'Ağırlık hesapla': 'Calculate weight',
+  'Dosya boyutu': 'File size', 'Açılış süresi': 'Open time', 'Son açılış süresi': 'Last open time', 'Parça boyutu': 'Part size', 'Belirtilmemiş': 'Not specified', 'Malzeme: {ad}, değiştir': 'Material: {ad}, change', 'Hesaplanamadı': 'Not available', '{n} sn': '{n} s', 'Ağırlık hesapla': 'Calculate weight',
 
   // görünüşler ve kesit
   'Görünüşler': 'Views', 'İzometrik': 'Isometric', 'Arka izometrik': 'Rear isometric', 'Ön': 'Front', 'Arka': 'Back', 'Üst': 'Top', 'Alt': 'Bottom', 'Sağ': 'Right', 'Sol': 'Left',
@@ -100,6 +100,8 @@ const EN = {
 
   // ağırlık
   'Ağırlık ve hacim': 'Weight and volume', 'Tümü': 'All', 'Malzeme': 'Material', 'Yoğunluk': 'Density', 'Malzeme seçin': 'Select material', 'Hacim': 'Volume', 'Yüzey alanı': 'Surface area', 'Karışık': 'Mixed',
+  'Standart yapı çeliği': 'Structural steel', 'İmalat ve ıslah çeliği': 'Engineering and Q&T steel', 'Özel takım çeliği': 'Tool steel', 'Çelik sınıfını seçin.': 'Select the steel grade group.',
+  'çelik, hızlı kesim': 'steel, faster cutting', 'Yapı, imalat veya ıslah çeliği (%10 hızlı işlenir)': 'Structural, engineering or Q&T steel (cut 10% faster)', 'Çelik tipi ekle': 'Add steel grade', 'Diğer malzeme ekle': 'Add other material', 'Çelik tipi adı': 'Steel grade name', 'Çelik tipi adı (ör. 1.2379)': 'Steel grade name (e.g. 1.2379)', 'Çelik tipi adını girin.': 'Enter the steel grade name.', 'Fiyat,': 'Price,', 'Bu malzeme listede var. Fiyatını yukarıdan girin.': 'This material is already listed. Enter its price above.',
   'Çelik': 'Steel', 'Paslanmaz': 'Stainless steel', 'Alüminyum': 'Aluminum', 'Bronz': 'Bronze', 'Pirinç': 'Brass', 'Dökme demir': 'Cast iron', 'Delrin': 'POM (Delrin)', 'Polyamid': 'Polyamide',
   '{n} adet toplam': 'Total for {n} pcs', 'Hassas değer hesaplanıyor.': 'Calculating exact value.', 'Hassas değerler hesaplanıyor: {biten} / {toplam}.': 'Calculating exact values: {biten} / {toplam}.',
   '{n} gövdenin malzemesi tanımsız, ağırlığa dahil edilmedi.': ['{n} body has no material and is excluded from the weight.', '{n} bodies have no material and are excluded from the weight.'],
@@ -151,7 +153,8 @@ const EN = {
   'Kaydet': 'Save', 'Farklı kaydet': 'Save as', 'Dosyayı kapat': 'Close file', 'Başlangıç ekranına döner': 'Returns to the start screen', 'Son açılanlar': 'Recent files',
   'Kaydedilmemiş değişiklikler': 'Unsaved changes', '“{ad}” dosyasındaki değişiklikler kaydedilsin mi?': 'Save changes to “{ad}”?',
   'Malzeme, renk, not ve teklif verileri STEP dosyasına eklenir. Geometri değişmez.': 'Material, color, note and quote data are added to the STEP file. Geometry does not change.',
-  'Oturum geri yüklendi': 'Session restored', 'Kaydetme sırasında sayfa yeniden başlatıldı. Verileriniz korundu. Dosya hedef klasörde yoksa yeniden kaydedin.': 'The page restarted while saving. Your data was kept. If the file is not in the target folder, save it again.',
+  'Oturum geri yüklendi': 'Session restored', 'Model ve kaydedilmemiş veriler geri yüklendi.': 'The model and unsaved data have been restored.', 'Kaydedilmemiş veriler saklanıyor. Uygulamayı yeniden açtığınızda tekrar denenir.': 'Your unsaved data is kept. Restoring will be tried again the next time you open the app.', 'Kaydetme sırasında sayfa yeniden başlatıldı. Verileriniz korundu. Dosya hedef klasörde yoksa yeniden kaydedin.': 'The page restarted while saving. Your data was kept. If the file is not in the target folder, save it again.',
+  'Parçayı farklı kaydet': 'Save part as', 'Seçili parça ayrı bir STEP dosyası olarak kaydedilir. Açık dosya değişmez.': 'The selected part is saved as a separate STEP file. The open file does not change.',
   'Kaydedilecek dosya': 'File to save', 'Dosya adı': 'File name', 'Fiyat ve müşteri bilgilerini dahil et': 'Include price and customer data', 'Dosyayı alan kişiler birim fiyat, kâr ve müşteri bilgilerini görebilir': 'Recipients can see unit prices, profit and customer data',
   'Kaydetmeden kapat': 'Close without saving', 'Klasör bir sonraki adımda seçilir.': 'The folder is selected in the next step.', 'Açılan ekranda “Dosyalar’a Kaydet” seçeneğini kullanın.': 'Select “Save to Files” on the next screen.',
   'Açılan ekranda “Dosyalar’a Kaydet” seçeneğini kullanın. Aynı klasör seçilirse mevcut dosya değiştirilir.': 'Select “Save to Files” on the next screen. Choosing the same folder replaces the existing file.',
@@ -162,12 +165,18 @@ const EN = {
   'Ayarlar': 'Settings', 'Bölümler': 'Sections', 'Genel': 'General', 'Firma': 'Company', 'Genel ayarlar': 'General settings', 'Görünüm': 'Appearance', 'Sistem': 'System', 'Açık': 'Light', 'Koyu': 'Dark',
   'Son açılan 3 dosyayı cihazda sakla': 'Keep the last 3 files on the device', 'İşleme payı, mm (parça listesi ve teklif için varsayılan)': 'Machining allowance, mm (default for parts list and quotes)',
   'Teklif ayarları': 'Quote settings', 'Para birimi': 'Currency', 'Para birimi. Fiyatlar her para birimi için ayrı tutulur, kur dönüşümü yapılmaz.': 'Currency. Prices are stored separately per currency; no conversion is applied.', '₺ TL': '₺ TRY', '€ Euro': '€ Euro', '$ Dolar': '$ Dollar',
-  'Tezgâh saat ücreti (hazırlık, CAM, kesici takım masrafı, tesviye, ölçme/kontrol süreleri vb. dahil),': 'Machine hourly rate (including setup, CAM, tooling, bench work, inspection, etc.),', '/saat': '/hour', 'saat': 'h', 'Torna': 'Turning', 'Freze': 'Milling', 'Malzeme,': 'Material,', '/kg': '/kg', 'Diğer': 'Other',
+  'Tezgâh saat ücreti (hazırlık, CAM programlama süresi, kesici takım masrafı dahil),': 'Machine hourly rate (including setup, CAM programming time, and tooling cost),', '/saat': '/hour', 'saat': 'h', 'Torna': 'Turning', 'Freze': 'Milling', 'Malzeme,': 'Material,', '/kg': '/kg', 'Diğer': 'Other',
   'Isıl işlem,': 'Heat treatment,', 'Kaplama,': 'Coating,', 'Birimi değiştirmek için (dm² / kg) satır sonundaki birime dokunun.': 'Tap the unit at the end of the row to switch between dm² and kg.', '{ad}: birimi değiştir': '{ad}: change unit',
   'Eklenecek ısıl işlem': 'Heat treatment to add', 'Isıl işlem adı': 'Heat treatment name', 'Eklenecek kaplama': 'Coating to add', 'Kaplama adı': 'Coating name',
   'Islah': 'Quench and temper', 'Vakumda sertleştirme': 'Vacuum hardening', 'Sementasyon': 'Carburizing (case hardening)', 'İndüksiyon': 'Induction hardening', 'Nitrasyon': 'Nitriding', 'Gerilim giderme': 'Stress relief', 'Normalizasyon': 'Normalizing',
   'Çinko (galvaniz)': 'Zinc plating (galvanizing)', 'Kimyasal nikel': 'Electroless nickel plating', 'Sert krom': 'Hard chrome plating', 'Siyah oksit': 'Black oxide', 'Fosfat': 'Phosphating', 'Eloksal': 'Anodizing', 'Sert eloksal': 'Hard anodizing', 'Toz boya': 'Powder coating', 'PVD (TiN)': 'PVD (TiN)',
-  'Kâr ve vergi, %': 'Profit and tax, %', 'Kâr (maliyet üzerinden)': 'Profit (on cost)', 'KDV (isteğe bağlı)': 'VAT (optional)',
+  'Kâr ve KDV, %': 'Profit and VAT, %', 'Kâr oranı': 'Profit rate', 'KDV oranı': 'VAT rate', 'KDV oranı, %': 'VAT rate, %', 'KDV: oran girin.': 'VAT: enter a rate.',
+  'Girilen oranlar teklife otomatik gelir. Teklif ekranında değiştirilebilir.': 'These rates are filled into the quote automatically. They can be changed on the quote screen.',
+  'Kârın teklifte gösterimi': 'How profit appears in the quote', 'Kârı maliyetlere dağıt': 'Spread profit over the costs', 'Kârı ayrı satırda göster': 'Show profit as a separate line',
+  'Müşteri kârı görmez. Her maliyete eklenen pay yalnızca teklif ekranında gösterilir.': 'The customer does not see the profit. The share added to each cost is shown only on the quote screen.', 'Kâr, PDF ve Excel çıktısında müşteriye görünür.': 'The customer sees the profit in the PDF and Excel.',
+  'Kâr; parça, montaj ve sevkiyat maliyetlerine dağıtılır, müşteri görmez. Gösterim, teklif ayarlarından değiştirilir.': 'Profit is spread over the parts, assembly and shipping costs; the customer does not see it. This can be changed in the quote settings.',
+  'Kâr; parça, montaj ve sevkiyat toplamına eklenir, çıktılarda ayrı satırda gösterilir. Gösterim, teklif ayarlarından değiştirilir.': 'Profit is added to the total of parts, assembly and shipping, and shown as a separate line in the output. This can be changed in the quote settings.',
+  'maliyet {maliyet} + kâr {kar}': 'cost {maliyet} + profit {kar}', 'kâr hariç': 'excl. profit', 'Kâr %': 'Profit %',
   'Firma bilgisi': 'Company details', 'PDF ve Excel çıktılarının başlığında yer alır. Boş alanlar gösterilmez.': 'Shown in the header of PDF and Excel files. Empty fields are omitted.',
   'Logo seç': 'Select logo', 'Logoyu değiştir': 'Change logo', 'Logoyu kaldır': 'Remove logo', 'Görsel açılamadı. PNG veya JPEG dosyası seçin.': 'Could not open the image. Select a PNG or JPEG file.',
   'Firma adı': 'Company name', 'Adres': 'Address', 'Telefon': 'Phone', 'E-posta': 'Email', 'Vergi no': 'Tax ID', 'Vergi no: {no}': 'Tax ID: {no}',
@@ -193,6 +202,11 @@ const EN = {
   'Parça seçilmedi. {malzeme}, görünen {n} parçanın tümüne atansın mı? Tek parça için Vazgeç’e dokunup modelden parça seçin.': 'No part selected. Assign {malzeme} to all {n} visible parts? For a single part, tap Cancel and select it on the model.', 'Tümüne ata': 'Assign to all',
 
   // teklif: parça üzerinde seçim ve yeni işler
+  'Eksik': 'Missing', '{n} eksik fiyat, sıradakine git': '{n} missing, go to next', 'Montaj': 'Assembly', 'Sevkiyat': 'Shipping', 'Montaj saat ücreti': 'Assembly hourly rate', 'Montaj süresi, saat': 'Assembly time, hours', 'Sevkiyat tutarı,': 'Shipping cost,', 'Parça toplamı': 'Parts total',
+  'Montaj ve sevkiyat, teklifin tamamına bir kez eklenir; adetle çarpılmaz.': 'Assembly and shipping are added once to the whole quote, not multiplied by quantity.',
+  'Kâr türü': 'Profit type', 'Yüzde, %': 'Percent, %', 'Tutar,': 'Amount,', 'Kâr oranı, %': 'Profit rate, %', 'Kâr tutarı, {para}': 'Profit amount, {para}', 'Kâr: tutarı {para} olarak girin.': 'Profit: enter the amount in {para}.',
+  'Ara toplam': 'Subtotal',
+  '{adlar}: teklifin tamamına bir kez eklenir, adetle çarpılmaz.': '{adlar}: added once to the whole quote, not multiplied by quantity.', 'Sevkiyat: tutarı {para} olarak girin.': 'Shipping: enter the amount in {para}.',
   'Taşlama': 'Grinding', 'Tel erozyon': 'Wire EDM', 'Dalma erozyon': 'Sinker EDM', 'Polisaj': 'Polishing', 'Fiyatı elle gir': 'Enter price manually', 'Birim fiyat (kâr hariç),': 'Unit price (excl. profit),', 'Süre': 'Time',
   '{is}: birim fiyat girin.': '{is}: enter a unit price.', 'elle girildi': 'manual entry', '{is}: yüzey seçin.': '{is}: select faces.', 'Tel erozyon: kontur seçin.': 'Wire EDM: select a contour.',
   '+ Malzeme ekle': '+ Add material', 'Eklenecek malzeme': 'Material to add', 'Malzeme adı': 'Material name',  'Sertlik grubu': 'Hardness group', 
@@ -212,7 +226,7 @@ const EN = {
   'Bu parça, geometrisi gereği mil parçadır. Blok seçilemez.': 'By its geometry, this is a round part. Block cannot be selected.', 'Bu parça, geometrisi gereği blok parçadır. Mil seçilemez.': 'By its geometry, this is a block part. Round bar cannot be selected.',
   'İlave freze işçiliği varsa Frezeleme işlemini seçip süreyi elle girin.': 'For additional milling, select Milling and enter the time manually.', 'İlave torna işçiliği varsa Tornalama işlemini seçip süreyi elle girin.': 'For additional turning, select Turning and enter the time manually.',
   'İlave freze işçiliği teklif ekranında elle girilir.': 'Enter additional milling manually on the quote screen.', 'İlave torna işçiliği teklif ekranında elle girilir.': 'Enter additional turning manually on the quote screen.',
-  'Tornalama süresi': 'Turning time', 'Frezeleme süresi': 'Milling time', 'Kaba operasyonlar': 'Roughing', 'Finiş operasyonlar': 'Finishing', 'Delik operasyonları': 'Hole machining', 'Diğer (markalama, paketleme, sevkiyat vb.)': 'Other (marking, packing, shipping, etc.)', 'TOPLAM': 'TOTAL',
+  'Tornalama süresi': 'Turning time', 'Frezeleme süresi': 'Milling time', 'Kaba operasyonlar': 'Roughing', 'Finiş operasyonlar': 'Finishing', 'Delik operasyonları': 'Hole machining', 'Diğer (tesviye, diş/kılavuz çekme, kontrol/ölçme, markalama, paketleme vb.)': 'Other (bench work, threading/tapping, inspection, marking, packing, etc.)', 'TOPLAM': 'TOTAL',
   'Süre, malzeme ve kesme parametrelerine göre hesaplanan tahmini değerdir. Gerçek süre farklı olabilir, yukarıdan düzenlenebilir.': 'Estimated from the material and cutting parameters. Actual time may differ and can be edited above.',
   'Tüm yüzeyler': 'All faces', 'Tüm dış yüzeyler': 'All outer faces', 'Düz dış yüzey bulunamadı. Yüzeyleri seçin.': 'No planar outer face found. Select the faces.',  'Yüzey seçilmedi': 'No faces selected', 'Kontur seçilmedi': 'No contour selected', 'Yüzey seç': 'Select faces', 'Kontur seç': 'Select contour', 'Seçimi değiştir': 'Change selection',
   '{n} yüzey seçildi': ['{n} face selected', '{n} faces selected'], 'Kontur {uzunluk} mm, kalınlık {kalinlik} mm': 'Contour {uzunluk} mm, thickness {kalinlik} mm', 'Seçimi listeden parça bazında yapın veya fiyatı elle girin.': 'Select per part from the list or enter the price manually.',
