@@ -29,7 +29,7 @@ Dosya cihazda işlenir, hiçbir sunucuya yüklenmez.
 - `cizim.js`, `resim.js`: teknik resim ve PDF
 - `yuzey.js`: serbest yüzey olarak saklanmış düzlem, silindir ve konileri tanır
 - `tools/dil-denetim.mjs`: iki dilde eksik metin denetimi, her değişiklikten sonra çalıştırılır (`node tools/dil-denetim.mjs`)
-- `tasi.js`: bellek yetmeyip sayfa yeniden başlarsa yarım kalan büyük dosyayı sade ayrıntıyla bir kez daha açar
+- `tasi.js`: açık dosyaların ve girilen bilgilerin geçici kopyası. Telefon sayfayı arkada kapatırsa `app.js` (`snap`, `settle`) buradan geri yükler; dosya kapatılınca kopya silinir. Dosya açılırken bellek yetmediyse sade ayrıntıyla bir kez daha denenir
 - Sayfa kapanmadan yalnız okuyucunun belleği biterse `app.js` (`short`, `gone`) temiz okuyucu başlatır, açık dosyaları ona yeniden okutur
 - `sw.js`: internetsiz kullanım
 - `uygulama.js`: sayfa Android uygulamasının içindeyken telefonla konuşan bölüm (paylaşma, kaydetme, gelen dosya, geri tuşu); tarayıcıda çalışmaz

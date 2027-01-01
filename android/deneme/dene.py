@@ -112,6 +112,14 @@ def kill_page():
     for p in pids: sh(f'kill -9 {p}')
 
 
+def close_all():
+    """Açık dosyaları kaydetmeden kapatır; sonraki açılışta geri gelmezler."""
+    js("document.getElementById('closeAll').click()"); time.sleep(1)
+    for _ in range(4):
+        if shown('keep'): js("document.getElementById('keepSkip').click()"); time.sleep(0.7)
+    time.sleep(1)
+
+
 def boot():
     avd = f'{SDK}/cmdline-tools/latest/bin/avdmanager'
     subprocess.run([avd, 'create', 'avd', '-n', 'd', '-k', f'system-images;android-{API};{IMAGE};x86_64', '-d', 'pixel_5', '--force'], input=b'no\n', check=True, capture_output=True)
@@ -271,6 +279,25 @@ def main():
             shot('10-eklendi')
     else: say(True, 'gelen dosya denenemedi', 'emülatörde dosya kaydı yok')
 
+    # Telefon uygulamayı arkada kapatınca model ve girilen bilgiler geri gelmeli
+    NOTE = "JSON.stringify((JSON.parse(localStorage.getItem('yarim'))||{docs:[]}).docs.map(d=>[d.name,d.note]))"
+    js("document.getElementById('bomBtn').click()"); time.sleep(2)
+    js("document.querySelector('#bomRows .item button').click()"); time.sleep(0.7)
+    js("document.querySelectorAll('#bomMaterials button')[1].click()"); time.sleep(0.5)
+    for i in ('bomDone', 'bomClose'): js(f"document.getElementById('{i}').click()"); time.sleep(0.5)
+    sh('input keyevent 3'); time.sleep(2)
+    before = js(NOTE)
+    sh(f'am kill {PKG}'); time.sleep(2)
+    how = 'am kill'
+    if sh(f'pidof {PKG}'): how = 'kill -9'; sh(f'kill -9 $(pidof {PKG})'); time.sleep(2)
+    gone = not sh(f'pidof {PKG}')
+    sh(f'am start -W -n {ACT}'); wait(lambda: js('!!window.uygulama'), 60)
+    ok = wait(lambda: js(OPEN), 90); time.sleep(3)
+    shot('10-geri-geldi')
+    say(gone and ok and '"m":[' in before and js(NOTE) == before, 'arkada kapanınca model ve bilgiler geri geldi', f"{how}; {js('document.getElementById(`fname`).textContent')}; {js('document.getElementById(`failText`).textContent')}; {before[:200]}")
+    close_all()
+    say(shown('start') and not js("localStorage.getItem('yarim')"), 'dosyalar kapatılınca geçici kopya silindi')
+
     # Uygulama kapalıyken telefonun kendi Dosyalar uygulamasından açma
     sh(f'am force-stop {PKG}')
     sh('rm -f /sdcard/Download/ornek-parca-* /sdcard/Download/deneme-kayit*') # az önce kaydedilenler; aranan dosya listenin altında kalmasın
@@ -288,6 +315,7 @@ def main():
     else: say(True, 'Dosyalar uygulaması denenemedi', top()); shot('10-dosyalar')
 
     # Büyük montaj
+    close_all()
     sh(f'am force-stop {PKG}'); sh(f'am start -W -n {ACT}'); wait(lambda: js('!!window.uygulama'), 60); time.sleep(2)
     tap('#openBig'); wait(lambda: 'documentsui' in top().lower(), 25)
     say(choose('ornek-montaj.stp'), 'montaj seçildi')
@@ -295,14 +323,14 @@ def main():
     say(True, 'bellek', ' '.join(re.findall(r'TOTAL(?: PSS)?:\s+\d+', sh(f'dumpsys meminfo {PKG}'))[:1]))
     shot('11-montaj')
 
-    # Android görüntü sürecini kapatırsa uygulama ayakta kalmalı
-    kill_page()
-    ok = wait(lambda: js('!!window.uygulama') and shown('fail') and shown('start'), 60)
+    # Android görüntü sürecini kapatırsa uygulama ayakta kalmalı, açık model geri gelmeli
+    kill_page(); time.sleep(3)
+    ok = wait(lambda: js('!!window.uygulama') and js(OPEN), 240, 2)
     shot('12-bellek')
-    say(ok, 'görüntü süreci kapanınca sayfa yeniden açıldı', wait(lambda: js("document.getElementById('failText').textContent"), 10))
+    say(ok, 'görüntü süreci kapanınca montaj geri geldi', wait(facts, 10))
 
     # Büyük dosya açılırken kapanırsa dosya kendiliğinden yeniden açılmalı
-    js("document.getElementById('failClose').click()")
+    close_all()
     tap('#openBig'); wait(lambda: 'documentsui' in top().lower(), 25); choose('ornek-montaj.stp')
     if wait(lambda: not js("document.getElementById('busy').hidden"), 20, 0.3):
         time.sleep(2)

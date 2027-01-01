@@ -1,9 +1,8 @@
 // Kaydetme: girilen bilgiler (malzeme, renk, teklif) STEP dosyasının sonuna açıklama satırı olarak yazılır.
 // STEP kuralında açıklama satırlarını okuyucular atlar: geometriye dokunulmaz, dosya her CAD programında açılır.
-import { native, store } from './uygulama.js?v=12';
-import { safeName, share, download, IOS } from './paylas.js?v=13';
-import { hold, release } from './tasi.js?v=2';
-import { t } from './dil.js?v=17';
+import { native, store } from './uygulama.js?v=13';
+import { safeName, share, download, IOS } from './paylas.js?v=14';
+import { t } from './dil.js?v=18';
 
 const $ = id => document.getElementById(id);
 const OPEN = '/*CADSTEP1\n', CLOSE = '*/\n', LAST = 'END-ISO-10303-21', MOST = 20e6;
@@ -35,7 +34,7 @@ export function join({ head, tail }, note, name) {
 
 /* ---------- kaydetme ekranı ---------- */
 const stem = name => name.replace(/\.(stp|step)$/i, ''), ending = name => name.match(/\.(stp|step)$/i)?.[0] || '.stp';
-// app: { docs(), note(doc, fiyatlarla) -> yazılacak kayıt, whole(doc) -> eksiksiz kayıt (yalnız cihazda saklanır), priced(doc), saved(doc, file, handle) }
+// app: { docs(), note(doc, fiyatlarla) -> yazılacak kayıt, priced(doc), saved(doc, file, handle), safe() -> açık dosyaların son halini cihazda saklar }
 export class Saver {
   constructor(app) {
     this.app = app;
@@ -53,11 +52,10 @@ export class Saver {
     this.pick(doc);
     $('keepPrice').checked = false;
     this.show();
-    // Kaydetme ekranı açıkken telefon sayfayı bellekten atabilir: açık dosyalar girilen bilgilerle birlikte saklanır.
-    hold(this.app.docs().map(d => join(d.cut, this.app.whole(d), d.name)));
+    this.app.safe(); // kaydetme ekranı açıkken telefon sayfayı bellekten atabilir
     return new Promise(done => { this.done = done; });
   }
-  end(how) { if (this.done) release(); $('keep').hidden = true; const { done } = this; this.done = null; done?.(how); }
+  end(how) { $('keep').hidden = true; const { done } = this; this.done = null; if (done) this.app.safe(); done?.(how); }
   pick(doc) {
     this.doc = doc;
     $('keepName').value = stem(doc.name);
