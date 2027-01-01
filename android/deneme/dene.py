@@ -80,7 +80,7 @@ def nodes():
     except (ValueError, ET.ParseError): return []
 
 
-def tap_text(pattern, seconds=25):
+def tap_text(pattern, seconds=25, up=0):
     last = [None]
     def once():
         for n in nodes():
@@ -89,7 +89,7 @@ def tap_text(pattern, seconds=25):
                     last[0] = n.get('bounds')
                     return None
                 x0, y0, x1, y1 = map(int, re.findall(r'\d+', n.get('bounds')))
-                sh(f'input tap {(x0 + x1) // 2} {(y0 + y1) // 2}')
+                sh(f'input tap {(x0 + x1) // 2} {(y0 + y1) // 2 - up}')
                 return True
     return wait(once, seconds)
 
@@ -175,10 +175,11 @@ def main():
     tap('#openBig')
     say(wait(lambda: 'documentsui' in top().lower(), 25), 'dosya seçici açıldı', top())
     def choose(name):
-        """Dosyaya dokunur ve seçicinin kapandığını görür. Android 11'in kutulu görünümünde ilk dokunuş boşa gidebiliyor."""
+        """Dosyaya dokunur ve seçicinin kapandığını görür. Android 11'in kutulu görünümünde ada dokunmak dosyayı açmaz, üstündeki resme ya da liste görünümüne geçilir."""
         closed = lambda: 'documentsui' not in top().lower()
         for k in range(4):
-            if not tap_text(re.escape(name), 8) and not closed():
+            if k == 2: tap_text('List view', 6); time.sleep(1.5)
+            if not tap_text(re.escape(name), 8, 180 if k == 1 else 0) and not closed():
                 if tap_text('Show roots', 6): tap_text('Downloads', 8); time.sleep(1.5)
                 tap_text(re.escape(name), 10)
             if wait(closed, 6): return True
