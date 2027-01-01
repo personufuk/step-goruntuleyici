@@ -2,7 +2,7 @@
 // Açık dosyaların kopyası ve girilen bilgiler cihazda tutulur, sayfa yeniden başlayınca kaldığı yerden açılır. Dosya kapatılınca silinir.
 import { open, join } from './kaydet.js?v=10';
 
-const STORE = 'step-yarim', KEY = 'yarim', NOTE = './kayit', DAY = 24 * 3600e3;
+const STORE = 'step-yarim', KEY = 'yarim', GONE = 'yarim-bitti', NOTE = './kayit', DAY = 24 * 3600e3;
 // { v, at, tries, saving, files: [{ id, name }], docs: [{ id, name, note, clean }] }
 // tries: yeniden başlatmadan sonraki deneme sayısı. docs: açılması bitmiş dosyalar; clean: kaydedilmemiş bilgi yok.
 let state = null, mine = false, last = '';
@@ -21,7 +21,9 @@ async function read() {
   const all = [];
   try { all.push(JSON.parse(localStorage.getItem(KEY))); } catch {}
   try { const hit = await caches.has(STORE) && await (await caches.open(STORE)).match(NOTE); if (hit) all.push(await hit.json()); } catch {}
-  return all.filter(n => n?.v === 2 && Array.isArray(n.files) && Array.isArray(n.docs)).sort((a, b) => b.at - a.at)[0] || null;
+  let gone = 0;
+  try { gone = +localStorage.getItem(GONE) || 0; } catch {}
+  return all.filter(n => n?.v === 2 && n.at > gone && Array.isArray(n.files) && Array.isArray(n.docs)).sort((a, b) => b.at - a.at)[0] || null;
 }
 // Tarayıcıda iki sekme aynı kopyayı paylaşmasın: kopya, kilidi ilk alan sekmenindir. Sekme kapanınca kilit kendiliğinden açılır.
 async function own(wait = 0) {
@@ -38,7 +40,7 @@ const unsaved = () => state.docs.some(d => !d.clean);
 export function forget() {
   if (!mine) return;
   state = null; last = '';
-  try { localStorage.removeItem(KEY); } catch {}
+  try { localStorage.removeItem(KEY); localStorage.setItem(GONE, Date.now()); } catch {} // sayfa kapanırken silme yarıda kalırsa kopya yine de geçersizdir
   store(() => globalThis.caches?.delete(STORE));
 }
 // Dosyalar açılmadan önce. add: açık dosyaların yanına ekleniyor.
@@ -85,7 +87,8 @@ export function pause() {
 // Sayfa açılırken. null: yarım iş yok. files boşsa denemeler tükenmiştir; kept: bilgiler yine de duruyor.
 // opened: dosyalar daha önce açılmıştı. light: sade ayrıntıyla denenecek. missed: eklenirken kapanan dosyalar.
 export async function unfinished() {
-  if (!await read() || !await own(500)) return null;
+  if (!await read()) { if (await globalThis.caches?.has(STORE).catch(() => false) && await own()) forget(); return null; } // yarıda kalan silme tamamlanır
+  if (!await own(500)) return null;
   state = await read(); // beklerken öbür sekme silmiş olabilir
   if (!state) return null;
   const { tries, saving, docs } = state, opened = docs.length > 0, names = (opened ? docs : state.files).map(f => f.name);
