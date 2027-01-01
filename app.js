@@ -973,7 +973,7 @@ async function mayClose(list) {
 }
 $('keepBtn').onclick = () => { forgetArrived(); sheet(); saver.ask(docs.find(dirty) || docs[0]); };
 $('keepAsBtn').onclick = () => { forgetArrived(); sheet(); saver.ask(docs.find(dirty) || docs[0], { rename: true }); };
-$('closeAll').onclick = async () => { forgetArrived(); sheet(); if (!await mayClose(docs)) return; run++; docs.length = 0; clear(); worker?.terminate(); startWorker(); home(); };
+$('closeAll').onclick = async () => { forgetArrived(); sheet(); if (!await mayClose(docs)) return; run++; docs.length = 0; clear(); startWorker(); home(); };
 // Sekme kapatılırken de sorulur. iPhone bu soruyu göstermez.
 addEventListener('beforeunload', e => { if (!native && !job && docs.some(dirty)) e.preventDefault(); });
 
@@ -1431,11 +1431,30 @@ let problems = []; // iş bitince gösterilecek sorunlar
 let working = 0;  // okuyucunun şu an işlediği dosya no (vazgeçilse de sürebilir)
 let light = false, lost = 0; // light: bellek yetmediği için sade ayrıntıyla okunuyor. lost: açık dosyalarla okuyucu kaç kez kapandı
 let lastId = 0, run = 0, batchStart = 0, adding = false;
-function startWorker(plain = false) {
+// Büyük montajı okuyucuyla birlikte okuyan yardımcılar. Okuyucu ister, sayfa başlatır ve kapatır.
+const helpers = new Map();
+function helper({ start, end }) {
+  if (end) { helpers.get(end)?.terminate(); helpers.delete(end); return; }
+  const mine = worker, failed = detail => { if (mine === worker) mine.postMessage({ helper: start, detail }); };
+  try {
+    const w = new Worker(new URL('./worker.js?v=26', import.meta.url), { type: 'module', name: `pay ${weak ? 'zayif' : ''}` }), { port1, port2 } = new MessageChannel();
+    helpers.set(start, w);
+    w.onerror = e => { e.preventDefault(); failed(e.message); };
+    w.postMessage({ port: port1 }, [port1]);
+    mine.postMessage({ helper: start, port: port2 }, [port2]);
+  } catch (e) { failed(String(e?.message || e)); }
+}
+function stopWorker() {
   worker?.terminate();
+  worker = null;
+  for (const w of helpers.values()) w.terminate();
+  helpers.clear();
+}
+function startWorker(plain = false) {
+  stopWorker();
   light = plain;
   engineReady = false; engineRatio = 0; usedMB = 0; working = 0;
-  worker = new Worker(new URL('./worker.js?v=25', import.meta.url), { type: 'module', name: `${native ? 'uygulama' : ''} ${weak ? 'zayif' : ''} ${light ? 'hafif' : ''}` });
+  worker = new Worker(new URL('./worker.js?v=26', import.meta.url), { type: 'module', name: `${native ? 'uygulama' : ''} ${weak ? 'zayif' : ''} ${light ? 'hafif' : ''}` });
   const mine = worker;
   worker.onmessage = ({ data }) => { if (mine === worker) onWorker(data); };
   worker.onerror = e => { if (mine === worker) onWorker(!engineReady ? { type: 'error', code: 'motor', detail: e.message || '' } : job && working === job.id ? { type: 'error', code: 'bellek', file: job.id, detail: e.message } : { type: 'lost' }); };
@@ -1472,8 +1491,7 @@ async function gone() {
   copying?.reject('bellek'); copying = null;
   if (!docs.length) return startWorker();
   if (++lost > 2) {
-    worker.terminate();
-    worker = null;
+    stopWorker();
     return fail(t('Bellek yetersiz'), t('Model görüntülenir ancak ölçüm yapılamaz. Verileri kaydedin, diğer uygulamaları kapatıp dosyayı yeniden açın.'));
   }
   await revive();
@@ -1483,12 +1501,12 @@ async function gone() {
   partList.prepare();
 }
 function onWorker(m) {
+  if (m.type === 'helper') return helper(m);
   if (m.type === 'engine') { engineRatio = m.ratio; if (job && !engineReady) stage(t('STEP modülü yükleniyor'), t('İlk kullanımda indirilir: %{n}', { n: Math.round(m.ratio * 100) }), m.ratio * 0.4); return; }
   if (m.type === 'ready') { engineReady = true; offlineReady(); if (job) { job.start = performance.now(); reading(); } return; }
   if (m.type === 'error' && m.code === 'motor') {
     console.warn(m.detail);
-    worker.terminate();
-    worker = null;
+    stopWorker();
     working = 0;
     const waiting = job;
     if (!waiting) return;

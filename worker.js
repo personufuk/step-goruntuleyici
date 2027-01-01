@@ -218,7 +218,7 @@ async function load(buffer, file, fresh, again) {
   }
   const bytes = buffer.byteLength;
   const detail = { angular: LIGHT ? 0.7 : bytes > 12e6 || WEAK ? 0.55 : 0.4, linear: LIGHT ? 0.005 : WEAK ? 0.003 : 0.002 };
-  if (!LIGHT && !again && bytes > 2e6 && TEAM > 1 && self.Worker) {
+  if (!LIGHT && !again && bytes > 2e6 && TEAM > 1) {
     buffer = await apart(buffer, file, detail, t0);
     if (!buffer) return;
   }
@@ -243,6 +243,21 @@ async function load(buffer, file, fresh, again) {
 }
 
 /* ---------- büyük montaj: parçaları yardımcılar aynı anda okur ---------- */
+// Yardımcıyı sayfa başlatır: okuyucunun kendi başlattığı yardımcı yeni Android'de uygulamanın dosyalarına ulaşamıyor.
+const hired = new Map(); // yardımcı no -> { onmessage, onerror, link }
+let lastHired = 0;
+function hire() {
+  const id = ++lastHired, waiting = [];
+  let port = null;
+  const w = {
+    link(p) { port = p; p.onmessage = e => w.onmessage(e); p.onmessageerror = () => w.onerror('yardimci-iletisim'); waiting.splice(0).forEach(a => p.postMessage(...a)); },
+    postMessage(...a) { if (port) port.postMessage(...a); else waiting.push(a); },
+    terminate() { if (!hired.delete(id)) return; port?.close(); postMessage({ type: 'helper', end: id }); },
+  };
+  hired.set(id, w);
+  postMessage({ type: 'helper', start: id });
+  return w;
+}
 let current = null; // yardımcılarla okunan dosya: { file, stop }
 // Dosya bölünemiyorsa ya da ağaç kurulmadan bir yardımcı bozulursa dosyayı geri verir, o zaman tek seferde okunur.
 async function apart(buffer, file, detail, t0) {
@@ -293,9 +308,9 @@ async function apart(buffer, file, detail, t0) {
       trees.ready = 0;
       current = { file, stop: () => no(Object.assign(new Error('vazgec'), { stopped: true })) };
       plan.bins.forEach(({ text }, i) => {
-        const w = new Worker(import.meta.url, { type: 'module', name: `pay ${self.name}` });
+        const w = hire();
         team.push(w);
-        w.onerror = e => { e.preventDefault?.(); no(new Error(e.message || 'yardimci-baslamadi')); };
+        w.onerror = detail => no(new Error(detail || 'yardimci-baslamadi'));
         w.onmessage = ({ data: m }) => {
           try {
             if (m.type === 'trees') { for (const [tag, t] of m.trees) join(tag, t, i); trees.ready++; arrived(); }
@@ -325,12 +340,12 @@ async function apart(buffer, file, detail, t0) {
   return null;
 }
 // Yardımcının işi: payındaki parçaları okur, çizilecek halini ve motorun anlayacağı paketi gönderir.
-async function share({ module, text, detail, nth }) {
+async function share({ module, text, detail, nth }, port) {
   let failed = 0;
   try {
     await start(module);
     const doc = kernel.importXCAFFromSTEP(textOf(text)), trees = doc.getRoots().map(r => sketch(doc, r, `p${nth}`)).filter(t => t.tag >= 0), made = new Set();
-    postMessage({ type: 'trees', trees: trees.map(t => [t.tag, t]) });
+    port.postMessage({ type: 'trees', trees: trees.map(t => [t.tag, t]) });
     const visit = at => {
       at.kids.forEach(visit);
       for (let i = 0; i < at.bodies; i++) {
@@ -339,13 +354,13 @@ async function share({ module, text, detail, nth }) {
         made.add(key);
         try {
           const shape = shapeAt(doc, at.label, i), look = build(key, doc, at.label, shape, detail), msg = { type: 'piece', key, look, areas: faceAreas.get(key), loose: shapes.get(key).loose, fine: meshing.get(key), brep: new Uint8Array(kernel.toBREPBinary(shape)) };
-          postMessage(msg, [...new Set([...look ? buffersOf(look) : [], ...buffersOf(msg)])]);
+          port.postMessage(msg, [...new Set([...look ? buffersOf(look) : [], ...buffersOf(msg)])]);
         } catch (e) { if (full(e)) throw e; failed++; console.warn('parça işlenemedi', e); }
       }
     };
     trees.forEach(visit);
-    postMessage({ type: 'end', failed });
-  } catch (e) { postMessage({ type: 'broken', detail: String(e?.message || e) }); }
+    port.postMessage({ type: 'end', failed });
+  } catch (e) { port.postMessage({ type: 'broken', detail: String(e?.message || e) }); }
 }
 
 // Yüzeylerin alanı üçgenlerden: yön ararken yeter, tek tek kesin hesaptan çok hızlıdır.
@@ -659,7 +674,8 @@ async function mass(id) {
 
 let loading = Promise.resolve();
 onmessage = async ({ data }) => {
-  if (data.share) return share(data.share);
+  if (SHARE) { data.port.onmessage = e => share(e.data.share, data.port); return; }
+  if (data.helper) { const w = hired.get(data.helper); if (data.port) w?.link(data.port); else w?.onerror(data.detail); return; }
   try { await ready; } catch { return; }
   if (dead) return;
   if (data.ask) { measure(data); asked = performance.now(); return; }
