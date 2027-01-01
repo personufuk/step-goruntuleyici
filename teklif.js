@@ -185,8 +185,8 @@ export class Quote {
       lines.push({ key, name: kind && key !== 'material' ? `${t(JOBS[key])}: ${kind}` : t(JOBS[key]), note: `${fmt(quantity, unit === 'saat' ? 3 : digits(quantity, 3, 0.1))} ${unit === 'saat' ? t('saat') : unit} × ${rateText(rate)}`, value: quantity * rate });
     };
     const heavy = r.material ? t('Parça ağırlığı hesaplanamadı.') : t('Malzeme seçin.');
-    add('material', r.stockGrams === null ? null : r.stockGrams / 1000, 'kg', p.material?.[name], r.material?.mixed ? t('Gövdelere farklı malzemeler atanmış. Tek malzeme seçin.') : heavy, name && kindName('material', name), name);
-    if (on.material && name === STEEL && need.at(-1) === `material/${STEEL}`) { need.pop(); unpriced.pop(); problems.push(t('Çelik sınıfını seçin.')); } // eski dosya: fiyatı sınıfı belirler
+    if (name === STEEL && on.material && !w.pick?.own?.material) problems.push(t('Çelik sınıfını seçin.')); // eski dosya: fiyatı sınıfı belirler
+    else add('material', r.stockGrams === null ? null : r.stockGrams / 1000, 'kg', p.material?.[name], r.material?.mixed ? t('Gövdelere farklı malzemeler atanmış. Tek malzeme seçin.') : heavy, name && kindName('material', name), name);
     for (const k of ['turn', 'mill']) add(k, min[k] === null ? null : min[k] / 60, 'saat', p[k], t('{is}: süre girin.', { is: t(JOBS[k]) }));
     const typed = (k, none) => {
       const kind = w.pick?.[k], kilo = kind && perKg(k, kind);

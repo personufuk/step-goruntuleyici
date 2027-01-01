@@ -4,12 +4,13 @@ import { t, language, LOCALE } from './dil.js?v=18';
 // Hazır malzemelerin anma yoğunlukları, g/cm³
 // Çelikler yalnız fiyat için sınıflara ayrılır; yoğunlukları aynıdır, yapı ile imalat ve ıslah çelikleri daha hızlı işlenir (sure.js).
 export const MATERIALS = [['Standart yapı çeliği', 7.85], ['İmalat ve ıslah çeliği', 7.85], ['Özel takım çeliği', 7.85], ['Paslanmaz', 7.9], ['Alüminyum', 2.7], ['Bronz', 8.8], ['Pirinç', 8.5], ['Dökme demir', 7.2], ['Delrin', 1.42], ['Polyamid', 1.14]];
-// Sınıflardan önceki kayıtlarda geçen ad: dosyadaki parçada ve girilmiş fiyatta korunur, yeni seçimde sunulmaz.
+// Sınıflardan önceki kayıtlarda geçen ad: dosyadaki parçada korunur, teklifte sınıf seçilmesi istenir; listelerde ve fiyatlarda yoktur.
 export const STEEL = 'Çelik', READY = [...MATERIALS, [STEEL, 7.85]];
 const $ = id => document.getElementById(id), KEY = 'ayarlar';
 const START = { theme: '', recent: true, raw: { block: [5, 5, 5], round: [5, 10] }, currency: language() === 'tr' ? 'TRY' : 'EUR', prices: {}, profit: 0, vat: 0, gainRow: false, own: { material: [], heat: [], coat: [] }, stuff: {}, weighed: [], pace: { turn: 100, mill: 100 }, firm: {}, logo: null };
 const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
 export const settings = { ...START, ...load() };
+for (const p of Object.values(settings.prices)) delete p?.material?.[STEEL];
 settings.own = { ...START.own, ...settings.own }; // eski kayıtta kendi malzemeleri yoktur
 // Saklanamazsa (kapalı depolama, dolu telefon) ayar bu açılış için geçerli kalır.
 export function save() { try { localStorage.setItem(KEY, JSON.stringify(settings)); return true; } catch (e) { console.warn(e); return false; } }
@@ -100,9 +101,7 @@ function row(what, name) {
   i.dataset.price = `${what}/${name}`;
   l.append(s);
   const button = (text, label, data) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.setAttribute('aria-label', label); Object.assign(b.dataset, data); l.append(b); };
-  const old = what === 'material' && name === STEEL;
-  if (old) { const d = document.createElement('small'); d.textContent = t('Çelik sınıfı seçilmemiş eski dosyalar için'); s.append(d); }
-  if (!KINDS[what].includes(name) && !old) button(t('Sil'), `${label}: ${t('Sil')}`, { drop: what, name });
+  if (!KINDS[what].includes(name)) button(t('Sil'), `${label}: ${t('Sil')}`, { drop: what, name });
   l.append(i);
   if (what === 'coat') button(perKg(what, name) ? '/kg' : '/dm²', t('{ad}: birimi değiştir', { ad: label }), { weigh: name });
   return l;
@@ -113,9 +112,8 @@ export function showSettings() {
   for (const b of $('setCurrency').children) b.setAttribute('aria-pressed', b.dataset.currency === settings.currency);
   $('setRecent').checked = settings.recent;
   for (const [id, what] of [['setMaterials', 'material'], ['setHeat', 'heat'], ['setCoat', 'coat']]) {
-    const names = [...(what === 'material' && Object.values(settings.prices).some(p => p?.material?.[STEEL] > 0) ? [STEEL] : []), ...kinds(what)];
-    const now = JSON.stringify([language(), names, settings.weighed, settings.stuff]); // değişmeyen satırlar yenilenmez, yoksa dokunulan kutu odağını kaybeder
-    if ($(id).dataset.now !== now) { $(id).dataset.now = now; $(id).replaceChildren(...names.map(name => row(what, name))); }
+    const now = JSON.stringify([language(), kinds(what), settings.weighed, settings.stuff]); // değişmeyen satırlar yenilenmez, yoksa dokunulan kutu odağını kaybeder
+    if ($(id).dataset.now !== now) { $(id).dataset.now = now; $(id).replaceChildren(...kinds(what).map(name => row(what, name))); }
   }
   const num = v => v ? v.toLocaleString(LOCALE, { maximumFractionDigits: 4 }) : '';
   if (!$('own_steel').value && $('steel_density') !== document.activeElement) $('steel_density').value = num(STEEL_DENSITY);
@@ -196,7 +194,7 @@ $('settings').addEventListener('click', e => {
 // Kendi malzemesi: ad, yoğunluk ve sertlik birlikte girilir. Eksikse o kutuya döner.
 function addStuff() {
   const box = $('own_material'), density = amount($('own_density').value), soft = $('own_soft').value, has = density > 0 && density < 100;
-  const lack = !box.value.trim() ? [box, t('Malzeme adını girin.')] : !has ? [$('own_density'), t('Yoğunluğu g/cm³ olarak girin (ör. titanyum: {n}).', { n: 4.43 })] : !soft ? [$('own_soft'), t('Sertlik grubunu seçin.')] : null;
+  const lack = !box.value.trim() ? [box, t('Malzeme adını girin.')] : isSteel(box.value) ? [box, t('Çelik sınıfını seçin.')] : !has ? [$('own_density'), t('Yoğunluğu g/cm³ olarak girin (ör. titanyum: {n}).', { n: 4.43 })] : !soft ? [$('own_soft'), t('Sertlik grubunu seçin.')] : null;
   const name = !lack && addMaterial(box.value, density, soft === '1');
   $('own_note').textContent = lack ? lack[1] : name ? '' : t('En fazla 20 malzeme eklenebilir.');
   if (!name) { (lack ? lack[0] : box).focus(); return false; }
@@ -206,13 +204,14 @@ function addStuff() {
   $(`price_material_${name}`)?.focus();
   return true;
 }
+const isSteel = text => [STEEL, t(STEEL)].some(s => s.toLowerCase() === text.trim().toLowerCase());
 // Kendi çelik tipi: ad yeterlidir; yoğunluk çelikten gelir, işleme süresi takım çeliği gibi, işaretlenirse yapı ve ıslah çeliği gibi hesaplanır.
 const STEEL_DENSITY = 7.85;
 function addSteel() {
   const box = $('own_steel'), density = amount($('steel_density').value), has = density > 0 && density < 100, price = amount($('steel_price').value);
   const wrong = !box.value.trim() ? [box, t('Çelik tipi adını girin.')] : !has ? [$('steel_density'), t('Yoğunluğu g/cm³ olarak girin (ör. titanyum: {n}).', { n: 4.43 })] : null;
   const known = !wrong && READY.some(([n]) => [n, t(n)].some(s => s.toLowerCase() === box.value.trim().toLowerCase())), name = !wrong && !known && addMaterial(box.value, density, false);
-  $('steel_note').textContent = wrong ? wrong[1] : known ? t('Bu malzeme listede var. Fiyatını yukarıdan girin.') : name ? '' : t('En fazla 20 malzeme eklenebilir.');
+  $('steel_note').textContent = wrong ? wrong[1] : known ? isSteel(box.value) ? t('Çelik sınıfını seçin.') : t('Bu malzeme listede var. Fiyatını yukarıdan girin.') : name ? '' : t('En fazla 20 malzeme eklenebilir.');
   if (!name) { (wrong ? wrong[0] : box).focus(); return false; }
   settings.stuff[name] = { density, soft: false, ...($('steel_mild').checked && { mild: true }) };
   if (price > 0) ((settings.prices[settings.currency] ||= EMPTY()).material ||= {})[name] = price;

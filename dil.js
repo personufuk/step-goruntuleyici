@@ -100,7 +100,7 @@ const EN = {
 
   // ağırlık
   'Ağırlık ve hacim': 'Weight and volume', 'Tümü': 'All', 'Malzeme': 'Material', 'Yoğunluk': 'Density', 'Malzeme seçin': 'Select material', 'Hacim': 'Volume', 'Yüzey alanı': 'Surface area', 'Karışık': 'Mixed',
-  'Standart yapı çeliği': 'Structural steel', 'İmalat ve ıslah çeliği': 'Engineering and Q&T steel', 'Özel takım çeliği': 'Tool steel', 'Çelik sınıfını seçin.': 'Select the steel grade group.', 'Çelik sınıfı seçilmemiş eski dosyalar için': 'For older files with no steel grade group',
+  'Standart yapı çeliği': 'Structural steel', 'İmalat ve ıslah çeliği': 'Engineering and Q&T steel', 'Özel takım çeliği': 'Tool steel', 'Çelik sınıfını seçin.': 'Select the steel grade group.',
   'çelik, hızlı kesim': 'steel, faster cutting', 'Yapı, imalat veya ıslah çeliği (%10 hızlı işlenir)': 'Structural, engineering or Q&T steel (cut 10% faster)', 'Çelik tipi ekle': 'Add steel grade', 'Diğer malzeme ekle': 'Add other material', 'Çelik tipi adı': 'Steel grade name', 'Çelik tipi adı (ör. 1.2379)': 'Steel grade name (e.g. 1.2379)', 'Çelik tipi adını girin.': 'Enter the steel grade name.', 'Fiyat,': 'Price,', 'Bu malzeme listede var. Fiyatını yukarıdan girin.': 'This material is already listed. Enter its price above.',
   'Çelik': 'Steel', 'Paslanmaz': 'Stainless steel', 'Alüminyum': 'Aluminum', 'Bronz': 'Bronze', 'Pirinç': 'Brass', 'Dökme demir': 'Cast iron', 'Delrin': 'POM (Delrin)', 'Polyamid': 'Polyamide',
   '{n} adet toplam': 'Total for {n} pcs', 'Hassas değer hesaplanıyor.': 'Calculating exact value.', 'Hassas değerler hesaplanıyor: {biten} / {toplam}.': 'Calculating exact values: {biten} / {toplam}.',

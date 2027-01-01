@@ -953,7 +953,7 @@ const within = (i, root) => { for (; i >= 0; i = tree.nodes[i].parent) if (i ===
 function offerPrices(p) {
   if (!p || !['TRY', 'EUR', 'USD'].includes(p.currency) || Object.values(settings.prices).some(priced)) return;
   const num = v => typeof v === 'number' && v >= 0 && v < 1e9 ? v : null, all = { material: {}, heat: {}, coat: {}, ...Object.fromEntries(Object.keys(WORKS).map(k => [k, num(p[k])])) };
-  for (const k of ['material', 'heat', 'coat']) for (const [name, v] of Object.entries(p[k] || {}).slice(0, 60)) { const known = k === 'material' ? (READY.some(([n]) => n === name) || kinds('material').includes(name)) && name : addKind(k, name); if (known && num(v)) all[k][known] = v; }
+  for (const k of ['material', 'heat', 'coat']) for (const [name, v] of Object.entries(p[k] || {}).slice(0, 60)) { const known = k === 'material' ? kinds('material').includes(name) && name : addKind(k, name); if (known && num(v)) all[k][known] = v; }
   if (Array.isArray(p.weighed)) settings.weighed = p.weighed.filter(n => kinds('coat').includes(n));
   Object.assign(settings, { profit: num(p.profit) || 0, vat: num(p.vat) || 0 });
   setPrices(p.currency, all);
