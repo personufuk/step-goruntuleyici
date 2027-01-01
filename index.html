@@ -243,7 +243,7 @@ button:disabled{opacity:.35}
 @media (max-height:480px) and (min-width:520px){#drawViews{grid-template-columns:repeat(2,minmax(0,1fr))}}
 #drop{position:absolute;inset:12px;border:3px dashed var(--accent);border-radius:18px;pointer-events:none}
 </style>
-<link rel="stylesheet" href="antet.css?v=13">
+<link rel="stylesheet" href="antet.css?v=14">
 </head>
 <body>
 <script>try{if(localStorage.getItem('yarim'))document.documentElement.dataset.yarim=''}catch{}</script>
@@ -264,7 +264,7 @@ button:disabled{opacity:.35}
   <div class="cells"><button id="startSettings" type="button">Ayarlar</button><div class="lang" role="group" aria-label="Dil"><button type="button" data-lang="tr" lang="tr" title="Türkçe">TR</button><button type="button" data-lang="en" lang="en" title="English">EN</button></div></div>
   <p id="offline" role="status" hidden>Çevrimdışı kullanıma hazır</p>
   <footer>
-    <p>© 2026 Horizonsmith. Tüm hakları saklıdır.</p>
+    <p><span id="startVersion"></span><span>© 2026 Horizonsmith. Tüm hakları saklıdır.</span></p>
     <p>Açık kaynak bileşenler kendi lisanslarına tabidir. Open CASCADE Technology © Open Cascade, LGPL 2.1.</p>
     <div class="links"><button id="legalBtn" type="button">Yasal bilgiler ve lisanslar</button><a href="./gizlilik.html" target="_blank" rel="noopener">Gizlilik politikası</a></div>
   </footer>
@@ -531,7 +531,7 @@ button:disabled{opacity:.35}
   <div id="quoteForm" role="dialog" aria-label="Parça fiyatı" hidden>
     <header><b id="quoteName"></b><span><button type="button" data-undo="data" disabled>Geri al</button><button id="quoteBack" type="button">Tamam</button></span></header>
     <div class="body">
-      <p class="pro">Pro, tanıtım süresince ücretsiz</p>
+      <div class="top"><p class="pro">Pro, tanıtım süresince ücretsiz</p><button type="button" data-price="">Teklif ayarları</button></div>
       <div class="kinds pair" id="quoteStd" role="group" aria-label="Parça türü"><button type="button" data-std="">İmalat parçası</button><button type="button" data-std="1">Standart parça</button></div>
       <p id="quoteStdNote" role="status"></p>
       <label class="wide" id="quoteBuy" hidden><span>Satın alma birim fiyatı (kâr hariç), <span class="unit"></span></span><input type="text" inputmode="decimal" autocomplete="off" data-buy></label>
@@ -576,6 +576,8 @@ button:disabled{opacity:.35}
     <label class="check"><input id="setRecent" type="checkbox">Son açılan 3 dosyayı cihazda sakla</label>
     <p>İşleme payı, mm (parça listesi ve teklif için varsayılan)</p>
     <div class="pads"><label>Blok X<input type="text" inputmode="decimal" autocomplete="off" data-raw="block/0"></label><label>Blok Y<input type="text" inputmode="decimal" autocomplete="off" data-raw="block/1"></label><label>Blok Z<input type="text" inputmode="decimal" autocomplete="off" data-raw="block/2"></label><label>Mil çapı<input type="text" inputmode="decimal" autocomplete="off" data-raw="round/0"></label><label>Mil boyu<input type="text" inputmode="decimal" autocomplete="off" data-raw="round/1"></label></div>
+    <button id="setReset" type="button">Tüm ayarları sıfırla</button>
+    <p id="resetNote" role="status"></p>
     <h2 id="setQuote">Teklif ayarları</h2>
     <p>Para birimi. Fiyatlar her para birimi için ayrı tutulur, kur dönüşümü yapılmaz.</p>
     <div class="kinds" id="setCurrency" role="group" aria-label="Para birimi"><button type="button" data-currency="TRY">₺ TL</button><button type="button" data-currency="EUR">€ Euro</button><button type="button" data-currency="USD">$ Dolar</button></div>
@@ -593,13 +595,10 @@ button:disabled{opacity:.35}
     <label class="wide"><span>Polisaj, /cm²</span><input type="text" inputmode="decimal" autocomplete="off" data-price="polish"></label>
     <h3 id="setMaterial">Malzeme, <span class="unit"></span>/kg</h3>
     <div id="setMaterials"></div>
-    <h3>Çelik tipi ekle</h3>
-    <div class="own stuff"><input id="own_steel" type="text" maxlength="40" autocomplete="off" aria-label="Çelik tipi adı" placeholder="Çelik tipi adı (ör. 1.2379)"><label>Yoğunluk, g/cm³<input id="steel_density" type="text" inputmode="decimal" autocomplete="off"></label><label><span>Fiyat, <span class="unit"></span>/kg</span><input id="steel_price" type="text" inputmode="decimal" autocomplete="off"></label><label class="check"><input id="steel_mild" type="checkbox">Yapı, imalat veya ıslah çeliği (%10 hızlı işlenir)</label><button type="button" data-add="steel">Ekle</button></div>
-    <p id="steel_note" role="status"></p>
     <h3>Diğer malzeme ekle</h3>
-    <div class="own stuff"><input id="own_material" type="text" maxlength="40" autocomplete="off" aria-label="Eklenecek malzeme" placeholder="Malzeme adı"><input id="own_density" type="text" inputmode="decimal" autocomplete="off" aria-label="Yoğunluk, g/cm³" placeholder="Yoğunluk, g/cm³"><select id="own_soft" aria-label="Sertlik grubu"><option value="">Sertlik grubu</option><option value="0">Sert (çelik grubu)</option><option value="1">Yumuşak (alüminyum grubu)</option></select><button type="button" data-add="material">Ekle</button></div>
+    <div class="own stuff"><input id="own_material" type="text" maxlength="40" autocomplete="off" aria-label="Eklenecek malzeme" placeholder="Malzeme adı"><input id="own_density" type="text" inputmode="decimal" autocomplete="off" aria-label="Yoğunluk, g/cm³" placeholder="Yoğunluk, g/cm³"><div class="kinds pair" id="own_soft" role="group" aria-label="Sertlik grubu"><button type="button" data-soft="0" aria-pressed="false">Sert <small>(çelik, paslanmaz, dökme demir vb. : ISO P, M, K)</small></button><button type="button" data-soft="1" aria-pressed="false">Yumuşak <small>(alüminyum, pirinç, bronz, plastik vb. : ISO N)</small></button></div><button type="button" data-add="material">Ekle</button></div>
     <p id="own_note" role="status"></p>
-    <p>Yoğunluk ağırlık, sertlik grubu işleme süresi hesabında kullanılır.</p>
+    <p>Yoğunluk ağırlık hesabında kullanılır. İşleme süresi sert grupta özel takım çeliği, yumuşak grupta alüminyum süresiyle hesaplanır.</p>
     <h3>Isıl işlem, <span class="unit"></span>/kg</h3>
     <div id="setHeat"></div>
     <div class="own"><input id="own_heat" type="text" maxlength="40" autocomplete="off" enterkeyhint="done" aria-label="Eklenecek ısıl işlem" placeholder="Isıl işlem adı"><button type="button" data-add="heat">Ekle</button></div>
@@ -625,6 +624,7 @@ button:disabled{opacity:.35}
     <label class="line">Vergi no<input id="firm_tax" type="text" maxlength="60" autocomplete="off"></label>
     <p>Değişiklikler Kaydet ile uygulanır, Kapat ile iptal edilir.</p>
     <p>Ayarlar yalnızca bu cihazda saklanır.</p>
+    <p><span>Sürüm</span> <span id="setVersion"></span></p>
   </div>
   <button id="setLack" type="button" hidden></button>
 </section>
@@ -636,6 +636,12 @@ button:disabled{opacity:.35}
   <label class="line">Geçerlilik süresi<input type="text" maxlength="80" autocomplete="off" data-about="valid" placeholder="Ör. 30 gün"></label>
   <label class="line">Teslim süresi<input type="text" maxlength="80" autocomplete="off" data-about="lead" placeholder="Ör. 3 hafta"></label>
   <button id="aboutDone" class="main" type="button">Tamam</button>
+</div></section>
+<section id="wipe" class="ask" role="dialog" aria-modal="true" aria-label="Tüm ayarları sıfırla" hidden><div>
+  <b>Tüm ayarlar sıfırlansın mı?</b>
+  <p>Fiyatlar, saat ücretleri, kâr ve KDV, firma bilgisi, logo, eklediğiniz malzeme ve işlemler, görünüm ve dil ilk kurulumdaki haline döner. Bu işlem geri alınamaz. Açık dosya ve son açılan dosyalar etkilenmez.</p>
+  <button id="wipeYes" class="main" type="button">Sıfırla</button>
+  <button id="wipeNo" type="button">Vazgeç</button>
 </div></section>
 <section id="keep" class="ask" role="dialog" aria-modal="true" aria-label="Kaydet" hidden><div>
   <b id="keepTitle"></b>
@@ -663,6 +669,6 @@ button:disabled{opacity:.35}
 <input id="file" type="file" multiple hidden aria-label="STEP dosyası seçin">
 
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
-<script type="module" src="./app.js?v=37"></script>
+<script type="module" src="./app.js?v=38"></script>
 </body>
 </html>

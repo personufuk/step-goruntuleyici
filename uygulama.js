@@ -1,9 +1,13 @@
 // Android uygulaması: bu sayfa uygulamanın içinde açıldıysa telefonla konuşan bölüm. Tarayıcıda hiçbir şey yapmaz.
 // Karşı tarafı: android/src/.../MainActivity.java (globalThis.Android).
-import { t, language } from './dil.js?v=18';
+import { t, language } from './dil.js?v=19';
 
 export const native = globalThis.Android || null;
 const $ = id => document.getElementById(id);
+// Uygulamanın sürümü yalnız burada yazar; Android paketi de (android/paketle.sh) buradan okur. Her güncellemede bir artar: 1.0, 1.1, 1.2; Pro ile 2.0.
+const VERSION = '1.0';
+$('startVersion').textContent = `CADStep ${VERSION} · `;
+$('setVersion').textContent = VERSION;
 // Zayıf telefon: 3 GB ve altı bellek. Ekran çözünürlüğü ve yüzey ayrıntısı biraz azaltılır.
 export const weak = (native ? native.bellek() : (navigator.deviceMemory || 8) * 1024) <= 3072;
 
@@ -57,7 +61,7 @@ async function follow(e) {
 
 /* ---------- geri tuşu ---------- */
 // En üstte ne açıksa onu kapatır. Kapatacak bir şey yoksa false döner, uygulama arka plana geçer; model açık kalır.
-const CLOSERS = [['send', 'sendClose'], ['keep', 'keepClose'], ['license', 'licenseClose'], ['legal', 'legalClose'], ['settings', 'settingsClose'], ['about', 'aboutDone'], ['quoteForm', 'quoteBack'], ['quote', 'quoteClose'], ['bomEdit', 'bomDone'], ['bom', 'bomClose'], ['draw', 'drawClose'], ['noteForm', 'noteCancel'], ['fail', 'failClose']];
+const CLOSERS = [['wipe', 'wipeNo'], ['send', 'sendClose'], ['keep', 'keepClose'], ['license', 'licenseClose'], ['legal', 'legalClose'], ['settings', 'settingsClose'], ['about', 'aboutDone'], ['quoteForm', 'quoteBack'], ['quote', 'quoteClose'], ['bomEdit', 'bomDone'], ['bom', 'bomClose'], ['draw', 'drawClose'], ['noteForm', 'noteCancel'], ['fail', 'failClose']];
 function back(leave) {
   const top = CLOSERS.find(([panel]) => seen(panel));
   if (!top) return leave();
