@@ -332,7 +332,7 @@ def main():
     # Büyük dosya açılırken kapanırsa dosya kendiliğinden yeniden açılmalı
     close_all()
     tap('#openBig'); wait(lambda: 'documentsui' in top().lower(), 25); choose('ornek-montaj.stp')
-    if wait(lambda: not js("document.getElementById('busy').hidden"), 20, 0.3):
+    if say(wait(lambda: not js("document.getElementById('busy').hidden"), 20, 0.3), 'montaj yeniden seçildi'):
         time.sleep(2)
         busy = not js("document.getElementById('busy').hidden")
         kill_page(); time.sleep(3)

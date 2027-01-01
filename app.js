@@ -1840,7 +1840,7 @@ function setMode(next) {
   draw();
 }
 function ready(on) { for (const id of ['partsBtn', 'measureBtn', 'fit', 'viewBtn', 'infoBtn']) $(id).disabled = !on; }
-function home() { showRecent(); $('start').hidden = false; $('tools').hidden = $('name').hidden = true; }
+function home() { $('fail').hidden = true; showRecent(); $('start').hidden = false; $('tools').hidden = $('name').hidden = true; }
 function fail(title, text) { $('failTitle').textContent = title; $('failText').textContent = text; $('fail').hidden = false; }
 $('failClose').onclick = () => { $('fail').hidden = true; };
 // Açık dosya varsa önce sorulur; okuma sürerken ekleme yapılamadığı için doğrudan dosya seçilir.
