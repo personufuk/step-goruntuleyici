@@ -175,9 +175,14 @@ def main():
     tap('#openBig')
     say(wait(lambda: 'documentsui' in top().lower(), 25), 'dosya seçici açıldı', top())
     def choose(name):
-        if tap_text(re.escape(name), 8): return True
-        if tap_text('Show roots', 6): tap_text('Downloads', 8)
-        if tap_text(re.escape(name), 10): return True
+        """Dosyaya dokunur ve seçicinin kapandığını görür. Android 11'in kutulu görünümünde ilk dokunuş boşa gidebiliyor."""
+        closed = lambda: 'documentsui' not in top().lower()
+        for k in range(4):
+            if not tap_text(re.escape(name), 8) and not closed():
+                if tap_text('Show roots', 6): tap_text('Downloads', 8); time.sleep(1.5)
+                tap_text(re.escape(name), 10)
+            if wait(closed, 6): return True
+            print('seçici açık kaldı', k + 1, flush=True)
         shot('secici')
     say(choose('ornek-parca.stp'), 'dosya seçildi')
     say(wait(lambda: js(OPEN), 60), 'parça açıldı', wait(facts, 10))
